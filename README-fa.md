@@ -49,13 +49,7 @@
 این بلوک را در ترمینال سرور لینوکسی اجرا کنید:
 
 ```bash
-WORKDIR="$(mktemp -d /tmp/idont-panel.XXXXXX)"
-curl --fail --location --retry 3 \
-  "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main" \
-  -o "$WORKDIR/source.tar.gz"
-tar -xzf "$WORKDIR/source.tar.gz" -C "$WORKDIR" --strip-components=1
-cd "$WORKDIR"
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 نصب‌کننده سورس را بررسی می‌کند، پیش‌نیازها را آماده می‌کند، دیتابیس انتخابی را پیکربندی می‌کند و پنل را با Docker Compose راه‌اندازی می‌کند.
@@ -70,11 +64,11 @@ sudo bash install.sh --local-source --database timescaledb
 هرکدام از دستورهای زیر را پس از دریافت و استخراج سورس، از داخل پوشه پروژه اجرا کنید:
 
 ```bash
-sudo bash install.sh --local-source --database sqlite
-sudo bash install.sh --local-source --database mysql
-sudo bash install.sh --local-source --database mariadb
-sudo bash install.sh --local-source --database postgresql
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 برای نصب‌هایی که داده‌های آماری زمان‌محور ترافیک ذخیره می‌کنند، می‌توان از **TimescaleDB** استفاده کرد. SQLite نیز برای نصب‌های سبک در دسترس است.
@@ -83,22 +77,22 @@ sudo bash install.sh --local-source --database timescaledb
 
 ```bash
 # پیکربندی تعاملی SSL
-sudo bash install.sh --local-source --database timescaledb --ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
 
 # دریافت گواهی برای دامنه
-sudo bash install.sh --local-source --database timescaledb --ssl-domain panel.example.com
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
 
 # دریافت گواهی برای IP
-sudo bash install.sh --local-source --database timescaledb --ssl-ip 203.0.113.10
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
 
 # غیرفعال‌کردن SSL؛ مناسب تست کنترل‌شده یا استفاده پشت Reverse Proxy
-sudo bash install.sh --local-source --database timescaledb --no-ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
 
 # تعیین پورت پنل و پورت TCP دوم برای اشتراک
-sudo bash install.sh --local-source --database timescaledb --port 8000 --subscription-port 2096
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
 
 # تعیین مسیر برنامه و داده‌ها
-sudo bash install.sh --local-source --database timescaledb \
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
   --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
 ```
 

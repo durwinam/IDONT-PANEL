@@ -43,13 +43,7 @@
 在 Linux 服务器上执行：
 
 ```bash
-WORKDIR="$(mktemp -d /tmp/idont-panel.XXXXXX)"
-curl --fail --location --retry 3 \
-  "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main" \
-  -o "$WORKDIR/source.tar.gz"
-tar -xzf "$WORKDIR/source.tar.gz" -C "$WORKDIR" --strip-components=1
-cd "$WORKDIR"
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 安装程序会检查源码和依赖、配置所选数据库，并通过 Docker Compose 部署 Panel。
@@ -64,11 +58,11 @@ sudo bash install.sh --local-source --database timescaledb
 下载并解压源码后，在项目目录中选择并运行其中一条命令：
 
 ```bash
-sudo bash install.sh --local-source --database sqlite
-sudo bash install.sh --local-source --database mysql
-sudo bash install.sh --local-source --database mariadb
-sudo bash install.sh --local-source --database postgresql
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 对于存储时间序列流量统计的部署，可以选择 **TimescaleDB**。轻量级部署也可以选择 SQLite。
@@ -77,22 +71,22 @@ sudo bash install.sh --local-source --database timescaledb
 
 ```bash
 # 交互式 SSL 配置
-sudo bash install.sh --local-source --database timescaledb --ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
 
 # 为域名申请证书
-sudo bash install.sh --local-source --database timescaledb --ssl-domain panel.example.com
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
 
 # 为 IP 地址申请证书
-sudo bash install.sh --local-source --database timescaledb --ssl-ip 203.0.113.10
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
 
 # 关闭 SSL（用于受控测试或反向代理环境）
-sudo bash install.sh --local-source --database timescaledb --no-ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
 
 # 设置 Panel 端口和额外的订阅 TCP 端口
-sudo bash install.sh --local-source --database timescaledb --port 8000 --subscription-port 2096
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
 
 # 自定义应用和数据目录
-sudo bash install.sh --local-source --database timescaledb \
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
   --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
 ```
 

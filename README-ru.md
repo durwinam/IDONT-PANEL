@@ -43,13 +43,7 @@
 Выполните на Linux-сервере:
 
 ```bash
-WORKDIR="$(mktemp -d /tmp/idont-panel.XXXXXX)"
-curl --fail --location --retry 3 \
-  "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main" \
-  -o "$WORKDIR/source.tar.gz"
-tar -xzf "$WORKDIR/source.tar.gz" -C "$WORKDIR" --strip-components=1
-cd "$WORKDIR"
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 Установщик проверяет исходный код и зависимости, настраивает выбранную базу данных и разворачивает Panel с помощью Docker Compose.
@@ -64,11 +58,11 @@ sudo bash install.sh --local-source --database timescaledb
 После загрузки и распаковки исходного кода выполните одну из команд в каталоге проекта:
 
 ```bash
-sudo bash install.sh --local-source --database sqlite
-sudo bash install.sh --local-source --database mysql
-sudo bash install.sh --local-source --database mariadb
-sudo bash install.sh --local-source --database postgresql
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 Для развёртываний, где хранятся временные ряды статистики трафика, можно выбрать **TimescaleDB**. SQLite также доступна для лёгких установок.
@@ -77,22 +71,22 @@ sudo bash install.sh --local-source --database timescaledb
 
 ```bash
 # Интерактивная настройка SSL
-sudo bash install.sh --local-source --database timescaledb --ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
 
 # Сертификат для домена
-sudo bash install.sh --local-source --database timescaledb --ssl-domain panel.example.com
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
 
 # Сертификат для IP
-sudo bash install.sh --local-source --database timescaledb --ssl-ip 203.0.113.10
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
 
 # Отключить SSL для контролируемого тестирования или Reverse Proxy
-sudo bash install.sh --local-source --database timescaledb --no-ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
 
 # Основной порт панели и дополнительный TCP-порт подписок
-sudo bash install.sh --local-source --database timescaledb --port 8000 --subscription-port 2096
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
 
 # Переопределить каталоги приложения и данных
-sudo bash install.sh --local-source --database timescaledb \
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
   --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
 ```
 

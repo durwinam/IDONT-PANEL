@@ -2,29 +2,24 @@
 
 This guide documents the commands exposed by the bundled `install.sh` and the installed `idontpanel` management command. Run installation commands from the extracted project root unless stated otherwise.
 
-## Download the Panel source from this repository
+## Quick install from this repository
 
 ```bash
-WORKDIR="$(mktemp -d /tmp/idont-panel.XXXXXX)"
-curl --fail --location --retry 3 \
-  "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main" \
-  -o "$WORKDIR/source.tar.gz"
-tar -xzf "$WORKDIR/source.tar.gz" -C "$WORKDIR" --strip-components=1
-cd "$WORKDIR"
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
-The archive is the Panel source snapshot. `--local-source` tells the installer to use that extracted snapshot and skip its optional GitHub source synchronization step.
+This command downloads and runs the IDONT PANEL bootstrap installer directly from GitHub. Do not append `--local-source` to this command. The `--local-source` option is intended for installations launched from a complete, locally extracted Panel source tree.
 
 ## Install
 
 Choose exactly one supported database:
 
 ```bash
-sudo bash install.sh --local-source --database sqlite
-sudo bash install.sh --local-source --database mysql
-sudo bash install.sh --local-source --database mariadb
-sudo bash install.sh --local-source --database postgresql
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 ## Installer options
