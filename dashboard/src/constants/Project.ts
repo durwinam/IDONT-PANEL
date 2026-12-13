@@ -1,0 +1,5 @@
+export const REPO_URL = 'https://github.com/durwinam/IDONT-PANEL'
+export const ORGANIZATION_URL = 'https://github.com/PasarGuard'
+export const DONATION_URL = 'https://donate.pasarguard.org'
+export const DISCUSSION_GROUP = 'https://t.me/idontProjectGP'
+export const DOCUMENTATION = 'https://docs.pasarguard.org'

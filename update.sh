@@ -1,0 +1,487 @@
+#!/usr/bin/env bash
+# Fast, source-only Panel updater. Keeps DB and Node services running.
+set -Eeuo pipefail
+
+# Prefer the latest complete source snapshot from the canonical IDONT-PANEL
+# repository. The repository must contain PASARGUARDPRO_VERSION, Dockerfiles,
+# uv.lock, dashboard sources and both installer scripts before it is trusted.
+if [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
+  REPO_URL="https://github.com/durwinam/IDONT-PANEL"
+  ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
+  if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
+    GITHUB_TMP="$(mktemp -d /tmp/idontpanel-github-update.XXXXXX)"
+    if curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$ARCHIVE_URL" -o "$GITHUB_TMP/source.tar.gz" && tar -xzf "$GITHUB_TMP/source.tar.gz" -C "$GITHUB_TMP"; then
+      GITHUB_SOURCE="$(find "$GITHUB_TMP" -mindepth 1 -maxdepth 2 -type f -name PASARGUARDPRO_VERSION -printf '%h\n' | head -n1)"
+      if [[ -n "$GITHUB_SOURCE" && -s "$GITHUB_SOURCE/install.sh" && -s "$GITHUB_SOURCE/update.sh" && -s "$GITHUB_SOURCE/Dockerfile" && -s "$GITHUB_SOURCE/uv.lock" && -s "$GITHUB_SOURCE/dashboard/package.json" && -s "$GITHUB_SOURCE/app/version.py" && -s "$GITHUB_SOURCE/app/models/__init__.py" && -s "$GITHUB_SOURCE/app/models/stats.py" && -s "$GITHUB_SOURCE/app/models/admin.py" ]]; then
+        echo "[IDONT PANEL] Updating from latest GitHub main source: $REPO_URL"
+        export IDONTPANEL_GITHUB_SYNCED=1
+        exec bash "$GITHUB_SOURCE/update.sh" "$@"
+      fi
+    fi
+    rm -rf -- "$GITHUB_TMP"
+  fi
+  if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" ]]; then
+    echo "[IDONT PANEL] GitHub source is unavailable or incomplete; refusing to update from a possibly outdated ZIP." >&2
+    exit 1
+  fi
+  echo "[IDONT PANEL] GitHub source unavailable/incomplete; falling back to this extracted source ZIP." >&2
+elif [[ "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]]; then
+  echo "[IDONT PANEL] Explicit local-source mode: using the extracted ZIP; GitHub checks are skipped."
+fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR_WAS_EXPLICIT=false
+[[ -n "${APP_DIR:-}" ]] && APP_DIR_WAS_EXPLICIT=true
+APP_DIR="${APP_DIR:-/opt/idontpanel}"
+if [[ "$APP_DIR" == /opt/idontpanel && ! -e "$APP_DIR" && -d /opt/pasarguardpro ]]; then APP_DIR=/opt/pasarguardpro; fi
+ORIGINAL_ARGS=("$@")
+log(){ printf '\033[1;34m[IDONT PANEL | Fast Update]\033[0m %s\n' "$*"; }
+fail(){ printf '\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; exit 1; }
+
+for ((i=0; i<${#ORIGINAL_ARGS[@]}; i++)); do
+  case "${ORIGINAL_ARGS[$i]}" in
+    --app-dir) (( i+1 < ${#ORIGINAL_ARGS[@]} )) || fail "--app-dir needs a path"; APP_DIR="${ORIGINAL_ARGS[$((i+1))]}"; i=$((i+1)) ;;
+    --foreground) ;; # Legacy compatibility; live attached logging is now the default.
+    -h|--help) echo "Usage: sudo bash update.sh [--app-dir PATH]"; echo "Default: show live update stages while the worker runs independently; closing SSH does not stop it."; exit 0 ;;
+    *) fail "Unsupported fast-update argument: ${ORIGINAL_ARGS[$i]}" ;;
+  esac
+done
+if [[ "$EUID" -ne 0 ]]; then
+  command -v sudo >/dev/null 2>&1 || fail "Run as root or use sudo."
+  exec sudo -E env APP_DIR="$APP_DIR" bash "$0" "${ORIGINAL_ARGS[@]}"
+fi
+# Run the update in a detached session, but keep the caller attached to its
+# live log. Closing SSH/terminal only ends this viewer; the detached worker
+# keeps running and retains FD 9 (the shared install/update lock).
+if [[ "${IDONT_PANEL_BACKGROUND_WORKER:-0}" != 1 ]]; then
+  install -d -m 0755 /run/lock /var/log/idont-panel/operations
+  exec 9>/run/lock/idont-panel-operation.lock
+  flock -n 9 || fail "Another IDONT PANEL install/update operation is already running. Wait for it to finish."
+  LOG_FILE="/var/log/idont-panel/operations/update-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
+  STATUS_FILE="${LOG_FILE%.log}.exit"
+  SCRIPT_PATH="$(realpath -- "$0")"
+  # setsid + nohup isolates the worker from SSH hangups. The wrapper records
+  # the real exit status after the updater (including rollback) has finished.
+  export IDONT_UPDATE_STATUS="$STATUS_FILE"
+  nohup setsid bash -c '
+    export IDONT_PANEL_BACKGROUND_WORKER=1
+    export APP_DIR="$1"
+    shift
+    bash "$@"
+    rc=$?
+    printf "%s\\n" "$rc" > "$IDONT_UPDATE_STATUS"
+    exit "$rc"
+  ' idont-update-worker "$APP_DIR" "$SCRIPT_PATH" "${ORIGINAL_ARGS[@]}" \
+    </dev/null >>"$LOG_FILE" 2>&1 &
+  WORKER_PID=$!
+  log "Update started (worker PID: $WORKER_PID). The steps will appear below."
+  log "If this terminal or SSH session closes, the update continues in the background."
+  log "Log file: $LOG_FILE"
+  # Follow the log in this terminal. GNU tail exits when the detached worker
+  # exits; if this viewer is interrupted/disconnected, the worker is untouched.
+  set +e
+  tail --pid="$WORKER_PID" -n +1 -f "$LOG_FILE"
+  TAIL_RC=$?
+  set -e
+  if [[ -s "$STATUS_FILE" ]]; then
+    UPDATE_RC="$(cat "$STATUS_FILE" 2>/dev/null || echo 1)"
+    rm -f -- "$STATUS_FILE"
+    if [[ "$UPDATE_RC" == 0 ]]; then
+      log "Update process finished successfully."
+      exit 0
+    fi
+    log "Update process failed (exit code: $UPDATE_RC). Review the log: $LOG_FILE"
+    exit "$UPDATE_RC"
+  fi
+  log "Live log viewer ended. The detached update may still be running."
+  log "Reconnect with: tail -f '$LOG_FILE'"
+  exit 0
+fi
+# If no explicit APP_DIR was supplied, discover the active Compose project from
+# Docker labels. This works when the release ZIP is extracted in an arbitrary
+# SFTP folder and the deployment lives elsewhere.
+if [[ "$APP_DIR_WAS_EXPLICIT" != true ]] && { [[ ! -s "$APP_DIR/docker-compose.yml" ]] || [[ ! -s "$APP_DIR/.env" ]]; }; then
+  command -v docker >/dev/null 2>&1 || fail "Cannot auto-detect installation: Docker is unavailable. Set APP_DIR=/absolute/install/path."
+  DETECTED=""
+  while IFS= read -r candidate_cid; do
+    [[ -n "$candidate_cid" ]] || continue
+    project="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' "$candidate_cid" 2>/dev/null || true)"
+    service="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.service" }}' "$candidate_cid" 2>/dev/null || true)"
+    [[ "$service" == pasarguard ]] || continue
+    [[ "$project" == idontpanel || "$project" == pasarguardpro ]] || continue
+    candidate="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project.working_dir" }}' "$candidate_cid" 2>/dev/null || true)"
+    if [[ -n "$candidate" && -s "$candidate/docker-compose.yml" && -s "$candidate/.env" ]]; then DETECTED="$candidate"; break; fi
+  done < <(docker ps -aq --filter label=com.docker.compose.service=pasarguard 2>/dev/null || true)
+  [[ -n "$DETECTED" ]] || fail "Could not discover an active IDONT PANEL Compose installation. Set APP_DIR=/absolute/install/path."
+  APP_DIR="$DETECTED"
+  log "Detected active installation: $APP_DIR"
+fi
+APP_DIR="$(realpath -m -- "$APP_DIR")"
+[[ "$APP_DIR" = /* && "$APP_DIR" != *[[:space:]]* ]] || fail "APP_DIR must be an absolute path without whitespace."
+[[ -s "$SCRIPT_DIR/Dockerfile" && -s "$SCRIPT_DIR/Dockerfile.prebuilt" && -s "$SCRIPT_DIR/PASARGUARDPRO_VERSION" && -s "$SCRIPT_DIR/app/version.py" \
+  && -s "$SCRIPT_DIR/app/models/__init__.py" && -s "$SCRIPT_DIR/app/models/stats.py" \
+  && -s "$SCRIPT_DIR/app/models/admin.py" ]] || fail "Release source is incomplete (models package files are required)."
+[[ -s "$APP_DIR/docker-compose.yml" && -s "$APP_DIR/.env" ]] || fail "Existing installation not found (Compose file or .env missing)."
+command -v docker >/dev/null 2>&1 || fail "Docker is not installed."
+docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required."
+command -v rsync >/dev/null 2>&1 || fail "rsync is required."
+
+# The shared operation lock was acquired by the launcher and inherited by
+# this worker (FD 9). Do not acquire a second lock here.
+[[ "${IDONT_PANEL_BACKGROUND_WORKER:-0}" == 1 ]] || fail "Internal error: update worker was not detached safely."
+
+# Prefer the active deployment's Compose namespace during an in-place legacy
+# upgrade. The service container itself is recreated with the canonical
+# container_name=idontpanel from the updated Compose file.
+COMPOSE_PROJECT_NAME="idontpanel"
+while IFS= read -r candidate_cid; do
+  [[ -n "$candidate_cid" ]] || continue
+  candidate_project="$(docker inspect --format '{{ index .Config.Labels "com.docker.compose.project" }}' "$candidate_cid" 2>/dev/null || true)"
+  if [[ "$candidate_project" == pasarguardpro || "$candidate_project" == idontpanel ]]; then
+    COMPOSE_PROJECT_NAME="$candidate_project"
+    break
+  fi
+done < <(docker ps -q --filter label=com.docker.compose.service=pasarguard 2>/dev/null || true)
+COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
+"${COMPOSE[@]}" config -q || fail "Current Compose configuration is invalid; no changes made."
+TARGET_VERSION="$(tr -d '\r\n' < "$SCRIPT_DIR/PASARGUARDPRO_VERSION")"
+SOURCE_VERSION="$(python3 -c 'import re,sys; print(re.search(r"__version__\s*=\s*[\"\x27]([^\"\x27]+)",open(sys.argv[1]).read()).group(1))' "$SCRIPT_DIR/app/version.py")"
+[[ "$TARGET_VERSION" == "$SOURCE_VERSION" ]] || fail "Version markers disagree: marker=$TARGET_VERSION app=$SOURCE_VERSION"
+[[ -s "$SCRIPT_DIR/app/db/migrations/versions/1a9c7e4d2b60_add_node_heartbeat_telemetry.py" ]] || fail "Release is missing required Alembic revision 1a9c7e4d2b60; no changes made."
+
+OLD_CID="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
+[[ -n "$OLD_CID" ]] || fail "Running Panel container not found. Fast update requires an existing installation."
+OLD_IMAGE_ID="$(docker inspect --format '{{.Image}}' "$OLD_CID" 2>/dev/null || true)"
+[[ -n "$OLD_IMAGE_ID" ]] || fail "Could not identify the currently running Panel image."
+OLD_IMAGE_NAME="$("${COMPOSE[@]}" config --format json | python3 -c 'import json,sys; print(json.load(sys.stdin)["services"]["pasarguard"]["image"])')"
+IMAGE_NAME="idont/panel:${TARGET_VERSION}"
+
+# Validate the persistent encryption key before any new container can start.
+# Credential-encryption migrations must never run with a missing/replaced key.
+ENCRYPTION_KEY="$(sed -nE 's/^[[:space:]]*PASARGUARD_ENCRYPTION_KEY[[:space:]]*=[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' "$APP_DIR/.env" | tail -n1)"
+[[ "$ENCRYPTION_KEY" =~ ^[A-Za-z0-9_-]{43}=$ ]] || fail "PASARGUARD_ENCRYPTION_KEY is missing or invalid in $APP_DIR/.env; update cancelled before deployment changes. Restore the original key from your verified backup."
+
+# Take a database-level snapshot before the new Panel starts and runs Alembic.
+# The dump is stored outside APP_DIR and DATA_DIR and retained after success.
+BACKUP_ROOT="${IDONTPANEL_BACKUP_ROOT:-/var/backups/idontpanel}"
+BACKUP_DIR="$BACKUP_ROOT/pre-update-$(date -u +%Y%m%dT%H%M%SZ)-$$"
+mkdir -p -m 0700 "$BACKUP_DIR"
+cp -a "$APP_DIR/.env" "$BACKUP_DIR/.env.before-update"
+cp -a "$APP_DIR/docker-compose.yml" "$BACKUP_DIR/docker-compose.yml.before-update"
+DB_URL="$(sed -nE 's/^[[:space:]]*SQLALCHEMY_DATABASE_URL[[:space:]]*=[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' "$APP_DIR/.env" | tail -n1)"
+if [[ "$DB_URL" == postgresql* ]]; then
+  DB_NAME="$(sed -nE 's/^[[:space:]]*DB_NAME[[:space:]]*=[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' "$APP_DIR/.env" | tail -n1)"
+  DB_USER="$(sed -nE 's/^[[:space:]]*DB_USER[[:space:]]*=[[:space:]]*"?([^"[:space:]]+)"?.*$/\1/p' "$APP_DIR/.env" | tail -n1)"
+  [[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ && "$DB_USER" =~ ^[A-Za-z0-9_]+$ ]] || fail "Could not safely read PostgreSQL database identity; update cancelled. Backup metadata: $BACKUP_DIR"
+  DB_SERVICES="$("${COMPOSE[@]}" config --services)"
+  DB_SERVICE=""
+  for candidate in timescaledb postgresql; do
+    if grep -Fxq "$candidate" <<<"$DB_SERVICES"; then DB_SERVICE="$candidate"; break; fi
+  done
+  [[ -n "$DB_SERVICE" ]] || fail "PostgreSQL/TimescaleDB service not found; update cancelled before deployment changes."
+  DB_DUMP="$BACKUP_DIR/database.dump"
+  log "Creating a verified PostgreSQL/TimescaleDB backup before Alembic can run..."
+  "${COMPOSE[@]}" exec -T "$DB_SERVICE" pg_dump -U "$DB_USER" -d "$DB_NAME" --format=custom --no-owner --no-acl > "$DB_DUMP" || fail "Database backup failed; update cancelled before deployment changes. Backup directory: $BACKUP_DIR"
+  [[ -s "$DB_DUMP" ]] || fail "Database dump is empty; update cancelled. Backup directory: $BACKUP_DIR"
+  head -c 5 "$DB_DUMP" | grep -q '^PGDMP$' || fail "Database dump format validation failed; update cancelled. Backup directory: $BACKUP_DIR"
+  sha256sum "$DB_DUMP" > "$BACKUP_DIR/SHA256SUMS"
+  log "Verified database backup saved: $DB_DUMP"
+else
+  log "Database engine is not PostgreSQL/TimescaleDB; no PostgreSQL dump was attempted. Existing update rollback protections remain active."
+fi
+
+STAGE="$APP_DIR/.source-update-$$"
+PREVIOUS="$APP_DIR/.source-previous-$$"
+COMPOSE_BACKUP="$APP_DIR/.docker-compose.pre-update-$$"
+ENV_BACKUP="$APP_DIR/.env.pre-update-$$"
+HAD_PREVIOUS_SOURCE=0
+[[ ! -d "$APP_DIR/source" ]] || HAD_PREVIOUS_SOURCE=1
+ROLLBACK_NEEDED=0
+restore_source_and_compose(){
+  if [[ -d "$APP_DIR/source" ]]; then mv "$APP_DIR/source" "$APP_DIR/source.failed-update-$$" 2>/dev/null || true; fi
+  if [[ "$HAD_PREVIOUS_SOURCE" == 1 && -d "$PREVIOUS" ]]; then mv "$PREVIOUS" "$APP_DIR/source"; fi
+  [[ ! -s "$COMPOSE_BACKUP" ]] || cp -a "$COMPOSE_BACKUP" "$APP_DIR/docker-compose.yml"
+  [[ ! -s "$ENV_BACKUP" ]] || cp -a "$ENV_BACKUP" "$APP_DIR/.env"
+}
+cleanup(){
+  rc=$?
+  if [[ "$ROLLBACK_NEEDED" == 1 ]]; then
+    log "An update step failed; restoring the previous IDONT PANEL source, image configuration and listener settings..."
+    restore_source_and_compose || true
+    rm -f -- "$ENV_BACKUP"
+  fi
+  [[ ! -d "$STAGE" ]] || rm -rf -- "$STAGE"
+  if [[ "$ROLLBACK_NEEDED" == 0 ]]; then
+    [[ ! -d "$PREVIOUS" ]] || rm -rf -- "$PREVIOUS"
+    rm -f -- "$COMPOSE_BACKUP" "$ENV_BACKUP"
+  fi
+  exit "$rc"
+}
+trap cleanup EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM
+cp -a "$APP_DIR/docker-compose.yml" "$COMPOSE_BACKUP"
+cp -a "$APP_DIR/.env" "$ENV_BACKUP"
+
+log "Preflight passed. Install directory: $APP_DIR"
+log "Release source directory: $SCRIPT_DIR"
+log "Target version: $TARGET_VERSION"
+log "IDONT PANEL: staging release $TARGET_VERSION while the current Panel stays online..."
+mkdir -p "$STAGE"
+# Mirror the complete release source tree. Root-only exclusions protect
+# deployment state without accidentally skipping nested source/config files.
+# --delete removes obsolete files, while rsync -a includes newly-added files
+# (including dotfiles) and preserves executable bits and symlinks.
+rsync -a --delete \
+  --exclude='/.git/' --exclude='/.env' --exclude='/docker-compose.yml' \
+  --exclude='/backups/' --exclude='/source/' \
+  --exclude='__pycache__/' --exclude='*.pyc' \
+  --exclude='.pytest_cache/' --exclude='.ruff_cache/' --exclude='.venv/' \
+  --exclude='node_modules/' --exclude='dashboard/build/' \
+  "$SCRIPT_DIR/" "$STAGE/"
+[[ "$(cat "$STAGE/PASARGUARDPRO_VERSION")" == "$TARGET_VERSION" ]] || fail "Staged source version mismatch."
+[[ -s "$STAGE/dashboard/package.json" && -s "$STAGE/dashboard/bun.lock" && -s "$STAGE/uv.lock" ]] || fail "Staged source is missing locked build dependencies."
+# Validate the staged tree against the exact rsync exclusion policy. The old
+# count check compared unlike trees: rsync intentionally omits deployment data,
+# caches and generated files, while find counted many of them in the release.
+# Compare relative paths, file sizes and SHA-256 digests instead of assuming
+# that the staged file count must be greater than the unfiltered source count.
+STAGING_REPORT="$(python3 - "$SCRIPT_DIR" "$STAGE" <<'PYVERIFY'
+from pathlib import Path
+import hashlib, os, sys
+src, dst = map(Path, sys.argv[1:3])
+ROOT_EXCLUDED = {'.git', '.env', 'docker-compose.yml', 'backups', 'source'}
+DIR_EXCLUDED = {'__pycache__', 'node_modules', '.venv', '.pytest_cache', '.ruff_cache'}
+def ignored(rel: Path, is_dir: bool) -> bool:
+    parts = rel.parts
+    if not parts: return False
+    if parts[0] in ROOT_EXCLUDED: return True
+    if any(part in DIR_EXCLUDED for part in parts): return True
+    if any(part.endswith('.pyc') for part in parts): return True
+    if len(parts) >= 2 and parts[0] == 'dashboard' and parts[1] == 'build': return True
+    return False
+def manifest(root: Path):
+    out = {}
+    for base, dirs, files in os.walk(root, topdown=True, followlinks=False):
+        basep = Path(base)
+        relbase = basep.relative_to(root)
+        dirs[:] = [d for d in dirs if not ignored(relbase / d, True)]
+        for name in files:
+            path = basep / name
+            rel = path.relative_to(root)
+            if ignored(rel, False): continue
+            if path.is_symlink():
+                out[rel.as_posix()] = ('link', os.readlink(path))
+            elif path.is_file():
+                h = hashlib.sha256()
+                with path.open('rb') as f:
+                    for block in iter(lambda: f.read(1024 * 1024), b''): h.update(block)
+                out[rel.as_posix()] = ('file', path.stat().st_size, h.hexdigest())
+    return out
+sm, dm = manifest(src), manifest(dst)
+missing = sorted(sm.keys() - dm.keys())
+extra = sorted(dm.keys() - sm.keys())
+changed = sorted(k for k in sm.keys() & dm.keys() if sm[k] != dm[k])
+print(f"source={len(sm)} staged={len(dm)} missing={len(missing)} extra={len(extra)} changed={len(changed)}")
+for label, items in (("missing", missing), ("extra", extra), ("changed", changed)):
+    for item in items[:10]: print(f"{label}: {item}")
+if len(sm) <= 100 or missing or extra or changed: raise SystemExit(1)
+PYVERIFY
+)" || fail "Source staging verification failed: $STAGING_REPORT. No deployment files were changed."
+log "Verified staged release integrity: $STAGING_REPORT."
+
+# Preserve locally-added dashboard images/SVGs that are absent from the new
+# release. New release files win on name collisions, so official asset updates
+# are never blocked by an older local copy.
+OLD_STATIC_ASSETS="$APP_DIR/source/dashboard/public/statics"
+NEW_STATIC_ASSETS="$STAGE/dashboard/public/statics"
+if [[ -d "$OLD_STATIC_ASSETS" ]]; then
+  mkdir -p "$NEW_STATIC_ASSETS"
+  cp -an "$OLD_STATIC_ASSETS"/. "$NEW_STATIC_ASSETS"/
+  log "Preserved locally-added dashboard static assets (new release files take precedence)."
+fi
+
+# Skip the expensive Vite build when the dashboard source is unchanged.
+# Reuse only the bundle from the currently running image, then validate the
+# exact feature markers before selecting the backend-only Dockerfile.
+DASHBOARD_REUSE=0
+if [[ "$HAD_PREVIOUS_SOURCE" == 1 && -d "$APP_DIR/source/dashboard" ]]; then
+  if python3 - "$APP_DIR/source/dashboard" "$STAGE/dashboard" <<'PYDASH'
+from pathlib import Path
+import hashlib, os, sys
+a,b=map(Path,sys.argv[1:3])
+def manifest(root):
+    out={}
+    for base,dirs,files in os.walk(root,topdown=True,followlinks=False):
+        bp=Path(base); rel=bp.relative_to(root)
+        dirs[:]=sorted(d for d in dirs if d not in {'build','node_modules','.vite','coverage','dist','.cache'})
+        for name in sorted(files):
+            p=bp/name; r=p.relative_to(root)
+            if any(x in {'build','node_modules','.vite','coverage','dist','.cache'} for x in r.parts): continue
+            if p.is_symlink(): out[r.as_posix()]=('link',os.readlink(p)); continue
+            h=hashlib.sha256()
+            with p.open('rb') as f:
+                for block in iter(lambda:f.read(1024*1024),b''): h.update(block)
+            out[r.as_posix()]=(p.stat().st_size,h.hexdigest())
+    return out
+raise SystemExit(0 if manifest(a)==manifest(b) else 1)
+PYDASH
+  then
+    mkdir -p "$STAGE/dashboard/build"
+    if docker cp "$OLD_CID:/code/dashboard/build/." "$STAGE/dashboard/build/" >/dev/null 2>&1 \
+      && [[ -s "$STAGE/dashboard/build/index.html" ]] \
+      && [[ -s "$STAGE/dashboard/build/statics/locales/fa.json" ]] \
+      && [[ -s "$STAGE/dashboard/build/statics/locales/en.json" ]] \
+      && [[ -s "$STAGE/dashboard/build/statics/locales/zh.json" ]] \
+      && [[ -s "$STAGE/dashboard/build/statics/locales/ru.json" ]] \
+      && [[ -s "$STAGE/dashboard/build/statics/favicon/idont-panel-logo.png" ]] \
+      && grep -q '"multiplier"' "$STAGE/dashboard/build/statics/locales/fa.json" \
+      && grep -q '"styleVipTemplate"' "$STAGE/dashboard/build/statics/locales/en.json" \
+      && grep -q '"developerCredit"' "$STAGE/dashboard/build/statics/locales/en.json"; then
+      DASHBOARD_REUSE=1
+      log "Dashboard source unchanged: reusing verified compiled assets; Vite build skipped."
+    else
+      rm -rf "$STAGE/dashboard/build"
+      log "Could not reuse the previous dashboard bundle safely; falling back to a full dashboard build."
+    fi
+  else
+    log "Dashboard source changed; a fresh Vite build is required."
+  fi
+else
+  log "No previous dashboard source fingerprint is available; using a full dashboard build."
+fi
+
+# Validate the canonical build context and switch source atomically. The old
+# running container continues serving from its immutable image during BuildKit.
+python3 - "$APP_DIR/docker-compose.yml" "$APP_DIR" <<'PY'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1]); app=Path(sys.argv[2]).resolve(); source=(app/'source').resolve()
+s=p.read_text(); pat=re.compile(r'(?m)^(\s*context:\s*)([^#\r\n]+?)(\s*(?:#.*)?)$')
+matches=list(pat.finditer(s))
+if not matches: raise SystemExit('Cannot identify Panel build context safely.')
+m=next((x for x in matches if x.group(2).strip() in ('.','./source','source') or Path(x.group(2).strip().strip('"\'')).is_absolute()),None)
+if not m: raise SystemExit('Cannot identify Panel build context safely.')
+raw=m.group(2).strip().strip('"\'')
+if raw.startswith('${APP_DIR}/'): raw=str(app/raw[len('${APP_DIR}/'):])
+elif raw.startswith('$APP_DIR/'): raw=str(app/raw[len('$APP_DIR/'):])
+resolved=(app/raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
+if resolved not in (app,source): raise SystemExit('Unexpected build context; refusing update.')
+s=s[:m.start()]+m.group(1)+'./source'+m.group(3)+s[m.end():]
+p.write_text(s)
+PY
+
+
+ROLLBACK_NEEDED=1
+if [[ "$HAD_PREVIOUS_SOURCE" == 1 ]]; then mv "$APP_DIR/source" "$PREVIOUS"; fi
+if ! mv "$STAGE" "$APP_DIR/source"; then
+  restore_source_and_compose || fail "Source activation failed and automatic restoration also failed."
+  ROLLBACK_NEEDED=0
+  fail "Could not activate staged source; previous deployment metadata restored."
+fi
+if [[ "$DASHBOARD_REUSE" == 1 ]]; then
+  python3 - "$APP_DIR/docker-compose.yml" <<'PYCOMPOSE'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1]); s=p.read_text()
+s2,n=re.subn(r'(?m)^(\s*dockerfile:\s*)Dockerfile\s*$',r'\1Dockerfile.prebuilt',s,count=1)
+if n != 1: raise SystemExit('Could not safely select the prebuilt-dashboard Dockerfile.')
+p.write_text(s2)
+PYCOMPOSE
+else
+  python3 - "$APP_DIR/docker-compose.yml" <<'PYCOMPOSE'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1]); s=p.read_text()
+s2,n=re.subn(r'(?m)^(\s*dockerfile:\s*)Dockerfile\.prebuilt\s*$',r'\1Dockerfile',s,count=1)
+if n: p.write_text(s2)
+PYCOMPOSE
+fi
+
+# Pin the deployment to this release's IDONT image tag. Older installations may
+# carry IDONTPANEL_IMAGE=idontpanel/panel:6.7.x in .env; Compose gives that
+# value precedence over the new source default and would silently keep the old
+# brand/version tag even after building the new source.
+python3 - "$APP_DIR/.env" "$IMAGE_NAME" <<'PYENVIMAGE'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1]); image=sys.argv[2]
+s=p.read_text()
+line=f'IDONTPANEL_IMAGE={image}'
+pattern=re.compile(r'(?m)^\s*#?\s*IDONTPANEL_IMAGE\s*=.*$')
+if pattern.search(s): s=pattern.sub(line,s,count=1)
+else: s=s.rstrip()+"\n"+line+"\n"
+p.write_text(s)
+PYENVIMAGE
+
+if ! "${COMPOSE[@]}" config -q; then
+  restore_source_and_compose; ROLLBACK_NEEDED=0
+  fail "Compose validation failed; previous source is restored."
+fi
+
+log "Source activation complete. Compose build context: $APP_DIR/source"
+log "Dashboard rebuild mode: $([[ "$DASHBOARD_REUSE" == 1 ]] && echo reuse-prebuilt || echo full-build)"
+log "Building the IDONT PANEL image with persistent BuildKit caches..."
+if ! DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 "${COMPOSE[@]}" build --progress=auto pasarguard; then
+  restore_source_and_compose; ROLLBACK_NEEDED=0
+  fail "Panel build failed. Existing running Panel was not restarted; previous source restored."
+fi
+
+log "IDONT PANEL image build succeeded. Ensuring the Panel listens on all interfaces (0.0.0.0)..."
+python3 - "$APP_DIR/.env" <<'PYENV'
+from pathlib import Path
+import re,sys
+p=Path(sys.argv[1]); s=p.read_text()
+pat=re.compile(r'(?m)^[ \t]*#?[ \t]*UVICORN_HOST[ \t]*=.*$')
+line='UVICORN_HOST = "0.0.0.0"'
+if pat.search(s): s=pat.sub(line,s,count=1)
+else: s=s.rstrip()+"\n\n"+line+"\n"
+p.write_text(s)
+PYENV
+log "Recreating only the IDONT PANEL container; database and Node stay online..."
+if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; then
+  docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+  restore_source_and_compose
+  "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+  ROLLBACK_NEEDED=0
+  fail "Panel recreation failed; rollback to previous image was attempted."
+fi
+
+healthy=0
+for _ in $(seq 1 60); do
+  cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
+  if [[ -n "$cid" ]]; then
+    state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+    [[ "$state" == healthy || "$state" == running ]] && healthy=1 && break
+    [[ "$state" == exited || "$state" == dead || "$state" == unhealthy ]] && break
+  fi
+  sleep 2
+done
+cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
+runtime_version=""
+if [[ "$healthy" == 1 && -n "$cid" ]]; then
+  runtime_version="$(docker exec "$cid" python -c 'from app.version import __version__; print(__version__)' 2>/dev/null || true)"
+  [[ "$runtime_version" == "$TARGET_VERSION" ]] || healthy=0
+  docker exec "$cid" sh -lc 'test -s /code/dashboard/build/index.html && test -s /code/dashboard/build/statics/favicon/idont-panel-logo.png && test -s /code/dashboard/build/statics/locales/fa.json && test -s /code/dashboard/build/statics/locales/en.json && test -s /code/dashboard/build/statics/locales/zh.json && test -s /code/dashboard/build/statics/locales/ru.json' >/dev/null 2>&1 || healthy=0
+fi
+if [[ "$healthy" != 1 ]]; then
+  log "New Panel did not pass startup verification; restoring previous image and source..."
+  docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+  restore_source_and_compose
+  "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+  ROLLBACK_NEEDED=0
+  fail "Update verification failed. Previous Panel image/source restored; inspect: docker compose -p $COMPOSE_PROJECT_NAME -f $APP_DIR/docker-compose.yml logs --tail=150 pasarguard"
+fi
+
+install -m 0644 "$APP_DIR/source/PASARGUARDPRO_VERSION" "$APP_DIR/PASARGUARDPRO_VERSION"
+for f in install.sh update.sh install-pro-safe.sh cli_wrapper.sh tui_wrapper.sh; do
+  [[ ! -s "$APP_DIR/source/$f" ]] || install -m 0755 "$APP_DIR/source/$f" "$APP_DIR/$f"
+done
+# Refresh the globally-installed management wrapper only after the new Panel
+# has passed runtime verification. It delegates future updates to APP_DIR/source.
+if [[ -s "$APP_DIR/source/install.sh" ]]; then
+  install -m 0755 "$APP_DIR/source/install.sh" /usr/local/bin/idontpanel
+fi
+ROLLBACK_NEEDED=0
+rm -f -- "$ENV_BACKUP" "$COMPOSE_BACKUP"
+log "IDONT PANEL update completed: $TARGET_VERSION. Listener is 0.0.0.0; database and Node services were not restarted."
