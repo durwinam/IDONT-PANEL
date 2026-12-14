@@ -505,6 +505,104 @@ port_is_listening(){
   fi
 }
 
+# Describes who owns a listening port and records how it can be stopped safely.
+inspect_port_owner(){
+  local port="$1" pid="" cid="" unit="" name=""
+  OWNER_KIND=unknown; OWNER_ID=""; OWNER_LABEL="unknown process"
+  if command -v docker >/dev/null 2>&1; then
+    cid="$(docker ps -q --filter "publish=${port}" 2>/dev/null | head -n1 || true)"
+  fi
+  if [[ -z "$cid" ]]; then
+    if command -v ss >/dev/null 2>&1; then
+      pid="$(ss -H -ltnp "sport = :${port}" 2>/dev/null | grep -o 'pid=[0-9]*' | head -n1 | cut -d= -f2 || true)"
+    elif command -v lsof >/dev/null 2>&1; then
+      pid="$(lsof -t -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -n1 || true)"
+    fi
+    [[ -n "$pid" ]] || return 0
+    name="$(cat "/proc/$pid/comm" 2>/dev/null || echo '?')"
+    # Host-network containers have no published port; find them through cgroups.
+    cid="$(grep -oE '(docker[-/])[0-9a-f]{64}' "/proc/$pid/cgroup" 2>/dev/null | grep -oE '[0-9a-f]{64}' | head -n1 || true)"
+  fi
+  if [[ -n "$cid" ]]; then
+    OWNER_KIND=container; OWNER_ID="$cid"
+    OWNER_LABEL="Docker container $(docker inspect -f '{{.Name}} (image {{.Config.Image}})' "$cid" 2>/dev/null | sed 's#^/##' || echo "$cid")"
+    return 0
+  fi
+  unit="$(grep -oE '[^/]+\.service' "/proc/$pid/cgroup" 2>/dev/null | tail -n1 || true)"
+  case "$name:$unit:$pid" in
+    sshd*:*|*:ssh.service:*|*:sshd.service:*|*:docker.service:*|*:containerd.service:*|*:*:1)
+      OWNER_KIND=protected; OWNER_LABEL="$name (PID $pid, system service)"; return 0 ;;
+  esac
+  if [[ -n "$unit" && "$unit" != user@*.service ]]; then
+    OWNER_KIND=service; OWNER_ID="$unit"; OWNER_LABEL="systemd service $unit ($name, PID $pid)"
+  else
+    OWNER_KIND=process; OWNER_ID="$pid"; OWNER_LABEL="process $name (PID $pid)"
+  fi
+}
+
+# Stops the owner without deleting any files, volumes or databases.
+stop_port_owner(){
+  local port="$1" _
+  case "$OWNER_KIND" in
+    container)
+      docker update --restart=no "$OWNER_ID" >/dev/null 2>&1 || true
+      docker stop "$OWNER_ID" >/dev/null || return 1 ;;
+    service) systemctl disable --now "$OWNER_ID" || return 1 ;;
+    process) kill "$OWNER_ID" || return 1 ;;
+    *) return 1 ;;
+  esac
+  for _ in 1 2 3 4 5 6 7 8 9 10; do
+    port_is_listening "$port" || return 0
+    sleep 1
+  done
+  return 1
+}
+
+# A replacement Panel port must be valid, free and unused by this installation.
+panel_port_is_usable(){
+  local candidate="$1" reserved
+  [[ "$candidate" =~ ^[1-9][0-9]{0,4}$ ]] && (( candidate <= 65535 )) || { warn "Invalid port: $candidate"; return 1; }
+  for reserved in "$SUBSCRIPTION_PORT" "${CHECK_PORTS[@]:1}"; do
+    [[ "$candidate" != "$reserved" ]] || { warn "Port $candidate is reserved by this installation."; return 1; }
+  done
+  ! port_is_listening "$candidate" || { warn "Port $candidate is also in use."; return 1; }
+}
+
+# $2 is "panel" when the user may pick another port instead.
+resolve_busy_port(){
+  local port="$1" role="$2" choice new_port confirm
+  local message="TCP port $port is already listening. Free it or select another Panel port before installation."
+  [[ -t 0 && "$ASSUME_YES" != true ]] || fail "$message"
+  while port_is_listening "$port"; do
+    inspect_port_owner "$port"
+    warn "Port $port is in use by: $OWNER_LABEL"
+    echo "  1) Stop it and use port $port (files and data are NOT deleted)"
+    [[ "$role" != panel ]] || echo "  2) Install the Panel on another port"
+    echo "  0) Cancel installation"
+    read -r -p "Choice [0]: " choice || choice=0
+    case "${choice:-0}" in
+      1)
+        if [[ "$OWNER_KIND" == unknown || "$OWNER_KIND" == protected ]]; then
+          warn "This owner cannot be stopped automatically."; continue
+        fi
+        read -r -p "Stop $OWNER_LABEL ? Type yes: " confirm || confirm=""
+        [[ "$confirm" == yes ]] || continue
+        stop_port_owner "$port" || warn "Port $port is still busy." ;;
+      2)
+        [[ "$role" == panel ]] || { warn "Invalid choice."; continue; }
+        read -r -p "New Panel port: " new_port || fail "Installation cancelled"
+        if panel_port_is_usable "$new_port"; then
+          PANEL_PORT="$new_port"; PANEL_PORT_SET=true
+          log "Panel will be installed on port $PANEL_PORT."
+          return 0
+        fi ;;
+      0) fail "Installation cancelled" ;;
+      *) warn "Invalid choice." ;;
+    esac
+  done
+  log "Port $port is free."
+}
+
 if [[ "$EXISTING_INSTALL" != true ]]; then
   CHECK_PORTS=("$PANEL_PORT")
   case "$DATABASE_KIND" in
@@ -513,7 +611,10 @@ if [[ "$EXISTING_INSTALL" != true ]]; then
   esac
   if [[ "$SSL_MODE" == domain || "$SSL_MODE" == ip ]]; then CHECK_PORTS+=("$SSL_HTTP_PORT"); fi
   for port in "${CHECK_PORTS[@]}"; do
-    if port_is_listening "$port"; then fail "TCP port $port is already listening. Free it or select another Panel port before installation."; fi
+    if port_is_listening "$port"; then
+      role=other; [[ "$port" != "${CHECK_PORTS[0]}" ]] || role=panel
+      resolve_busy_port "$port" "$role"
+    fi
   done
 fi
 
