@@ -46,13 +46,7 @@ The commands below retrieve the **Panel source archive from this repository** (`
 Run this block on a supported Linux server with internet access:
 
 ```bash
-WORKDIR="$(mktemp -d /tmp/idont-panel.XXXXXX)"
-curl --fail --location --retry 3 \
-  "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main" \
-  -o "$WORKDIR/source.tar.gz"
-tar -xzf "$WORKDIR/source.tar.gz" -C "$WORKDIR" --strip-components=1
-cd "$WORKDIR"
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 The installer presents its setup choices, validates the source and dependencies, configures the selected database and deploys the Panel with Docker Compose. The default installation paths are `/opt/idontpanel` for the application and `/var/lib/idontpanel` for persistent data. The Panel listens on port `8000` by default unless another port is selected.
@@ -62,11 +56,11 @@ The installer presents its setup choices, validates the source and dependencies,
 Use one of the supported database engines:
 
 ```bash
-sudo bash install.sh --local-source --database sqlite
-sudo bash install.sh --local-source --database mysql
-sudo bash install.sh --local-source --database mariadb
-sudo bash install.sh --local-source --database postgresql
-sudo bash install.sh --local-source --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
 For the GitHub download workflow, first download and extract the repository archive as shown above, then run the selected command from the extracted source directory. **TimescaleDB** can be selected for deployments that store time-series traffic data; SQLite is also available for lightweight setups.
@@ -77,22 +71,22 @@ The installer supports these options:
 
 ```bash
 # Let the installer configure SSL interactively
-sudo bash install.sh --local-source --database timescaledb --ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
 
 # Use a domain for the certificate
-sudo bash install.sh --local-source --database timescaledb --ssl-domain panel.example.com
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
 
 # Use an IP address for the certificate
-sudo bash install.sh --local-source --database timescaledb --ssl-ip 203.0.113.10
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
 
 # Disable SSL (for controlled testing or a reverse-proxy setup)
-sudo bash install.sh --local-source --database timescaledb --no-ssl
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
 
 # Set the Panel port and an additional subscription TCP port
-sudo bash install.sh --local-source --database timescaledb --port 8000 --subscription-port 2096
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
 
 # Override application and persistent-data locations
-sudo bash install.sh --local-source --database timescaledb \
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
   --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
 ```
 
