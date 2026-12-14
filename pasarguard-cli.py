@@ -4,8 +4,12 @@ IDONT PANEL CLI Wrapper
 This script provides a simple entry point for the IDONT PANEL CLI.
 """
 
+import os
 import sys
 from pathlib import Path
+
+# Fast start: do not import the whole FastAPI app for CLI commands (see app/__init__.py).
+os.environ.setdefault("IDONTPANEL_LIGHT_CLI", "1")
 
 sys.path.insert(0, str(Path(__file__).parent))
 
@@ -14,7 +18,7 @@ try:
 
     if len(sys.argv) == 1:
         sys.argv.append("--help")
-    app(prog_name=__import__("os").environ.get("CLI_PROG_NAME", "idontpanel cli"))
+    app(prog_name=os.environ.get("CLI_PROG_NAME", "idontpanel cli"))
 except ImportError as e:
     print(f"Error importing CLI: {e}")
     print("Make sure you're running this from the IDONT PANEL project directory.")
