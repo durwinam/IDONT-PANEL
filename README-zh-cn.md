@@ -1,160 +1,226 @@
 <p align="center">
-  <img src="dashboard/public/statics/favicon/idont-panel-logo.png" alt="IDONT PANEL 标志" width="148">
+  <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/PasarGuard-white-logo.png">
+      <img width="160" height="160" src="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/PasarGuard-black-logo.png">
+    </picture>
+  </a>
 </p>
 
-<h1 align="center">🚀 IDONT PANEL</h1>
-<p align="center"><strong>专业的代理基础设施、用户与节点管理面板</strong></p>
+<h1 align="center">🛡️ PasarGuard</h1>
+
 <p align="center">
-  <a href="./README.md">🇬🇧 English</a> ·
-  <a href="./README-fa.md">🇮🇷 فارسی</a> ·
-  <a href="./README-zh-cn.md">🇨🇳 简体中文</a> ·
-  <a href="./README-ru.md">🇷🇺 Русский</a>
+    <strong>统一且抗审查的代理管理解决方案</strong>
 </p>
 
 ---
 
-## 📖 项目简介
+<br/>
+<p align="center">
+    <a href="#">
+        <img src="https://img.shields.io/github/actions/workflow/status/PasarGuard/panel/build.yml?style=flat-square" />
+    </a>
+    <a href="https://hub.docker.com/r/PasarGuard/panel" target="_blank">
+        <img src="https://img.shields.io/docker/pulls/PasarGuard/panel?style=flat-square&logo=docker" />
+    </a>
+    <a href="#">
+        <img src="https://img.shields.io/github/license/PasarGuard/panel?style=flat-square" />
+    </a>
+    <a href="https://t.me/Pasar_Guard" target="_blank">
+        <img src="https://img.shields.io/badge/telegram-group-blue?style=flat-square&logo=telegram" />
+    </a>
+    <a href="#">
+        <img src="https://img.shields.io/badge/twitter-commiunity-blue?style=flat-square&logo=twitter" />
+    </a>
+    <a href="#">
+        <img src="https://img.shields.io/github/stars/PasarGuard/panel?style=social" />
+    </a>
+</p>
 
-**IDONT PANEL** 是一个用于管理代理用户、Inbound、节点和订阅分发的 Web 控制面板。项目包含 Python 后端、React 仪表板、数据库迁移、命令行工具和专用安装程序。**IDONT NODE** 项目单独发布和安装。
+<p align="center">
+ <a href="./README.md">
+ 🇺🇸 English
+ </a>
+ /
+ <a href="./README-fa.md">
+ 🇮🇷 فارسی
+ </a>
+  /
+  <a href="./README-zh-cn.md">
+ 🇨🇳 简体中文
+ </a>
+   /
+  <a href="./README-ru.md">
+ 🇷🇺 Русский
+ </a>
+</p>
 
-## ✨ 主要功能
+<p align="center">
+  <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer" >
+    <img src="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/screenshot.png" alt="PasarGuard 截图" width="600" height="auto">
+  </a>
+</p>
 
-- **多节点管理（Multi-Node）：** 在统一面板中管理已连接节点及其资源。
-- **Inbound 与流量统计：** 查看每个 Inbound 的使用情况，统计上传/下载流量，并支持可配置的计费倍率。
-- **用户和订阅管理：** 管理用户、流量配额、到期时间、订阅链接和二维码。
-- **多管理员与 RBAC：** 配置角色、权限以及每位管理员可访问的用户组范围。
-- **My Hosts：** Owner 可以为管理员分配专属主机，并针对每位管理员单独启用或禁用 My Hosts 功能。
-- **Telegram MTProto：** 管理多个 MTProto 客户端，支持独立链接和二维码、启用/禁用、流量配额、到期时间及流量统计。
-- **WARP 配置管理：** 通过 Panel/Node 集成管理已配置的 WARP 配置文件。
-- **VIP TEMPLATE：** Graphite & Coral 主题，以及其他可用外观选项。
-- **运维工具：** CLI、健康检查、Docker Compose 部署，以及带备份保护的安装和更新流程。
-- **多语言界面：** 仪表板支持波斯语、英语、俄语和中文。
+## 📋 目录
 
-实际可用功能取决于已连接的节点、启用的设置和配置的协议。
+> **快速导航** - 跳转到下面的任何部分
 
-## 🚀 从 GitHub 安装
-
-以下命令会从我们自己的仓库 `durwinam/IDONT-PANEL` 下载 **Panel 源代码**，安装程序会使用该源码构建面板。
-
-> 技术说明：安装流程的通用部分仍使用 PasarGuard scripts 项目中固定版本的辅助安装脚本和 Docker Compose 模板。这些仅为安装器依赖；Panel 本身的源代码来自 IDONT PANEL 仓库。
-
-### 下载 main 分支最新源码
-
-在 Linux 服务器上执行：
-
-```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
-```
-
-安装程序会检查源码和依赖、配置所选数据库，并通过 Docker Compose 部署 Panel。
-
-默认路径：
-- 应用目录：`/opt/idontpanel`
-- 持久化数据：`/var/lib/idontpanel`
-- Panel 默认端口：`8000`
-
-### 选择数据库
-
-下载并解压源码后，在项目目录中选择并运行其中一条命令：
-
-```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
-```
-
-对于存储时间序列流量统计的部署，可以选择 **TimescaleDB**。轻量级部署也可以选择 SQLite。
-
-### SSL、端口和安装路径
-
-```bash
-# 交互式 SSL 配置
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
-
-# 为域名申请证书
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
-
-# 为 IP 地址申请证书
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
-
-# 关闭 SSL（用于受控测试或反向代理环境）
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
-
-# 设置 Panel 端口和额外的订阅 TCP 端口
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
-
-# 自定义应用和数据目录
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
-  --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
-```
-
-请将示例域名和 IP 替换为服务器的实际值。额外订阅端口必须与 Panel 主端口不同。
-
-### ⚠️ 全新安装 — 会删除现有数据
-
-`--clean-install` 仅用于明确执行全新部署。确认后，安装程序会删除现有 Panel 安装数据，包括 `.env`、数据库和持久化面板文件。这可能永久删除用户、设置以及保存在 Panel 数据目录中的证书。
-
-运行前，请创建并验证数据库、`.env`、加密密钥和持久化数据的备份。
-
-```bash
-sudo bash install.sh --local-source --clean-install --database timescaledb
-```
-
-不要将此命令用于常规更新。
-
-## 🔄 更新现有面板
-
-安装后使用管理命令：
-
-```bash
-sudo idontpanel status
-sudo idontpanel update
-sudo idontpanel logs
-sudo idontpanel restart
-sudo idontpanel cli generate-temp-key
-```
-
-更新器会检查仓库 `main` 分支是否包含完整源码；可用时使用该源码，否则可以回退到当前安装包中的源码。更新流程包含预检查和失败回滚保护。
-
-更新前，请确保数据库、`.env`、加密密钥和持久化数据均有可恢复的备份。**IDONT NODE** 服务独立管理，不会随 Panel 更新。
-
-## 👑 创建 Owner 账户
-
-```bash
-sudo idontpanel cli generate-temp-key
-```
-
-打开 Dashboard 登录页面，输入一次性密钥并按照流程创建 Owner 账户。请勿公开该密钥。
-
-## 🌐 访问 Dashboard
-
-配置域名和 SSL 后访问：
-
-```text
-https://YOUR_DOMAIN:8000/dashboard/
-```
-
-临时 SSH 端口转发：
-
-```bash
-ssh -L 8000:localhost:8000 user@SERVER_IP
-```
-
-然后打开 `http://localhost:8000/dashboard/`。关闭 SSH 会话后，该隧道也会断开。
-
-## 📁 仓库结构
-
-仓库根目录包含完整 Panel 源码，包括 `install.sh`、`update.sh`、Dockerfile、`uv.lock`、`app/`、`dashboard/`、数据库迁移、测试和辅助脚本。**IDONT NODE** 源码保存在独立仓库中。
-
-## 💬 支持与贡献
-
-- **源代码与发布：** [github.com/durwinam/IDONT-PANEL](https://github.com/durwinam/IDONT-PANEL)
-- **Telegram 社区：** [t.me/idontProjectGP](https://t.me/idontProjectGP)
-
-提交问题时请提供 Panel 版本、相关日志和复现步骤。不要公开密码、API Token、私钥、`.env` 文件或未脱敏的备份。
+-   [📖 概述](#-概述)
+    -   [🤔 为什么要使用 PasarGuard？](#-为什么要使用-pasarguard)
+        -   [✨ 功能](#-功能)
+-   [🚀 安装指南](#-安装指南)
+-   [📚 文档](#-文档)
+-   [💖 捐赠](#-捐赠)
 
 ---
 
-<p align="center"><strong>由 Durwinam 精心构建 · IDONT PROJECT</strong></p>
+# 📖 概述
+
+> **什么是 PasarGuard？**
+
+PasarGuard 是一个强大的代理管理工具，为处理数百个代理账户提供直观高效的界面。使用 Python 和 React.js 构建，它结合了性能、可扩展性和易用性，简化大规模代理管理。它同时支持 [Xray-core](https://github.com/XTLS/Xray-core) 与 [WireGuard](https://www.wireguard.com/)，以实现最大性能。
+
+---
+
+## 🤔 为什么要使用 PasarGuard？
+
+> **简单、强大、可靠**
+
+PasarGuard 是一个用户友好、功能丰富且可靠的代理管理工具。它允许您为用户创建和管理多个代理，无需复杂配置。通过其内置的 Web 界面，您可以轻松监控活动、修改设置和控制用户访问限制——所有这些都来自一个便捷的仪表板。
+
+---
+
+### ✨ 功能
+
+<div align="left">
+
+**🌐 Web 界面和 API**
+- 内置 **Web UI** 仪表板
+- 完全功能的 **REST API** 后端
+- **多节点** 支持用于基础设施分发
+
+**🔐 协议和安全**
+- 支持 **Vmess**、**VLESS**、**Trojan**、**Shadowsocks**、**WireGuard** 与 **Hysteria2**
+- **TLS** 和 **REALITY** 支持
+- 单个用户的 **多协议**
+
+**👥 用户管理**
+- 单个 inbound 上的 **多用户**
+- **单个端口** 上的 **多 inbound**（支持 fallbacks）
+- **流量** 和 **过期日期** 限制
+- **周期性** 流量限制（每日、每周等）
+- **HWID/设备限制**，用于基于硬件的访问控制
+
+**🔗 订阅和分享**
+- 与 **V2ray**、**Clash** 和 **ClashMeta** 兼容的 **订阅链接**
+- 自动 **分享链接** 和 **二维码** 生成器
+- 系统监控和 **流量统计**
+
+**🛠️ 工具和自定义**
+- 可自定义的 xray 配置
+- 集成的 **Telegram Bot**
+- **命令行界面 (CLI)**
+- **多语言** 支持
+- 支持带 **RBAC** 的 **多管理员**，可配置细粒度权限和访问范围
+
+</div>
+
+---
+
+# 🚀 安装指南
+
+PasarGuardPro 使用与官方 PasarGuard 相同的安装流程。`install.sh` 会获取固定版本的官方安装脚本及其共享库，并保留原版的交互提示、依赖检查、SSL 向导、Docker Compose 数据库部署和可选 Node 安装步骤。Pro 适配层只调整产品名称、专用目录、本地 Pro 镜像构建、加密密钥和数据隔离。
+
+```bash
+sudo bash install.sh
+```
+
+SQLite 是官方默认数据库。也可以通过官方参数选择其他数据库：
+
+```bash
+sudo bash install.sh --database mysql
+sudo bash install.sh --database mariadb
+sudo bash install.sh --database postgresql
+sudo bash install.sh --database timescaledb
+```
+
+SSL 向导支持 `--ssl`、`--no-ssl`、`--ssl-domain panel.example.com` 和 `--ssl-http-port PORT`。Panel 镜像从本 ZIP 中的 `Dockerfile` 和 Dashboard lockfile 本地构建。主机数据目录为 `/var/lib/pasarguardpro`，容器内仍使用 `/var/lib/pasarguard`，以保持应用兼容性。
+
+管理命令：
+
+```bash
+sudo pasarguardpro status
+sudo pasarguardpro logs
+sudo pasarguardpro restart
+sudo pasarguardpro cli generate-temp-key
+```
+
+已有 Pro 安装或旧版 Release 布局会转入数据保护升级流程，而不会被当作全新安装覆盖。原版 `/usr/local/bin/pasarguard` 命令不会被替换。
+
+### 📋 安装后：
+
+**配置文件：** `/opt/pasarguardpro/.env`  
+**数据文件：** `/var/lib/pasarguardpro`  
+**面板地址：** `https://YOUR_DOMAIN:8000/dashboard/`
+
+---
+
+```bash
+ssh -L 8000:localhost:8000 user@serverip
+```
+
+然后访问：`http://localhost:8000/dashboard/`
+
+> ⚠️ **仅用于测试** - 关闭 SSH 终端时您将失去访问权限。
+
+### 🔧 下一步：
+
+```bash
+# 生成用于设置 owner 账户的一次性临时密钥
+pasarguard cli generate-temp-key
+
+# 在仪表板登录页使用该密钥创建 owner 账户
+
+# 获取帮助
+pasarguard --help
+```
+
+---
+
+# 📚 文档
+
+<div align="left">
+
+**📖 官方文档** - 完整指南可在以下位置获得：
+
+🇺🇸 **[English](https://PasarGuard.github.io/PasarGuard)**
+
+🇮🇷 **[فارسی](https://PasarGuard.github.io/PasarGuard)**
+
+🇷🇺 **[Русский](https://PasarGuard.github.io/PasarGuard)**
+
+</div>
+
+> **贡献：** 在 [GitHub](https://github.com/PasarGuard/PasarGuard.github.io) 上帮助改进文档
+
+---
+
+# 💖 捐赠
+
+<div align="left">
+
+> **支持 PasarGuard 开发**
+
+如果 PasarGuard 对您有帮助，请考虑支持其开发：
+
+[![Donate](https://img.shields.io/badge/Donate-Support%20Us-green?style=for-the-badge)](http://donate.pasarguard.org)
+
+**感谢您的支持！** 💖
+
+</div>
+
+---
+
+<p align="center">
+  Made with ❤️ for Internet freedom
+</p>

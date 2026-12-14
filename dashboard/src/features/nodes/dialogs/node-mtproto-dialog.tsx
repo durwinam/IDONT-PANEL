@@ -9,6 +9,8 @@ import { Switch } from '@/components/ui/switch'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { $fetch } from '@/service/http'
 import NodeMTProtoMultiClient from '@/features/nodes/dialogs/node-mtproto-multiclient'
+import NodeMTProtoSimple from '@/features/nodes/dialogs/node-mtproto-simple'
+import { QRCodeSVG } from 'qrcode.react'
 
 type MTProtoProxy = {
   id: string
@@ -170,11 +172,13 @@ export default function NodeMTProtoDialog({
           </DialogDescription>
         </DialogHeader>
 
+        <NodeMTProtoSimple nodeId={nodeId} />
+
         <NodeMTProtoMultiClient nodeId={nodeId} />
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold">Configured proxies</h3>
+            <h3 className="text-sm font-semibold">Legacy proxies (no volume/expiry — use the section above for limits)</h3>
             <Button type="button" size="sm" variant="outline" onClick={() => refetch()}><RefreshCcw className="mr-2 h-4 w-4" />Refresh</Button>
           </div>
           {isLoading ? <p className="py-5 text-center text-sm text-muted-foreground">Loading MTProto services…</p> : isError ? (
@@ -197,6 +201,7 @@ export default function NodeMTProtoDialog({
                     </div>
                   </div>
                   {proxy.tg_url && <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2"><a className="min-w-0 flex-1 break-all text-xs text-primary underline" href={proxy.tg_url}>{proxy.tg_url}</a><Button type="button" size="icon" variant="ghost" onClick={() => copy(proxy.tg_url)} aria-label="Copy Telegram link"><Copy className="h-4 w-4" /></Button></div>}
+                  {proxy.tg_url && <div className="w-fit rounded-md bg-white p-1.5"><QRCodeSVG value={proxy.tg_url} size={110} /></div>}
                   {proxy.secret && <div className="break-all font-mono text-[11px] text-muted-foreground">Secret: {proxy.secret}</div>}
                 </div>
               ))}

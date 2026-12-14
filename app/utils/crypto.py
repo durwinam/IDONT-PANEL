@@ -20,6 +20,43 @@ def get_cert_SANs(cert: bytes) -> list[str]:
     return san_list
 
 
+def cert_address_mismatch(cert_pem: str, address: str) -> list[str] | None:
+    """Return the cert's SAN list when a SELF-SIGNED cert does not cover ``address``.
+
+    Returns None when the address is covered, the certificate is CA-issued, or it
+    cannot be parsed (never block on uncertainty). Panel->Node TLS verifies the
+    connection host against the certificate SAN, so a self-signed node cert that
+    lacks the address always fails with "certificate invalid".
+    """
+    import ipaddress
+
+    try:
+        cert = x509.load_pem_x509_certificate(cert_pem.encode("utf-8"), default_backend())
+        if cert.subject != cert.issuer:
+            return None
+        san = cert.extensions.get_extension_for_class(x509.SubjectAlternativeName).value
+    except Exception:
+        return None
+    host = (address or "").strip().strip("[]")
+    if not host:
+        return None
+    sans = [str(v) for v in san.get_values_for_type(x509.IPAddress)] + san.get_values_for_type(x509.DNSName)
+    try:
+        wanted_ip = ipaddress.ip_address(host)
+    except ValueError:
+        wanted_ip = None
+    if wanted_ip is not None:
+        if wanted_ip in san.get_values_for_type(x509.IPAddress):
+            return None
+        return sans
+    lowered = host.lower()
+    for dns in san.get_values_for_type(x509.DNSName):
+        dns = dns.lower()
+        if dns == lowered or (dns.startswith("*.") and "." in lowered and lowered.split(".", 1)[1] == dns[2:]):
+            return None
+    return sans
+
+
 def add_base64_padding(b64_string: str) -> str:
     """Adds missing Base64 padding if necessary."""
     missing_padding = len(b64_string) % 4

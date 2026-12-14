@@ -1100,26 +1100,40 @@ def _process_users_stats_response(
     for stat in filter(attrgetter("value"), stats_response.stats):
         raw_params[stat.name] += stat.value
 
+    def _safe_coefficient(raw, fallback: Decimal) -> Decimal:
+        """Never discard already-read traffic because of a bad multiplier.
+
+        User counters are read with reset=True, so a dropped sample is lost for
+        good. A non-numeric/negative/non-finite multiplier falls back to the
+        Node coefficient; an oversized one is clamped to the supported maximum.
+        """
+        try:
+            value = Decimal(str(raw))
+        except (ArithmeticError, ValueError, TypeError):
+            return fallback
+        if not value.is_finite() or value < 0:
+            return fallback
+        return min(value, Decimal(1000))
+
+    node_coefficient = _safe_coefficient(default_coefficient, Decimal(1))
     weighted_by_uid: defaultdict[int, Decimal] = defaultdict(Decimal)
     invalid_uids = []
     for scoped_email, value in raw_params.items():
         uid_text = scoped_email
-        coefficient = Decimal(str(default_coefficient))
+        coefficient = node_coefficient
         if "__pgin__" in scoped_email:
             uid_text, encoded_tag = scoped_email.rsplit("__pgin__", 1)
             try:
                 padding = "=" * (-len(encoded_tag) % 4)
                 inbound_tag = base64.urlsafe_b64decode(encoded_tag + padding).decode("utf-8")
-                coefficient = Decimal(str(inbound_coefficients.get(inbound_tag, default_coefficient)))
-            except (ValueError, UnicodeDecodeError, ArithmeticError):
-                invalid_uids.append(scoped_email)
-                continue
+            except (ValueError, UnicodeDecodeError):
+                # Unknown inbound identity: still bill the user at the Node rate.
+                inbound_tag = None
+            if inbound_tag is not None and inbound_tag in inbound_coefficients:
+                coefficient = _safe_coefficient(inbound_coefficients[inbound_tag], node_coefficient)
         try:
             uid = int(uid_text)
         except (ValueError, TypeError):
-            invalid_uids.append(scoped_email)
-            continue
-        if not coefficient.is_finite() or coefficient < 0 or coefficient > 1000:
             invalid_uids.append(scoped_email)
             continue
         weighted_by_uid[uid] += Decimal(int(value)) * coefficient

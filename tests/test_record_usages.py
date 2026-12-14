@@ -1772,3 +1772,34 @@ def test_fractional_user_billing_carry_survives_multiple_collection_cycles():
     assert (charge, carry) == (1, record_usages.Decimal("0.0"))
     charge, carry = record_usages._calculate_fractional_charge("1.25", carry)
     assert (charge, carry) == (1, record_usages.Decimal("0.25"))
+
+
+def test_bad_coefficients_never_drop_already_read_traffic():
+    import base64
+
+    def scoped(uid: int, tag: str) -> str:
+        encoded = base64.urlsafe_b64encode(tag.encode()).decode().rstrip("=")
+        return f"{uid}__pgin__{encoded}"
+
+    response = SimpleNamespace(
+        stats=[
+            SimpleNamespace(name=scoped(1, "in-big"), value=100),
+            SimpleNamespace(name=scoped(2, "in-neg"), value=100),
+            SimpleNamespace(name="3__pgin__!!!notbase64", value=100),
+        ]
+    )
+    result, invalid = record_usages._process_users_stats_response(
+        response, {"in-big": 5000.0, "in-neg": -3.0}, 2.0
+    )
+    by_uid = {item["uid"]: record_usages.Decimal(item["exact_value"]) for item in result}
+    assert invalid == []
+    assert by_uid[1] == record_usages.Decimal(100 * 1000)  # clamped to the supported maximum
+    assert by_uid[2] == record_usages.Decimal(200)  # invalid multiplier falls back to the Node rate
+    assert by_uid[3] == record_usages.Decimal(200)  # undecodable inbound identity uses the Node rate
+
+
+def test_oversized_node_coefficient_is_clamped_not_dropped():
+    response = SimpleNamespace(stats=[SimpleNamespace(name="7", value=10)])
+    result, invalid = record_usages._process_users_stats_response(response, {}, 5000.0)
+    assert invalid == []
+    assert record_usages.Decimal(result[0]["exact_value"]) == record_usages.Decimal(10 * 1000)

@@ -4,24 +4,19 @@ IDONT PANEL CLI Package
 A modern, type-safe CLI built with Typer for managing IDONT PANEL instances.
 """
 
-from typing import TYPE_CHECKING
-
 from pydantic import ValidationError
 from rich.console import Console
 from rich.table import Table
 
-if TYPE_CHECKING:  # heavy imports are deferred so simple commands start fast
-    from app.operation.admin import AdminOperation
+from app.operation import OperatorType
+from app.operation.admin import AdminOperation
 
 # Initialize console for rich output
 console = Console()
 
 
-def get_admin_operation() -> "AdminOperation":
+def get_admin_operation() -> AdminOperation:
     """Get admin operation instance."""
-    from app.operation import OperatorType
-    from app.operation.admin import AdminOperation
-
     return AdminOperation(OperatorType.CLI)
 
 

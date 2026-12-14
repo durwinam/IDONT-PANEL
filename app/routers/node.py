@@ -930,6 +930,18 @@ async def update_node_inbound_policies(
         policy = existing.get(item.inbound_tag)
         if policy is None:
             policy = NodeInboundPolicy(node_id=node_id, inbound_tag=item.inbound_tag)
+            # Unlimited inbounds have no policy row but already have persisted
+            # history; start from that real total instead of resetting to 0 B.
+            seeded = (await db.execute(
+                select(
+                    func.coalesce(func.sum(NodeInboundUsage.uplink), 0)
+                    + func.coalesce(func.sum(NodeInboundUsage.downlink), 0)
+                ).where(
+                    NodeInboundUsage.node_id == node_id,
+                    NodeInboundUsage.inbound_tag == item.inbound_tag,
+                )
+            )).scalar_one()
+            policy.used_bytes = int(seeded or 0)
             db.add(policy)
             old_enabled, old_quota, old_reached = True, None, False
         else:
@@ -1157,3 +1169,175 @@ async def test_node_mtproto_inbound(node_id: int, inbound_id: str, db: AsyncSess
     node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)
     from app.node.mtproto import mtproto_request
     return await mtproto_request(node, "POST", f"/mtproto/inbounds/{inbound_id}/test", {})
+
+
+# ---------------------------------------------------------------------------
+# Simple MTProto proxies (one inbound + one client) with volume quota/expiry.
+# The Node enforces quota and expiry per client, so a "simple proxy" is an
+# inbound that owns exactly one client. Panel only orchestrates and aggregates.
+# ---------------------------------------------------------------------------
+class MTProtoSimpleProxyRequest(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    listen_host: str = Field(default="0.0.0.0", max_length=255)
+    public_host: str = Field(min_length=1, max_length=253)
+    port: int = Field(ge=1, le=65535)
+    domain: str = Field(min_length=3, max_length=253)
+    quota: str | None = Field(default=None, max_length=32, description="e.g. 10GB, 500MB; empty = unlimited")
+    expires: str | None = Field(default=None, max_length=64, description="YYYY-MM-DD; empty = never")
+    quota_reset: str = Field(default="none", pattern="^(none|monthly)$")
+    enabled: bool = True
+
+
+class MTProtoSimpleProxyLimitsRequest(BaseModel):
+    name: str | None = Field(default=None, min_length=1, max_length=128)
+    quota: str | None = Field(default=None, max_length=32)
+    expires: str | None = Field(default=None, max_length=64)
+    quota_reset: str = Field(default="none", pattern="^(none|monthly)$")
+
+
+def _mt_links(host: str, port: int, secret: str) -> dict[str, str]:
+    from urllib.parse import quote
+
+    query = f"server={quote(host, safe='')}&port={port}&secret={quote(secret, safe='')}"
+    return {"tg_url": f"tg://proxy?{query}", "tme_url": f"https://t.me/proxy?{query}"}
+
+
+def _mt_view(inbound: dict, stats: dict | None) -> dict:
+    clients = inbound.get("clients") or []
+    client = clients[0] if clients else None
+    user_stats = ((stats or {}).get("users") or {}).get(client["id"], {}) if client else {}
+    view = {
+        "id": inbound["id"],
+        "name": inbound.get("name"),
+        "listen_host": inbound.get("listen_host"),
+        "public_host": inbound.get("public_host"),
+        "port": inbound.get("port"),
+        "domain": inbound.get("domain"),
+        "enabled": bool(inbound.get("enabled")),
+        "client": None,
+    }
+    if client:
+        used = user_stats.get("quota_used")
+        if used is None:
+            used = (user_stats.get("bytes_in") or 0) + (user_stats.get("bytes_out") or 0)
+        view["client"] = {
+            "id": client["id"],
+            "name": client.get("name"),
+            "secret": client.get("secret"),
+            "enabled": bool(client.get("enabled")),
+            "quota": client.get("quota") or None,
+            "quota_bytes": user_stats.get("quota"),
+            "quota_reset": client.get("quota_reset") or "none",
+            "expires": client.get("expires") or None,
+            "used_bytes": used or 0,
+            "bytes_in": user_stats.get("bytes_in") or 0,
+            "bytes_out": user_stats.get("bytes_out") or 0,
+            "connections": user_stats.get("connections") or 0,
+            "last_seen": user_stats.get("last_seen"),
+            **_mt_links(inbound.get("public_host") or "", int(inbound.get("port") or 0), client.get("secret") or ""),
+        }
+    return view
+
+
+@router.get("/{node_id}/mtproto/simple-proxies")
+async def list_node_mtproto_simple_proxies(
+    node_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: AdminDetails = Depends(require_permission("nodes", "update_core")),
+):
+    """List inbounds as proxies with quota, expiry, usage and share links."""
+    node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)
+    from app.node.mtproto import mtproto_request
+
+    inbounds = await mtproto_request(node, "GET", "/mtproto/inbounds") or []
+
+    async def one(inbound: dict) -> dict:
+        stats = None
+        if inbound.get("enabled") and inbound.get("clients"):
+            try:
+                stats = await mtproto_request(node, "GET", f"/mtproto/inbounds/{inbound['id']}/stats")
+            except HTTPException:
+                stats = None
+        return _mt_view(inbound, stats)
+
+    return await asyncio.gather(*(one(i) for i in inbounds))
+
+
+@router.post("/{node_id}/mtproto/simple-proxies", status_code=status.HTTP_201_CREATED)
+async def create_node_mtproto_simple_proxy(
+    node_id: int,
+    payload: MTProtoSimpleProxyRequest,
+    db: AsyncSession = Depends(get_db),
+    _: AdminDetails = Depends(require_permission("nodes", "update_core")),
+):
+    """Create inbound + its single client (with quota/expiry) and start it; rolls back on failure."""
+    node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)
+    from app.node.mtproto import mtproto_request
+
+    inbound = await mtproto_request(
+        node,
+        "POST",
+        "/mtproto/inbounds",
+        {
+            "name": payload.name,
+            "listen_host": payload.listen_host,
+            "public_host": payload.public_host,
+            "port": payload.port,
+            "domain": payload.domain,
+            "enabled": False,
+        },
+    )
+    try:
+        result = await mtproto_request(
+            node,
+            "POST",
+            f"/mtproto/inbounds/{inbound['id']}/clients",
+            {
+                "name": payload.name,
+                "enabled": payload.enabled,
+                "quota": payload.quota or None,
+                "expires": payload.expires or None,
+                "quota_reset": payload.quota_reset,
+            },
+        )
+    except Exception:
+        try:
+            await mtproto_request(node, "DELETE", f"/mtproto/inbounds/{inbound['id']}")
+        except Exception:
+            pass
+        raise
+    return _mt_view(result if isinstance(result, dict) and result.get("clients") else {**inbound, "clients": []}, None)
+
+
+@router.put("/{node_id}/mtproto/simple-proxies/{inbound_id}/limits")
+async def update_node_mtproto_simple_proxy_limits(
+    node_id: int,
+    inbound_id: str,
+    payload: MTProtoSimpleProxyLimitsRequest,
+    db: AsyncSession = Depends(get_db),
+    _: AdminDetails = Depends(require_permission("nodes", "update_core")),
+):
+    """Change quota / expiry / name of the proxy's client. Empty quota or expires = unlimited / never."""
+    node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)
+    from app.node.mtproto import mtproto_request
+
+    inbound = await mtproto_request(node, "GET", f"/mtproto/inbounds/{inbound_id}")
+    clients = inbound.get("clients") or []
+    if not clients:
+        raise HTTPException(status_code=409, detail="This proxy has no client; delete and recreate it")
+    client = clients[0]
+    await mtproto_request(
+        node,
+        "PUT",
+        f"/mtproto/inbounds/{inbound_id}/clients/{client['id']}",
+        {
+            "name": payload.name or client.get("name"),
+            "secret": client.get("secret"),
+            "enabled": bool(client.get("enabled")),
+            "quota": payload.quota or "",
+            "expires": payload.expires or "",
+            "quota_reset": payload.quota_reset,
+        },
+    )
+    fresh = await mtproto_request(node, "GET", f"/mtproto/inbounds/{inbound_id}")
+    return _mt_view(fresh, None)

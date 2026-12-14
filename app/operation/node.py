@@ -82,6 +82,7 @@ from app.node.heartbeat import heartbeat_interval, keep_alive_too_short, shortes
 from app.node.manager_sync import publish_node_sync
 from app.node.nats_memory import clear_bridge_memory_for_node
 from app.operation import BaseOperation, OperatorType
+from app.utils.crypto import cert_address_mismatch
 from app.utils.logger import get_logger
 from config import runtime_settings
 
@@ -145,6 +146,32 @@ def _apply_node_warp_profiles(runtime_config: str, profiles: list[NodeWarpProfil
         outbounds.append(outbound)
         new_rules.append({"type": "field", "inboundTag": sorted(inbound_tags), "outboundTag": tag})
     rules[0:0] = new_rules
+    return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+
+
+def _ensure_inbound_stats_policy(runtime_config: str) -> str:
+    """Force Xray per-inbound/outbound traffic counters on in the runtime copy.
+
+    Per-inbound usage reads ``inbound>>>tag>>>traffic>>>*`` counters, which Xray
+    only exposes when ``policy.system.statsInbound*`` are enabled. Older Node
+    builds left them disabled, so every inbound stayed at 0 B. Applying it here
+    makes the Panel correct with any Node version; the stored Core config is not
+    modified.
+    """
+    payload = json.loads(runtime_config)
+    policy = payload.get("policy")
+    if not isinstance(policy, dict):
+        policy = {}
+        payload["policy"] = policy
+    system = policy.get("system")
+    if not isinstance(system, dict):
+        system = {}
+        policy["system"] = system
+    wanted = ("statsInboundUplink", "statsInboundDownlink", "statsOutboundUplink", "statsOutboundDownlink")
+    if all(system.get(key) is True for key in wanted):
+        return runtime_config
+    for key in wanted:
+        system[key] = True
     return json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
 
 
@@ -477,6 +504,7 @@ class NodeOperation(BaseOperation):
                     warp_profiles = warp_result.scalars().all()
                 runtime_config = _apply_node_warp_profiles(runtime_config, warp_profiles)
                 runtime_config = _filter_disabled_inbounds(runtime_config, disabled_tags)
+                runtime_config = _ensure_inbound_stats_policy(runtime_config)
 
             start_kwargs = {
                 "config": runtime_config,
@@ -689,7 +717,24 @@ class NodeOperation(BaseOperation):
                 shortest_safe_keep_alive(),
             )
 
+    async def _ensure_cert_covers_address(self, db: AsyncSession, address: str | None, server_ca: str | None) -> None:
+        """Fail early with an actionable message instead of a vague connection error."""
+        if not address or not server_ca:
+            return
+        sans = cert_address_mismatch(server_ca, address)
+        if sans is not None:
+            await self.raise_error(
+                message=(
+                    f'The node certificate does not cover "{address}" (certificate SAN: {", ".join(sans) or "none"}). '
+                    "Re-issue it on the node server: sudo bash scripts/regen-cert.sh --name <node-name> "
+                    f"--ip {address}, then paste the new certificate here."
+                ),
+                code=400,
+                db=db,
+            )
+
     async def create_node(self, db: AsyncSession, new_node: NodeCreate, admin: AdminDetails) -> NodeResponse:
+        await self._ensure_cert_covers_address(db, new_node.address, new_node.server_ca)
         await self.get_validated_core_config(db, new_node.core_config_id)
         try:
             db_node = await create_node(db, new_node)
@@ -712,6 +757,12 @@ class NodeOperation(BaseOperation):
 
     async def modify_node(self, db: AsyncSession, node_id: int, modified_node: NodeModify, admin: AdminDetails) -> Node:
         db_node = await self.get_validated_node(db=db, node_id=node_id)
+        if modified_node.address is not None or modified_node.server_ca is not None:
+            await self._ensure_cert_covers_address(
+                db,
+                modified_node.address if modified_node.address is not None else db_node.address,
+                modified_node.server_ca if modified_node.server_ca is not None else db_node.server_ca,
+            )
         if modified_node.core_config_id is not None:
             await self.get_validated_core_config(db, modified_node.core_config_id)
 
