@@ -3,16 +3,26 @@
 set -Eeuo pipefail
 
 # Prefer the latest complete source snapshot from the canonical IDONT-PANEL
-# repository. The repository must contain PASARGUARDPRO_VERSION, Dockerfiles,
+# repository. The repository must contain IDONT_PANEL_VERSION, Dockerfiles,
 # uv.lock, dashboard sources and both installer scripts before it is trusted.
-if [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
+# GitHub is OPT-IN (IDONTPANEL_USE_GITHUB=1). By default this extracted ZIP is
+# the update source, so no GitHub access is needed.
+for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_LOCAL_SOURCE=1; done
+if [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
   REPO_URL="https://github.com/durwinam/IDONT-PANEL"
   ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
   if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
     GITHUB_TMP="$(mktemp -d /tmp/idontpanel-github-update.XXXXXX)"
     if curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$ARCHIVE_URL" -o "$GITHUB_TMP/source.tar.gz" && tar -xzf "$GITHUB_TMP/source.tar.gz" -C "$GITHUB_TMP"; then
-      GITHUB_SOURCE="$(find "$GITHUB_TMP" -mindepth 1 -maxdepth 2 -type f -name PASARGUARDPRO_VERSION -printf '%h\n' | head -n1)"
+      GITHUB_SOURCE="$(find "$GITHUB_TMP" -mindepth 1 -maxdepth 2 -type f -name IDONT_PANEL_VERSION -printf '%h\n' | head -n1)"
       if [[ -n "$GITHUB_SOURCE" && -s "$GITHUB_SOURCE/install.sh" && -s "$GITHUB_SOURCE/update.sh" && -s "$GITHUB_SOURCE/Dockerfile" && -s "$GITHUB_SOURCE/uv.lock" && -s "$GITHUB_SOURCE/dashboard/package.json" && -s "$GITHUB_SOURCE/app/version.py" && -s "$GITHUB_SOURCE/app/models/__init__.py" && -s "$GITHUB_SOURCE/app/models/stats.py" && -s "$GITHUB_SOURCE/app/models/admin.py" ]]; then
+        LOCAL_VER="$(tr -d '\r\n' < "$(dirname -- "${BASH_SOURCE[0]}")/IDONT_PANEL_VERSION" 2>/dev/null || true)"
+        REMOTE_VER="$(tr -d '\r\n' < "$GITHUB_SOURCE/IDONT_PANEL_VERSION")"
+        if [[ -n "$LOCAL_VER" && "$(printf '%s\n%s\n' "$LOCAL_VER" "$REMOTE_VER" | sort -V | tail -n1)" == "$LOCAL_VER" ]]; then
+          echo "[IDONT PANEL] GitHub ($REMOTE_VER) is not newer than this source ($LOCAL_VER); using the local source."
+          export IDONTPANEL_GITHUB_SYNCED=1
+          exec bash "${BASH_SOURCE[0]}" "$@"
+        fi
         echo "[IDONT PANEL] Updating from latest GitHub main source: $REPO_URL"
         export IDONTPANEL_GITHUB_SYNCED=1
         exec bash "$GITHUB_SOURCE/update.sh" "$@"
@@ -24,14 +34,22 @@ if [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}"
     echo "[IDONT PANEL] GitHub source is unavailable or incomplete; refusing to update from a possibly outdated ZIP." >&2
     exit 1
   fi
+  # The installed copy is the version already running: rebuilding it would
+  # report success without updating anything.
+  if [[ "$(realpath -- "$(dirname -- "${BASH_SOURCE[0]}")")" == */source ]]; then
+    echo "[IDONT PANEL] Could not download a complete source tree from $REPO_URL (check network and that all files are pushed). Nothing was changed." >&2
+    exit 1
+  fi
   echo "[IDONT PANEL] GitHub source unavailable/incomplete; falling back to this extracted source ZIP." >&2
-elif [[ "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]]; then
-  echo "[IDONT PANEL] Explicit local-source mode: using the extracted ZIP; GitHub checks are skipped."
+else
+  echo "[IDONT PANEL] Using the extracted ZIP source (GitHub is not required)." >&2
 fi
+export IDONTPANEL_LOCAL_SOURCE=1
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APP_DIR_WAS_EXPLICIT=false
-[[ -n "${APP_DIR:-}" ]] && APP_DIR_WAS_EXPLICIT=true
+[[ -n "${APP_DIR:-}" && "${IDONT_APP_DIR_AUTO:-0}" != 1 ]] && APP_DIR_WAS_EXPLICIT=true
+[[ -n "${APP_DIR:-}" ]] || export IDONT_APP_DIR_AUTO=1
 APP_DIR="${APP_DIR:-/opt/idontpanel}"
 if [[ "$APP_DIR" == /opt/idontpanel && ! -e "$APP_DIR" && -d /opt/pasarguardpro ]]; then APP_DIR=/opt/pasarguardpro; fi
 ORIGINAL_ARGS=("$@")
@@ -41,14 +59,14 @@ fail(){ printf '\033[1;31m[ERROR]\033[0m %s\n' "$*" >&2; exit 1; }
 for ((i=0; i<${#ORIGINAL_ARGS[@]}; i++)); do
   case "${ORIGINAL_ARGS[$i]}" in
     --app-dir) (( i+1 < ${#ORIGINAL_ARGS[@]} )) || fail "--app-dir needs a path"; APP_DIR="${ORIGINAL_ARGS[$((i+1))]}"; i=$((i+1)) ;;
-    --foreground) ;; # Legacy compatibility; live attached logging is now the default.
+    --foreground|--local-source) ;; # Legacy compatibility; live attached logging is now the default.
     -h|--help) echo "Usage: sudo bash update.sh [--app-dir PATH]"; echo "Default: show live update stages while the worker runs independently; closing SSH does not stop it."; exit 0 ;;
     *) fail "Unsupported fast-update argument: ${ORIGINAL_ARGS[$i]}" ;;
   esac
 done
 if [[ "$EUID" -ne 0 ]]; then
   command -v sudo >/dev/null 2>&1 || fail "Run as root or use sudo."
-  exec sudo -E env APP_DIR="$APP_DIR" bash "$0" "${ORIGINAL_ARGS[@]}"
+  exec sudo -E env APP_DIR="$APP_DIR" IDONT_APP_DIR_AUTO="${IDONT_APP_DIR_AUTO:-0}" bash "$0" "${ORIGINAL_ARGS[@]}"
 fi
 # Run the update in a detached session, but keep the caller attached to its
 # live log. Closing SSH/terminal only ends this viewer; the detached worker
@@ -59,12 +77,13 @@ if [[ "${IDONT_PANEL_BACKGROUND_WORKER:-0}" != 1 ]]; then
   flock -n 9 || fail "Another IDONT PANEL install/update operation is already running. Wait for it to finish."
   LOG_FILE="/var/log/idont-panel/operations/update-$(date -u +%Y%m%dT%H%M%SZ)-$$.log"
   STATUS_FILE="${LOG_FILE%.log}.exit"
+  : > "$LOG_FILE"; chmod 0640 "$LOG_FILE"
   SCRIPT_PATH="$(realpath -- "$0")"
   # setsid + nohup isolates the worker from SSH hangups. The wrapper records
   # the real exit status after the updater (including rollback) has finished.
   export IDONT_UPDATE_STATUS="$STATUS_FILE"
   nohup setsid bash -c '
-    export IDONT_PANEL_BACKGROUND_WORKER=1
+    export IDONT_PANEL_BACKGROUND_WORKER=1 IDONTPANEL_LOCAL_SOURCE=1
     export APP_DIR="$1"
     shift
     bash "$@"
@@ -80,7 +99,7 @@ if [[ "${IDONT_PANEL_BACKGROUND_WORKER:-0}" != 1 ]]; then
   # Follow the log in this terminal. GNU tail exits when the detached worker
   # exits; if this viewer is interrupted/disconnected, the worker is untouched.
   set +e
-  tail --pid="$WORKER_PID" -n +1 -f "$LOG_FILE"
+  tail --pid="$WORKER_PID" -n +1 -f "$LOG_FILE" 2>/dev/null
   TAIL_RC=$?
   set -e
   if [[ -s "$STATUS_FILE" ]]; then
@@ -118,13 +137,13 @@ if [[ "$APP_DIR_WAS_EXPLICIT" != true ]] && { [[ ! -s "$APP_DIR/docker-compose.y
 fi
 APP_DIR="$(realpath -m -- "$APP_DIR")"
 [[ "$APP_DIR" = /* && "$APP_DIR" != *[[:space:]]* ]] || fail "APP_DIR must be an absolute path without whitespace."
-[[ -s "$SCRIPT_DIR/Dockerfile" && -s "$SCRIPT_DIR/Dockerfile.prebuilt" && -s "$SCRIPT_DIR/PASARGUARDPRO_VERSION" && -s "$SCRIPT_DIR/app/version.py" \
+[[ -s "$SCRIPT_DIR/Dockerfile" && -s "$SCRIPT_DIR/Dockerfile.prebuilt" && -s "$SCRIPT_DIR/IDONT_PANEL_VERSION" && -s "$SCRIPT_DIR/app/version.py" \
   && -s "$SCRIPT_DIR/app/models/__init__.py" && -s "$SCRIPT_DIR/app/models/stats.py" \
   && -s "$SCRIPT_DIR/app/models/admin.py" ]] || fail "Release source is incomplete (models package files are required)."
 [[ -s "$APP_DIR/docker-compose.yml" && -s "$APP_DIR/.env" ]] || fail "Existing installation not found (Compose file or .env missing)."
 command -v docker >/dev/null 2>&1 || fail "Docker is not installed."
 docker compose version >/dev/null 2>&1 || fail "Docker Compose v2 is required."
-command -v rsync >/dev/null 2>&1 || fail "rsync is required."
+command -v rsync >/dev/null 2>&1 || { log "Installing rsync..."; apt-get install -y rsync || { apt-get update && apt-get install -y rsync; } || fail "rsync is required."; }
 
 # The shared operation lock was acquired by the launcher and inherited by
 # this worker (FD 9). Do not acquire a second lock here.
@@ -144,12 +163,18 @@ while IFS= read -r candidate_cid; do
 done < <(docker ps -q --filter label=com.docker.compose.service=pasarguard 2>/dev/null || true)
 COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
 "${COMPOSE[@]}" config -q || fail "Current Compose configuration is invalid; no changes made."
-TARGET_VERSION="$(tr -d '\r\n' < "$SCRIPT_DIR/PASARGUARDPRO_VERSION")"
+TARGET_VERSION="$(tr -d '\r\n' < "$SCRIPT_DIR/IDONT_PANEL_VERSION")"
 SOURCE_VERSION="$(python3 -c 'import re,sys; print(re.search(r"__version__\s*=\s*[\"\x27]([^\"\x27]+)",open(sys.argv[1]).read()).group(1))' "$SCRIPT_DIR/app/version.py")"
 [[ "$TARGET_VERSION" == "$SOURCE_VERSION" ]] || fail "Version markers disagree: marker=$TARGET_VERSION app=$SOURCE_VERSION"
 [[ -s "$SCRIPT_DIR/app/db/migrations/versions/1a9c7e4d2b60_add_node_heartbeat_telemetry.py" ]] || fail "Release is missing required Alembic revision 1a9c7e4d2b60; no changes made."
 
-OLD_CID="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
+INSTALLED_VERSION="$(tr -d '\r\n' < "$APP_DIR/IDONT_PANEL_VERSION" 2>/dev/null || true)"
+if [[ -n "$INSTALLED_VERSION" && "$INSTALLED_VERSION" != "$TARGET_VERSION" && "$(printf '%s\n%s\n' "$INSTALLED_VERSION" "$TARGET_VERSION" | sort -V | tail -n1)" == "$INSTALLED_VERSION" && "${IDONTPANEL_ALLOW_DOWNGRADE:-0}" != 1 ]]; then
+  fail "Refusing to downgrade from $INSTALLED_VERSION to $TARGET_VERSION. Use a newer release ZIP, or set IDONTPANEL_ALLOW_DOWNGRADE=1 to force."
+fi
+
+# -a also finds a stopped/crashed Panel, so an update can repair it.
+OLD_CID="$("${COMPOSE[@]}" ps -aq pasarguard 2>/dev/null || true)"
 [[ -n "$OLD_CID" ]] || fail "Running Panel container not found. Fast update requires an existing installation."
 OLD_IMAGE_ID="$(docker inspect --format '{{.Image}}' "$OLD_CID" 2>/dev/null || true)"
 [[ -n "$OLD_IMAGE_ID" ]] || fail "Could not identify the currently running Panel image."
@@ -211,6 +236,7 @@ cleanup(){
     rm -f -- "$ENV_BACKUP"
   fi
   [[ ! -d "$STAGE" ]] || rm -rf -- "$STAGE"
+  [[ "$SCRIPT_DIR" != /tmp/idontpanel-github-*/* ]] || rm -rf -- "${SCRIPT_DIR%/*}"
   if [[ "$ROLLBACK_NEEDED" == 0 ]]; then
     [[ ! -d "$PREVIOUS" ]] || rm -rf -- "$PREVIOUS"
     rm -f -- "$COMPOSE_BACKUP" "$ENV_BACKUP"
@@ -239,7 +265,7 @@ rsync -a --delete \
   --exclude='.pytest_cache/' --exclude='.ruff_cache/' --exclude='.venv/' \
   --exclude='node_modules/' --exclude='dashboard/build/' \
   "$SCRIPT_DIR/" "$STAGE/"
-[[ "$(cat "$STAGE/PASARGUARDPRO_VERSION")" == "$TARGET_VERSION" ]] || fail "Staged source version mismatch."
+[[ "$(cat "$STAGE/IDONT_PANEL_VERSION")" == "$TARGET_VERSION" ]] || fail "Staged source version mismatch."
 [[ -s "$STAGE/dashboard/package.json" && -s "$STAGE/dashboard/bun.lock" && -s "$STAGE/uv.lock" ]] || fail "Staged source is missing locked build dependencies."
 # Validate the staged tree against the exact rsync exclusion policy. The old
 # count check compared unlike trees: rsync intentionally omits deployment data,
@@ -473,7 +499,7 @@ if [[ "$healthy" != 1 ]]; then
   fail "Update verification failed. Previous Panel image/source restored; inspect: docker compose -p $COMPOSE_PROJECT_NAME -f $APP_DIR/docker-compose.yml logs --tail=150 pasarguard"
 fi
 
-install -m 0644 "$APP_DIR/source/PASARGUARDPRO_VERSION" "$APP_DIR/PASARGUARDPRO_VERSION"
+install -m 0644 "$APP_DIR/source/IDONT_PANEL_VERSION" "$APP_DIR/IDONT_PANEL_VERSION"
 for f in install.sh update.sh install-pro-safe.sh cli_wrapper.sh tui_wrapper.sh; do
   [[ ! -s "$APP_DIR/source/$f" ]] || install -m 0755 "$APP_DIR/source/$f" "$APP_DIR/$f"
 done

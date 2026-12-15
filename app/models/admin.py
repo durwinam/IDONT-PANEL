@@ -140,6 +140,12 @@ class AdminDetails(AdminContactInfo):
     note: str | None = None
     allowed_group_ids: list[int] | None = None
     my_hosts_enabled: bool = True
+    created_by_admin_id: int | None = None
+    created_by_username: str | None = None
+    suboperators_enabled: bool = False
+    parent_blocked: bool = False
+    mtproto_operator_enabled: bool = False
+    subscription_template_key: str | None = None
     role: AdminRoleData | None = None
     permission_overrides: RoleLimits | None = None
     # Id of the custom-permission API key the request authenticated with. `role.permissions` then holds that
@@ -158,6 +164,11 @@ class AdminDetails(AdminContactInfo):
     @property
     def is_disabled(self) -> bool:
         return self.status == AdminStatus.disabled
+
+    @computed_field
+    @property
+    def is_parent_blocked(self) -> bool:
+        return self.parent_blocked
 
     @computed_field
     @property
@@ -188,6 +199,9 @@ class AdminModify(BaseModel):
     role_id: int | None = None
     allowed_group_ids: list[int] | None = None
     my_hosts_enabled: bool | None = None
+    suboperators_enabled: bool | None = None
+    mtproto_operator_enabled: bool | None = None
+    subscription_template_key: str | None = None
     permission_overrides: RoleLimits | None = None
 
     @field_validator("discord_webhook")
@@ -223,6 +237,11 @@ class AdminCreate(AdminModify):
     password: str
     role_id: int
     my_hosts_enabled: bool = True
+    # Set server-side by AdminOperation; callers must not use this to claim ownership.
+    created_by_admin_id: int | None = None
+    suboperators_enabled: bool = False
+    mtproto_operator_enabled: bool = False
+    subscription_template_key: str | None = None
 
 
 class AdminInDB(AdminDetails):

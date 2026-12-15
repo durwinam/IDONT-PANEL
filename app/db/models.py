@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import os
 from datetime import UTC, datetime as dt
 from enum import Enum
@@ -140,6 +142,16 @@ class Admin(Base, CreatedAtUTCMixin):
     role_id: Mapped[int] = fk_id_column("admin_roles.id", default=0)
     allowed_group_ids: Mapped[list[int] | None] = mapped_column(JSON(), default=None, nullable=True)
     my_hosts_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
+    created_by_admin_id: Mapped[int | None] = mapped_column(BigInteger, default=None, nullable=True)
+    created_by_admin: Mapped["Admin | None"] = relationship(
+        "Admin", primaryjoin="Admin.created_by_admin_id == Admin.id",
+        remote_side="Admin.id", foreign_keys="Admin.created_by_admin_id",
+        init=False, lazy="select", viewonly=True,
+    )
+    suboperators_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    parent_blocked: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    mtproto_operator_enabled: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"), nullable=False)
+    subscription_template_key: Mapped[str | None] = mapped_column(String(64), default=None, nullable=True)
     role: Mapped[AdminRole | None] = relationship(back_populates="admins", init=False, lazy="select")
     permission_overrides: Mapped[dict | None] = mapped_column(PostgresJSONB, default=None)
 
@@ -317,6 +329,7 @@ class User(Base, CreatedAtUTCMixin):
     )
     _expire: Mapped[dt | None] = mapped_column("expire", DateTime(timezone=True), default=None, init=False)
     admin_id: Mapped[int | None] = fk_id_column("admins.id", default=None)
+    mtproto_proxy_ids: Mapped[list[int]] = mapped_column(JSON(), default_factory=list, server_default=text("'[]'"), nullable=False)
     sub_revoked_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
     note: Mapped[str | None] = mapped_column(String(500), default=None)
     online_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
@@ -1259,3 +1272,49 @@ class TempKey(Base):
     expires_at: Mapped[dt] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
     used_by_ip: Mapped[str | None] = mapped_column(String(45), default=None)
+
+
+class ExternalResourceType(str, Enum):
+    share_link = "share_link"
+    subscription = "subscription"
+
+
+class UserExternalResource(Base, CreatedAtUTCMixin):
+    """External subscription/config source owned by one user and one admin."""
+    __tablename__ = "user_external_resources"
+    __table_args__ = (
+        Index("ix_user_external_resources_user_id", "user_id"),
+        Index("ix_user_external_resources_admin_id", "admin_id"),
+        UniqueConstraint("user_id", "url", name="uq_user_external_resource_url"),
+    )
+    user_id: Mapped[int] = fk_id_column("users.id", ondelete="CASCADE")
+    admin_id: Mapped[int] = fk_id_column("admins.id", ondelete="CASCADE")
+    url: Mapped[str] = mapped_column(EncryptedString(8192), nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(32), default="share_link", server_default="share_link")
+    name: Mapped[str] = mapped_column(String(128), default="", server_default="")
+    prefix: Mapped[str] = mapped_column(String(64), default="", server_default="")
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
+    sort_order: Mapped[int] = mapped_column(default=0, server_default="0")
+    expires_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
+    last_checked_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
+    last_error: Mapped[str | None] = mapped_column(String(512), default=None)
+
+
+class AdminMTProtoProxy(Base, CreatedAtUTCMixin):
+    """Admin-owned MTProto proxy registry; node credentials are never exposed to operators."""
+    __tablename__ = "admin_mtproto_proxies"
+    __table_args__ = (
+        Index("ix_admin_mtproto_proxies_admin_id", "admin_id"),
+        Index("ix_admin_mtproto_proxies_node_id", "node_id"),
+        UniqueConstraint("node_id", "node_proxy_id", name="uq_admin_mtproto_node_proxy"),
+    )
+    admin_id: Mapped[int] = fk_id_column("admins.id", ondelete="CASCADE")
+    node_id: Mapped[int] = fk_id_column("nodes.id", ondelete="CASCADE")
+    node_proxy_id: Mapped[str] = mapped_column(String(128), nullable=False)
+    name: Mapped[str] = mapped_column(String(128), nullable=False)
+    public_host: Mapped[str] = mapped_column(String(253), nullable=False)
+    port: Mapped[int] = mapped_column(nullable=False)
+    secret: Mapped[str] = mapped_column(EncryptedString(512), nullable=False)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
+    data_limit: Mapped[int | None] = mapped_column(BigInteger, default=None)
+    expire_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)

@@ -385,6 +385,12 @@ export interface AdminCreate {
   role_id: number;
   allowed_group_ids?: number[] | null;
   my_hosts_enabled?: boolean;
+  suboperators_enabled?: boolean;
+  parent_blocked?: boolean;
+  is_parent_blocked?: boolean;
+  mtproto_operator_enabled?: boolean;
+  subscription_template_key?: string | null;
+  created_by_admin_id?: number | null;
   permission_overrides?: RoleLimits | null;
   username: string;
 }
@@ -472,6 +478,11 @@ export interface AdminDetails {
   note?: string | null;
   allowed_group_ids?: number[] | null;
   my_hosts_enabled?: boolean;
+  created_by_admin_id?: number | null;
+  created_by_username?: string | null;
+  suboperators_enabled?: boolean;
+  mtproto_operator_enabled?: boolean;
+  subscription_template_key?: string | null;
   role?: AdminRoleData | null;
   permission_overrides?: RoleLimits | null;
   readonly is_disabled: boolean;
@@ -503,6 +514,9 @@ export interface AdminModify {
   role_id?: number | null;
   allowed_group_ids?: number[] | null;
   my_hosts_enabled?: boolean | null;
+  suboperators_enabled?: boolean | null;
+  mtproto_operator_enabled?: boolean | null;
+  subscription_template_key?: string | null;
   permission_overrides?: RoleLimits | null;
 }
 
@@ -1628,6 +1642,8 @@ export interface CreateHost {
 export interface CreateUserFromTemplate {
   user_template_id: number;
   note?: string | null;
+  mtproto_proxy_ids?: number[] | null;
+  external_resources?: UserExternalResourceInput[] | null;
   username: string;
 }
 
@@ -1812,6 +1828,8 @@ export interface MasqueSettings {
 export interface ModifyUserByTemplate {
   user_template_id: number;
   note?: string | null;
+  mtproto_proxy_ids?: number[] | null;
+  external_resources?: UserExternalResourceInput[] | null;
 }
 
 export interface NextPlanModel {
@@ -2504,6 +2522,16 @@ export interface UserCountMetricStatsList {
   stats: UserCountMetricStatsListStats;
 }
 
+export interface UserExternalResourceInput {
+  resource_type: 'share_link' | 'subscription';
+  name?: string;
+  url: string;
+  prefix?: string;
+  enabled?: boolean;
+  sort_order?: number;
+  expires_at?: string | null;
+}
+
 export interface UserCreate {
   proxy_settings?: ProxyTable;
   expire?: string | number | null;
@@ -2517,6 +2545,8 @@ export interface UserCreate {
   on_hold_expire_duration?: number | null;
   on_hold_timeout?: string | number | null;
   group_ids?: number[] | null;
+  mtproto_proxy_ids?: number[];
+  external_resources?: UserExternalResourceInput[];
   auto_delete_in_days?: number | null;
   hwid_limit?: number | null;
   next_plan?: NextPlanModel | null;
@@ -2597,6 +2627,8 @@ export interface UserModify {
   on_hold_expire_duration?: number | null;
   on_hold_timeout?: string | number | null;
   group_ids?: number[] | null;
+  mtproto_proxy_ids?: number[] | null;
+  external_resources?: UserExternalResourceInput[] | null;
   auto_delete_in_days?: number | null;
   hwid_limit?: number | null;
   next_plan?: NextPlanModel | null;

@@ -2,6 +2,7 @@ import asyncio
 import warnings
 from datetime import UTC, datetime as dt
 
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app import notification
@@ -21,7 +22,7 @@ from app.db.crud.admin import (
 )
 from app.db.crud.bulk import activate_all_disabled_users, disable_all_active_users
 from app.db.crud.user import get_admin_users_for_node_sync, get_users, remove_users
-from app.db.models import Admin, AdminStatus
+from app.db.models import Admin, AdminRole, AdminStatus, Group
 from app.models.admin import (
     AdminCreate,
     AdminDetails,
@@ -41,7 +42,7 @@ from app.models.stats import USAGE_RECORD_GRANULARITY, Period, UserUsageStatsLis
 from app.models.user import UserListQuery
 from app.node.sync import remove_user as sync_remove_user, sync_users
 from app.operation import BaseOperation
-from app.operation.admin_sync import admin_users_sync_blocked, sync_admin_users_for_block_transition
+from app.operation.admin_sync import recalculate_admin_parent_blocks, admin_users_sync_blocked, sync_admin_users_for_block_transition
 from app.operation.permissions import PermissionDenied, enforce_permission
 from app.operation.user import UserOperation
 from app.utils.logger import get_logger
@@ -60,8 +61,14 @@ class AdminOperation(BaseOperation):
         return db_admin.role_id == 1
 
     async def _ensure_owner_target_access(self, db_admin: Admin, current_admin: AdminDetails) -> None:
-        if not current_admin.is_owner and self._is_owner_admin(db_admin):
+        if current_admin.is_owner:
+            return
+        if self._is_owner_admin(db_admin):
             await self.raise_error(message="Owner account is not accessible.", code=403)
+        if current_admin.created_by_admin_id is not None and db_admin.created_by_admin_id != current_admin.id:
+            await self.raise_error(message="Sub-operators cannot access other administrator accounts.", code=403)
+        if db_admin.created_by_admin_id is not None and db_admin.created_by_admin_id != current_admin.id:
+            await self.raise_error(message="This sub-operator is not managed by your account.", code=403)
 
     async def create_admin(self, db: AsyncSession, new_admin: AdminCreate, admin: AdminDetails) -> AdminDetails:
         """Create a new admin."""
@@ -69,6 +76,44 @@ class AdminOperation(BaseOperation):
             await self.raise_error(
                 message="Owner role cannot be assigned via this endpoint. Use the setup flow.", code=403
             )
+
+        if not admin.is_owner:
+            if not admin.suboperators_enabled:
+                await self.raise_error(message="Sub-operator creation is disabled for your account.", code=403, db=db)
+            role = await db.get(AdminRole, new_admin.role_id)
+            if role is None or role.name.strip().lower() != "operator":
+                await self.raise_error(message="Only the Operator role can be assigned to sub-operators.", code=403, db=db)
+            if new_admin.suboperators_enabled or new_admin.mtproto_operator_enabled:
+                await self.raise_error(message="Sub-operators cannot grant subordinate-management capabilities.", code=403, db=db)
+            parent_groups = admin.allowed_group_ids
+            if parent_groups is None and admin.role and admin.role.access:
+                parent_groups = admin.role.access.allowed_group_ids
+            if parent_groups is not None:
+                requested_groups = new_admin.allowed_group_ids if new_admin.allowed_group_ids is not None else parent_groups
+                if not set(requested_groups).issubset(set(parent_groups)):
+                    await self.raise_error(message="Sub-operator groups must be within your own group access.", code=403, db=db)
+                new_admin.allowed_group_ids = list(requested_groups)
+            parent_db = await db.get(Admin, admin.id)
+            if parent_db is None or parent_db.status != AdminStatus.active:
+                await self.raise_error(message="Your admin account must be active to create a sub-operator.", code=403, db=db)
+            if parent_db.data_limit and parent_db.data_limit > 0:
+                remaining_parent_quota = max(0, int(parent_db.data_limit) - int(parent_db.used_traffic or 0))
+                if not new_admin.data_limit or new_admin.data_limit > remaining_parent_quota:
+                    await self.raise_error(message="Sub-operator traffic quota cannot exceed your remaining account quota.", code=403, db=db)
+            if parent_db.expires_at is not None:
+                parent_expiry = parent_db.expires_at.replace(tzinfo=UTC) if parent_db.expires_at.tzinfo is None else parent_db.expires_at
+                remaining_days = max(0, int((parent_expiry - dt.now(UTC)).total_seconds() // 86400))
+                if not new_admin.validity_days or new_admin.validity_days > remaining_days:
+                    await self.raise_error(message="Sub-operator validity cannot exceed your account expiry.", code=403, db=db)
+            # A child cannot widen the parent's role limits or receive extra controls.
+            new_admin.permission_overrides = admin.permission_overrides
+            new_admin.suboperators_enabled = False
+            new_admin.mtproto_operator_enabled = False
+            new_admin.created_by_admin_id = admin.id
+            new_admin.my_hosts_enabled = bool(new_admin.my_hosts_enabled and admin.my_hosts_enabled)
+
+        if admin.is_owner:
+            new_admin.created_by_admin_id = None
 
         if new_admin.telegram_id is not None:
             existing_admins = await find_admins_by_telegram_id(db, new_admin.telegram_id, limit=1)
@@ -107,6 +152,39 @@ class AdminOperation(BaseOperation):
 
         if is_owner_target and not is_self:
             await self.raise_error(message="Owner cannot be modified via this endpoint. Use the setup flow.", code=403)
+
+        if not current_admin.is_owner and (modified_admin.suboperators_enabled is not None or modified_admin.mtproto_operator_enabled is not None):
+            await self.raise_error(message="Only the Owner can change operator capabilities.", code=403)
+
+        if not current_admin.is_owner and db_admin.created_by_admin_id == current_admin.id:
+            parent_db = await db.get(Admin, current_admin.id)
+            if parent_db is None or parent_db.status != AdminStatus.active:
+                await self.raise_error(message="Your admin account must be active to manage sub-operators.", code=403, db=db)
+            if modified_admin.data_limit is not None and parent_db.data_limit and parent_db.data_limit > 0:
+                remaining_parent_quota = max(0, int(parent_db.data_limit) - int(parent_db.used_traffic or 0)) + int(db_admin.used_traffic or 0)
+                if not modified_admin.data_limit or modified_admin.data_limit > remaining_parent_quota:
+                    await self.raise_error(message="Sub-operator traffic quota cannot exceed your remaining account quota.", code=403, db=db)
+            if modified_admin.validity_days is not None and parent_db.expires_at is not None:
+                parent_expiry = parent_db.expires_at.replace(tzinfo=UTC) if parent_db.expires_at.tzinfo is None else parent_db.expires_at
+                remaining_days = max(0, int((parent_expiry - dt.now(UTC)).total_seconds() // 86400))
+                if modified_admin.validity_days == 0 or modified_admin.validity_days > remaining_days:
+                    await self.raise_error(message="Sub-operator validity cannot exceed your account expiry.", code=403, db=db)
+            if modified_admin.permission_overrides is not None:
+                modified_admin.permission_overrides = current_admin.permission_overrides
+            if modified_admin.role_id is not None and modified_admin.role_id != db_admin.role_id:
+                await self.raise_error(message="A sub-operator role cannot be changed by its parent.", code=403, db=db)
+            if modified_admin.suboperators_enabled or modified_admin.mtproto_operator_enabled:
+                await self.raise_error(message="Sub-operators cannot receive subordinate-management capabilities.", code=403, db=db)
+            if modified_admin.my_hosts_enabled and not current_admin.my_hosts_enabled:
+                modified_admin.my_hosts_enabled = False
+            parent_groups = current_admin.allowed_group_ids
+            if parent_groups is None and current_admin.role and current_admin.role.access:
+                parent_groups = current_admin.role.access.allowed_group_ids
+            if parent_groups is not None:
+                if modified_admin.allowed_group_ids is None:
+                    modified_admin.allowed_group_ids = list(parent_groups)
+                elif not set(modified_admin.allowed_group_ids).issubset(set(parent_groups)):
+                    await self.raise_error(message="Sub-operator groups must be within your own group access.", code=403, db=db)
 
         if modified_admin.role_id == 1 and not (is_owner_target and is_self and db_admin.role_id == 1):
             await self.raise_error(
@@ -172,6 +250,8 @@ class AdminOperation(BaseOperation):
 
         # Sync users to nodes if this admin's role/status starts or stops blocking user sync.
         await sync_admin_users_for_block_transition(db, db_admin, old_users_sync_blocked)
+        if modified_admin.status is not None or modified_admin.validity_days is not None or modified_admin.suboperators_enabled is not None:
+            await recalculate_admin_parent_blocks(db, logger=logger)
 
         logger.info(f'Admin "{db_admin.username}" with id "{db_admin.id}" modified by admin "{current_admin.username}"')
 
@@ -201,6 +281,9 @@ class AdminOperation(BaseOperation):
         """Remove an admin from the database."""
         if db_admin.role_id == 1:
             await self.raise_error(message="Owner cannot be deleted via this endpoint. Use the setup flow.", code=403)
+        has_children = await db.scalar(select(Admin.id).where(Admin.created_by_admin_id == db_admin.id).limit(1))
+        if has_children is not None:
+            await self.raise_error(message="Delete or reassign this admin's sub-operators before deleting the admin.", code=409, db=db)
 
         await remove_admin(db, db_admin)
         if current_admin:
@@ -223,6 +306,8 @@ class AdminOperation(BaseOperation):
             return_with_count=True,
             compact=True,
             include_owner=admin.is_owner,
+            created_by_admin_id=admin.id if admin.created_by_admin_id is not None else None,
+            exclude_suboperators_not_created_by_admin_id=None if admin.is_owner or admin.created_by_admin_id is not None else admin.id,
         )
         return AdminsResponse(admins=admins, total=total, active=active, disabled=disabled, limited=limited)
 
@@ -230,7 +315,11 @@ class AdminOperation(BaseOperation):
         self, db: AsyncSession, query: AdminSimpleListQuery, admin: AdminDetails
     ) -> AdminsSimpleResponse:
         """Get lightweight admin list with only id and username."""
-        rows, total = await get_admins_simple(db=db, query=query, include_owner=admin.is_owner)
+        rows, total = await get_admins_simple(
+            db=db, query=query, include_owner=admin.is_owner,
+            created_by_admin_id=admin.id if admin.created_by_admin_id is not None else None,
+            exclude_suboperators_not_created_by_admin_id=None if admin.is_owner or admin.created_by_admin_id is not None else admin.id,
+        )
         admins = [AdminSimple(id=row[0], username=row[1]) for row in rows]
         return AdminsSimpleResponse(admins=admins, total=total)
 
@@ -334,6 +423,7 @@ class AdminOperation(BaseOperation):
         # If admin was limited and is now active, re-sync all users to nodes
         if old_status == AdminStatus.limited and db_admin.status == AdminStatus.active:
             await sync_admin_users_for_block_transition(db, db_admin, was_blocked=True)
+        await recalculate_admin_parent_blocks(db, logger=logger)
 
         logger.info(f'Admin "{db_admin.username}" usage has been reset by admin "{admin.username}"')
         reseted_admin_details = build_admin_details(db_admin, include_loaded_metrics=True)
@@ -487,6 +577,7 @@ class AdminOperation(BaseOperation):
                 f'Admin "{db_admin.username}" bulk {"disabled" if is_disabled else "enabled"} by admin "{current_admin.username}"'
             )
 
+        await recalculate_admin_parent_blocks(db, logger=logger)
         return self._build_bulk_action_response(admins_to_update)
 
     async def bulk_reset_admins_usage(

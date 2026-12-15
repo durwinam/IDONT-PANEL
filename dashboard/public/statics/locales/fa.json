@@ -55,14 +55,22 @@
   "online": "آنلاین",
   "platform": "پلتفرم",
   "allStatuses": "همه وضعیت‌ها",
-  "status": "وضعیت",
+  "hostsTitle": "هاست‌ها",
+  "statusLabel": "وضعیت",
+  "status": {
+    "active": "فعال",
+    "disabled": "غیرفعال",
+    "on_hold": "در انتظار اتصال"
+  },
   "statistics": "آمار",
   "selectAll": "انتخاب همه",
   "deselectAll": "لغو انتخاب همه",
   "modifying": "در حال ویرایش...",
   "removing": "در حال حذف...",
   "creating": "در حال ایجاد...",
-  "hosts": "هاست‌ها",
+  "hosts": {
+    "genericError": "خطای غیرمنتظره‌ای رخ داد"
+  },
   "groups": "گروه‌ها",
   "documentation": "مستندات",
   "discussionGroup": "گروه گفتگو",
@@ -871,7 +879,25 @@
     "myHostsEnabledDescription": "نمایش گزینه هاست‌های من و اجازه مدیریت تنظیمات شخصی هاست برای این ادمین.",
     "allowedGroups": "گروه‌های مجاز",
     "allowedGroupsDescription": "این محدودیت فقط به همین ادمین مربوط است و مستقل از نقش انتخاب‌شده اعمال می‌شود.",
-    "allowedGroupsEmptyHint": "برای استفاده از محدودیت‌های گروهی نقش، این بخش را خالی بگذارید."
+    "allowedGroupsEmptyHint": "برای استفاده از محدودیت‌های گروهی نقش، این بخش را خالی بگذارید.",
+    "mySuboperators": "زیرنماینده‌های من",
+    "suboperatorsEnabled": "فعال‌سازی زیرنماینده",
+    "suboperatorsEnabledDescription": "این ادمین بتواند فقط اپراتورهای زیرمجموعه خودش را ایجاد و مدیریت کند.",
+    "mtprotoOperatorEnabled": "فعال‌سازی مدیریت پروکسی MT",
+    "mtprotoOperatorEnabledDescription": "این ادمین بتواند پروکسی‌های MTProto خودش را بدون دسترسی به Node یا Core مدیریت کند.",
+    "suboperatorCreated": "زیرنماینده ساخته شد.",
+    "suboperatorsPageDescription": "فقط اپراتورهایی را مدیریت کنید که خودتان ایجاد کرده‌اید. دسترسی گروهی آن‌ها محدود به دسترسی شماست و نمی‌توانند زیرنماینده دیگری بسازند.",
+    "createSuboperator": "ایجاد اپراتور",
+    "suboperatorCount": "تعداد زیرنماینده‌ها",
+    "activeSuboperators": "اپراتورهای فعال",
+    "noSuboperators": "هنوز زیرنماینده‌ای ایجاد نکرده‌اید.",
+    "suboperatorCreateDescription": "نقش اپراتور ثابت است و گروه‌ها نمی‌توانند از دسترسی شما بیشتر باشند.",
+    "editSuboperator": "ویرایش محدودیت اپراتور",
+    "trafficQuota": "سقف ترافیک",
+    "validityDays": "مدت حساب (روز؛ صفر = نامحدود)",
+    "expiry": "انقضا",
+    "createdBy": "ایجادکننده",
+    "parentBlocked": "به‌دلیل مسدودشدن ادمین بالادست مسدود است"
   },
   "apiKeys": {
     "title": "کلیدهای API",
@@ -983,7 +1009,8 @@
     "noGroups": "هیچ گروهی موجود نیست",
     "names": {
       "administrator": "مدیر کل",
-      "operator": "اپراتور"
+      "operator": "اپراتور",
+      "owner": "مالک"
     },
     "groups": {
       "users": "کاربران",
@@ -1214,7 +1241,19 @@
     "resetUsages": "بازنشانی مصرف",
     "noTemplates": "هیچ قالبی پیکربندی نشده",
     "noTemplatesDescription": "با ایجاد اولین قالب کاربر شروع کنید.",
-    "noSearchResults": "هیچ قالبی با معیارهای جستجوی شما مطابقت ندارد. لطفاً عبارات جستجوی خود را تغییر دهید."
+    "noSearchResults": "هیچ قالبی با معیارهای جستجوی شما مطابقت ندارد. لطفاً عبارات جستجوی خود را تغییر دهید.",
+    "multiSubPage": "چند صفحه اشتراک",
+    "subscription": {
+      "description": "قالب صفحه اشتراک کاربران تحت مدیریت این ادمین را انتخاب کنید. انتخاب سایر ادمین‌ها مستقل باقی می‌ماند.",
+      "saved": "قالب صفحه اشتراک تغییر کرد.",
+      "saveError": "تغییر قالب صفحه اشتراک انجام نشد.",
+      "loadError": "بارگذاری قالب‌های اشتراک ناموفق بود.",
+      "previewUnavailable": "پیش‌نمایش موجود نیست",
+      "selected": "انتخاب‌شده",
+      "bundled": "همراه IDONT PANEL",
+      "current": "قالب فعلی",
+      "use": "استفاده از این قالب"
+    }
   },
   "clientTemplates": {
     "title": "قالب‌های کلاینت",
@@ -2199,7 +2238,12 @@
     "seconds": "ثانیه",
     "certificate": "گواهی",
     "certificatePlaceholder": "گواهی را وارد کنید",
-    "status": "وضعیت گره",
+    "status": {
+      "connected": "متصل",
+      "connecting": "در حال اتصال",
+      "error": "خطا",
+      "disabled": "غیرفعال"
+    },
     "statusCheckSuccess": "گره با موفقیت متصل شد",
     "statusCheckFailed": "اتصال به گره با شکست مواجه شد",
     "errorDetails": "جزئیات خطا",
@@ -2319,7 +2363,9 @@
     "updating": "در حال به‌روزرسانی...",
     "updateAvailable": "به‌روزرسانی موجود است",
     "prerelease": "نسخه پیش‌انتشار",
-    "loadingReleases": "در حال بارگذاری نسخه‌ها..."
+    "loadingReleases": "در حال بارگذاری نسخه‌ها...",
+    "updateNodeScheduled": "آپدیت نود شروع شد؛ چند دقیقه طول می‌کشد.",
+    "generateApiKey": "ساخت کلید API"
   },
   "nodes": {
     "title": "گره‌های خارجی",
@@ -2460,8 +2506,30 @@
       "title": "مدیریت MTProto",
       "description": "سرویس‌های پروکسی MTProto تلگرام را روی هر گره ایجاد و مدیریت کنید. MTProto به‌صورت سرویس مستقل اجرا و پایش می‌شود.",
       "nodeScope": "پردازش MTProto در هر گره مستقل و تحت پایش است",
-      "manage": "مدیریت MTProto"
-    }
+      "manage": "مدیریت MTProto",
+      "operatorDescription": "پروکسی‌های MTProto خودتان را بسازید و مدیریت کنید. پنل به‌صورت خودکار یک نود سالم انتخاب می‌کند و دسترسی به مدیریت Node و Core در اختیار شما قرار نمی‌گیرد.",
+      "created": "پروکسی MTProto ساخته شد.",
+      "updated": "محدودیت‌های پروکسی به‌روزرسانی شد.",
+      "totalUsed": "مجموع ترافیک مصرف‌شده",
+      "proxyCount": "تعداد پروکسی‌ها",
+      "usage": "مصرف",
+      "connections": "اتصال‌ها",
+      "node": "نود اختصاص‌یافته",
+      "expiry": "انقضا",
+      "quota": "سقف ترافیک",
+      "port": "پورت",
+      "domain": "دامنه",
+      "create": "ساخت پروکسی",
+      "editLimits": "ویرایش حجم و انقضا",
+      "empty": "هنوز پروکسی MTProto ندارید",
+      "emptyDescription": "اولین پروکسی را بسازید؛ نود سالم به‌صورت خودکار انتخاب می‌شود.",
+      "autoNode": "یک نود سالم و واجد شرایط به‌صورت خودکار انتخاب می‌شود.",
+      "quotaReset": "مصرف ترافیک پروکسی صفر شد.",
+      "resetConfirm": "مصرف ترافیک این پروکسی صفر شود؟",
+      "resetUsage": "صفر کردن مصرف",
+      "copyLink": "کپی لینک پروکسی تلگرام"
+    },
+    "myMtprotoProxies": "پروکسی تلگرام"
   },
   "success": "موفق",
   "error": "خطا",
@@ -3115,7 +3183,11 @@
         "keyFile": "فایل کلید",
         "certificateContent": "محتوای گواهی",
         "keyContent": "محتوای کلید",
-        "ocspStapling": "OCSP Stapling"
+        "ocspStapling": "OCSP Stapling",
+        "usePanelCertificate": "استفاده از گواهی SSL اصلی پنل",
+        "panelCertificateHint": "مسیر گواهی و کلید تنظیم‌شده برای پنل استفاده می‌شود. نود انتخاب‌شده باید همین مسیرها را به‌صورت قابل‌خواندن در اختیار داشته باشد.",
+        "panelCertificateApplied": "مسیر گواهی SSL پنل اعمال شد.",
+        "panelCertificateUnavailable": "گواهی SSL اصلی پنل در دسترس یا معتبر نیست."
       },
       "encryptionOptionNone": "هیچ",
       "vlessEncryptionStringPlaceholder": "رشتهٔ کامل رمزنگاری کلاینت (از تولید یا الصاق)",
@@ -3293,7 +3365,8 @@
       "discardEditTitle": "لغو تغییرات؟",
       "discardEditDescription": "اگر اکنون ببندید، تغییرات شما روی این ورودی از بین می‌رود.",
       "finishCurrentTitle": "ابتدا ورودی فعلی را تمام کنید",
-      "finishCurrentDescription": "آن را به فهرست اضافه کنید، یا دیالوگ را ببندید و پیش‌نویس را دور بیندازید، قبل از شروع ورودی دیگر."
+      "finishCurrentDescription": "آن را به فهرست اضافه کنید، یا دیالوگ را ببندید و پیش‌نویس را دور بیندازید، قبل از شروع ورودی دیگر.",
+      "keepAtLeastOne": "حداقل یک اینباند لازم است."
     },
     "outbound": {
       "add": "افزودن خروجی",
@@ -3751,7 +3824,8 @@
     "maxLength": "رشته باید حداکثر ۱۲۸ کاراکتر داشته باشد",
     "formHasErrors": "لطفاً خطاهای فرم را قبل از ارسال برطرف کنید",
     "formInvalid": "فرم نامعتبر است. لطفاً تمام فیلدهای الزامی را بررسی کنید.",
-    "missingFields": "لطفاً فیلدهای الزامی زیر را پر کنید: {{fields}}"
+    "missingFields": "لطفاً فیلدهای الزامی زیر را پر کنید: {{fields}}",
+    "invalidUuid": "قالب UUID نامعتبر است"
   },
   "fields": {
     "username": "نام کاربری",
@@ -3790,7 +3864,40 @@
     "selectStatus": "انتخاب وضعیت",
     "selectedTemplates": "{{count}} قالب انتخاب شده",
     "speedLimit": "محدودیت سرعت (Mbps)",
-    "speedLimitHelp": "محدودیت سرعت برای هر کاربر تنظیم می‌شود؛ اعمال واقعی آن به پشتیبانی نود و هسته نیاز دارد."
+    "speedLimitHelp": "محدودیت سرعت برای هر کاربر تنظیم می‌شود؛ اعمال واقعی آن به پشتیبانی نود و هسته نیاز دارد.",
+    "telegramProxy": "پروکسی تلگرام",
+    "telegramProxyHint": "پروکسی‌های MTProto موردنظر را انتخاب کنید تا در صفحه و خروجی لینک اشتراک این کاربر نمایش داده شوند.",
+    "noTelegramProxies": "هیچ پروکسی MTProto فعالی برای این ادمین موجود نیست.",
+    "externalLinkTab": "لینک خارجی",
+    "externalLinkHint": "لینک‌های کانفیگ و آدرس اشتراک خارجی در خروجی واقعی اشتراک این کاربر ادغام می‌شوند. آدرس اشتراک خارجی باید HTTPS باشد.",
+    "addExternalLink": "افزودن لینک کانفیگ",
+    "addExternalSubscription": "افزودن آدرس اشتراک",
+    "externalResource": "منبع خارجی",
+    "shareLink": "لینک کانفیگ",
+    "externalSubscription": "آدرس اشتراک",
+    "namePrefix": "پیشوند نام",
+    "externalExpiry": "تاریخ انقضا (اختیاری)",
+    "noExternalResources": "هنوز منبع خارجی اضافه نشده است.",
+    "speedLimitUnit": "Mbps · ۰ = نامحدود",
+    "expireDate": "تاریخ پایان",
+    "expiryDate": "تاریخ پایان",
+    "editUser": "ویرایش کاربر",
+    "dataLimit": "حد مصرف داده (GB)",
+    "periodicUsageReset": "بازنشانی دوره‌ای مصرف",
+    "resetStrategyNo": "ندارد",
+    "resetStrategyDaily": "روزانه",
+    "resetStrategyWeekly": "هفتگی",
+    "resetStrategyMonthly": "ماهانه",
+    "resetStrategyAnnually": "سالانه",
+    "timeOutDate": "نگه‌داری تا",
+    "note": "یادداشت",
+    "days": "روز",
+    "gb": "GB",
+    "resetUsage": "بازنشانی مصرف",
+    "proxySettings": {
+      "allGenerated": "همه اطلاعات پروکسی دوباره ساخته شد"
+    },
+    "templatePermissionRequired": "انتخاب قالب نیازمند دسترسی انتخاب قالب کاربر برای این نقش است."
   },
   "userSettings": {
     "subscriptionUrlCopied": "لینک اشتراک در کلیپ‌بورد کپی شد"
@@ -4275,7 +4382,7 @@
     "runningLatest": "نسخه {{version}} در حال اجرا",
     "updateBanner": "به‌روزرسانی موجود: {{current}} → {{latest}}",
     "updateBannerMobile": "به‌روزرسانی: {{latest}}",
-    "updateCommandLabel": "پس از استخراج ZIP جدید پرو، این دستور را اجرا کنید:",
+    "updateCommandLabel": "این دستور را در ترمینال سرور اجرا کنید:",
     "closeBanner": "بستن اعلان به‌روزرسانی",
     "needsUpdate": "نیاز به به‌روزرسانی"
   },
@@ -4374,5 +4481,19 @@
   },
   "footer": {
     "developerCredit": "توسعه‌دهنده: Durwinam"
+  },
+  "saveSuccess": "با موفقیت ذخیره شد.",
+  "deleteSuccess": "با موفقیت حذف شد.",
+  "confirmDelete": "از حذف این مورد مطمئن هستید؟",
+  "refresh": "بروزرسانی",
+  "retry": "تلاش دوباره",
+  "permissionDenied": "دسترسی مجاز نیست",
+  "pasarguardPro": {
+    "mtproto": "پروکسی MTProto تلگرام",
+    "loadError": "بارگذاری اطلاعات ناموفق بود"
+  },
+  "sidebar": {
+    "expand": "باز کردن منو",
+    "collapse": "بستن منو"
   }
 }

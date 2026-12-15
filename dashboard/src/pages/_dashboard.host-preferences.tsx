@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import { fetcher } from '@/service/http'
+import { formatErrorDetail } from '@/utils/error-utils'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { DndContext, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, rectSortingStrategy, useSortable } from '@dnd-kit/sortable'
@@ -55,7 +56,7 @@ export default function HostPreferencesPage() {
       queryClient.invalidateQueries({ queryKey: ['personal-host-preferences'] })
       toast.success(t('personalHosts.saved', { defaultValue: 'Host preferences saved' }))
     },
-    onError: (error: any) => toast.error(error?.data?.detail || error?.message || t('personalHosts.saveError', { defaultValue: 'Could not save host preferences' })),
+    onError: (error: any) => toast.error(formatErrorDetail(error?.data?.detail) || error?.message || t('personalHosts.saveError', { defaultValue: 'Could not save host preferences' })),
   })
   const onDragEnd = (event: DragEndEvent) => {
     if (!event.over || event.active.id === event.over.id) return

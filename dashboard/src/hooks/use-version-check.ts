@@ -18,8 +18,9 @@ interface UseVersionCheckOptions {
   enabled?: boolean
 }
 
-const GITHUB_API_URL = 'https://api.github.com/repos/PasarGuard/panel/releases/latest'
-const CACHE_KEY = 'pg_release'
+const VERSION_URL = 'https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/IDONT_PANEL_VERSION'
+const REPO_URL = 'https://github.com/durwinam/IDONT-PANEL'
+const CACHE_KEY = 'idont_panel_release'
 const CACHE_DURATION = 10 * 60 * 1000
 
 function compareVersions(current: string, latest: string): number {
@@ -61,19 +62,15 @@ async function fetchLatestRelease(): Promise<{ version: string; url: string } | 
   }
 
   try {
-    const response = await fetch(GITHUB_API_URL, {
-      referrerPolicy: 'no-referrer',
-      credentials: 'omit',
-      headers: { Accept: 'application/vnd.github.v3+json' },
-    })
+    const response = await fetch(VERSION_URL, { referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store' })
 
     if (!response.ok) {
       return cached ? { version: cached.version, url: cached.url } : null
     }
 
-    const data = await response.json()
-    const version = data.tag_name?.replace(/^v/, '') || ''
-    const url = data.html_url || ''
+    const text = (await response.text()).trim().replace(/^v/, '')
+    const version = /^\d+\.\d+\.\d+$/.test(text) ? text : ''
+    const url = REPO_URL
 
     if (version) setCache(version, url)
     return { version, url }
@@ -91,7 +88,7 @@ export function useVersionCheck(currentVersion: string | null, options: UseVersi
     staleTime: CACHE_DURATION,
     gcTime: CACHE_DURATION * 2,
     refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnMount: 'always',
     refetchInterval: CACHE_DURATION,
     retry: 1,
   })

@@ -59,11 +59,19 @@
   "online": "Online",
   "platform": "Platform",
   "allStatuses": "All Statuses",
-  "status": "Status",
+  "hostsTitle": "Hosts",
+  "statusLabel": "Status",
+  "status": {
+    "active": "Active",
+    "disabled": "Disabled",
+    "on_hold": "On Hold"
+  },
   "statistics": "Statistics",
   "selectAll": "Select All",
   "deselectAll": "Deselect All",
-  "hosts": "Hosts",
+  "hosts": {
+    "genericError": "An unexpected error occurred"
+  },
   "success": "Success",
   "error": "Error",
   "tutorial": "View tutorial",
@@ -214,8 +222,30 @@
       "title": "MTProto Manager",
       "description": "Create and manage Telegram MTProto proxy services on each remote Node. MTProto runs as an independently supervised service.",
       "nodeScope": "MTProto processes are isolated and supervised per Node",
-      "manage": "Manage MTProto"
-    }
+      "manage": "Manage MTProto",
+      "operatorDescription": "Create and manage your own MTProto proxies. The panel selects a healthy Node automatically; Node and Core controls are not exposed.",
+      "created": "MTProto proxy created.",
+      "updated": "Proxy limits updated.",
+      "totalUsed": "Total used traffic",
+      "proxyCount": "Proxies",
+      "usage": "Usage",
+      "connections": "Connections",
+      "node": "Assigned Node",
+      "expiry": "Expiry",
+      "quota": "Traffic quota",
+      "port": "Port",
+      "domain": "Domain",
+      "create": "Create proxy",
+      "editLimits": "Edit quota and expiry",
+      "empty": "No MTProto proxies yet",
+      "emptyDescription": "Create your first proxy. A suitable healthy Node will be selected automatically.",
+      "autoNode": "A healthy eligible Node is selected automatically.",
+      "quotaReset": "Traffic usage reset.",
+      "resetConfirm": "Reset traffic usage for this proxy?",
+      "resetUsage": "Reset usage",
+      "copyLink": "Copy Telegram proxy link"
+    },
+    "myMtprotoProxies": "My MT Proxies"
   },
   "groups": "Groups",
   "documentation": "Documentation",
@@ -1055,7 +1085,25 @@
     "myHostsEnabledDescription": "Show My Hosts and allow this admin to manage personal host preferences.",
     "allowedGroups": "Allowed groups",
     "allowedGroupsDescription": "This restriction belongs to this admin account and applies independently of the selected role.",
-    "allowedGroupsEmptyHint": "Leave empty to use the role-level group restrictions without adding an individual restriction."
+    "allowedGroupsEmptyHint": "Leave empty to use the role-level group restrictions without adding an individual restriction.",
+    "mySuboperators": "My Sub-operators",
+    "suboperatorsEnabled": "Enable sub-operators",
+    "suboperatorsEnabledDescription": "Allow this admin to create and manage only their own Operator accounts.",
+    "mtprotoOperatorEnabled": "Enable MT proxy management",
+    "mtprotoOperatorEnabledDescription": "Allow this admin to manage their own MTProto proxies without Node or Core access.",
+    "suboperatorCreated": "Sub-operator created.",
+    "suboperatorsPageDescription": "Manage only the Operator accounts created by your admin account. They inherit your group boundaries and cannot create further sub-operators.",
+    "createSuboperator": "Create Operator",
+    "suboperatorCount": "Sub-operators",
+    "activeSuboperators": "Active operators",
+    "noSuboperators": "You have not created any sub-operators yet.",
+    "suboperatorCreateDescription": "The Operator role is fixed. Groups cannot exceed your own access.",
+    "editSuboperator": "Edit Operator limits",
+    "trafficQuota": "Traffic quota",
+    "validityDays": "Account duration (days; 0 = unlimited)",
+    "expiry": "Expiry",
+    "createdBy": "Created by",
+    "parentBlocked": "Blocked by parent"
   },
   "apiKeys": {
     "title": "API Keys",
@@ -1167,7 +1215,8 @@
     "noGroups": "No groups available",
     "names": {
       "administrator": "Administrator",
-      "operator": "Operator"
+      "operator": "Operator",
+      "owner": "Owner"
     },
     "groups": {
       "users": "Users",
@@ -1399,7 +1448,19 @@
     "resetUsages": "Reset Usages",
     "noTemplates": "No templates configured",
     "noTemplatesDescription": "Get started by creating your first user template.",
-    "noSearchResults": "No templates match your search criteria. Try adjusting your search terms."
+    "noSearchResults": "No templates match your search criteria. Try adjusting your search terms.",
+    "multiSubPage": "MultiSubPage",
+    "subscription": {
+      "description": "Choose the subscription page shown to users owned by your admin account. Other admins keep their own selection.",
+      "saved": "Subscription page template updated.",
+      "saveError": "Could not update the subscription page template.",
+      "loadError": "Could not load subscription templates.",
+      "previewUnavailable": "Preview unavailable",
+      "selected": "Selected",
+      "bundled": "Included with IDONT PANEL",
+      "current": "Current template",
+      "use": "Use this template"
+    }
   },
   "clientTemplates": {
     "title": "Client Templates",
@@ -2275,7 +2336,9 @@
     "expire": "Expire Date",
     "onHoldTimeout": "On-Hold Timeout",
     "autoDeleteInDays": "Auto Delete In Days",
-    "proxySettings": "Proxy Settings",
+    "proxySettings": {
+      "allGenerated": "All proxy credentials regenerated"
+    },
     "nextPlan": "Next Plan",
     "groups": "Groups",
     "subscriptionInfo": "Subscription Info",
@@ -2289,7 +2352,24 @@
     "selectStatus": "Select status",
     "selectedTemplates": "{{count}} Template(s) selected",
     "speedLimit": "Speed Limit (Mbps)",
-    "speedLimitHelp": "Configured per user. Actual traffic shaping requires Node/Core enforcement support."
+    "speedLimitHelp": "Configured per user. Actual traffic shaping requires Node/Core enforcement support.",
+    "telegramProxy": "Telegram Proxy",
+    "telegramProxyHint": "Choose the MTProto proxies that should appear in this user’s subscription page and link output.",
+    "noTelegramProxies": "No enabled MTProto proxies are available for this admin.",
+    "externalLinkTab": "External Link",
+    "externalLinkHint": "External share links and subscription URLs are merged into this user’s real subscription output. External subscription URLs must use HTTPS.",
+    "addExternalLink": "Add share link",
+    "addExternalSubscription": "Add subscription URL",
+    "externalResource": "External resource",
+    "shareLink": "Share link",
+    "externalSubscription": "Subscription URL",
+    "namePrefix": "Name prefix",
+    "externalExpiry": "Expiry (optional)",
+    "noExternalResources": "No external resources have been added.",
+    "speedLimitUnit": "Mbps · 0 = unlimited",
+    "expireDate": "Expire date",
+    "gb": "GB",
+    "templatePermissionRequired": "Template selection requires user template selector access for this role."
   },
   "userSettings": {
     "subscriptionUrlCopied": "Subscription URL copied to clipboard"
@@ -2440,7 +2520,12 @@
     "seconds": "Seconds",
     "certificate": "Certificate",
     "certificatePlaceholder": "Enter certificate",
-    "status": "Node Status",
+    "status": {
+      "connected": "Connected",
+      "connecting": "Connecting",
+      "error": "Error",
+      "disabled": "Disabled"
+    },
     "statusCheckSuccess": "Node is connected successfully",
     "statusCheckFailed": "Failed to connect to node",
     "errorDetails": "Error Details",
@@ -2560,7 +2645,9 @@
     "updating": "Updating...",
     "updateAvailable": "Update Available",
     "prerelease": "Pre-release",
-    "loadingReleases": "Loading releases..."
+    "loadingReleases": "Loading releases...",
+    "updateNodeScheduled": "Node update started; it takes a few minutes.",
+    "generateApiKey": "Generate API key"
   },
   "theme": {
     "title": "Theme",
@@ -3213,7 +3300,11 @@
         "keyFile": "Key file",
         "certificateContent": "Certificate content",
         "keyContent": "Key content",
-        "ocspStapling": "OCSP stapling"
+        "ocspStapling": "OCSP stapling",
+        "usePanelCertificate": "Use panel SSL certificate",
+        "panelCertificateHint": "Uses the certificate and key paths configured for the panel. The selected Node must have these same paths mounted and readable.",
+        "panelCertificateApplied": "Panel SSL certificate paths applied.",
+        "panelCertificateUnavailable": "The panel SSL certificate is not available."
       },
       "encryptionOptionNone": "none",
       "vlessEncryptionStringPlaceholder": "Full client encryption string (from generate or paste)",
@@ -3841,7 +3932,8 @@
     "maxLength": "String must contain at most 128 character(s)",
     "formHasErrors": "Please fix the form errors before submitting",
     "formInvalid": "Form is invalid. Please check all required fields.",
-    "missingFields": "Please fill in the required fields: {{fields}}"
+    "missingFields": "Please fill in the required fields: {{fields}}",
+    "invalidUuid": "Invalid UUID format"
   },
   "fields": {
     "username": "Username",
@@ -4310,7 +4402,7 @@
     "runningLatest": "Running {{version}}",
     "updateBanner": "Update available: {{current}} → {{latest}}",
     "updateBannerMobile": "Update: {{latest}}",
-    "updateCommandLabel": "After extracting the new Pro ZIP, run:",
+    "updateCommandLabel": "Run this command in the server terminal:",
     "closeBanner": "Close update notification",
     "needsUpdate": "Needs update"
   },
@@ -4409,5 +4501,19 @@
   },
   "footer": {
     "developerCredit": "Developed by Durwinam"
+  },
+  "saveSuccess": "Saved successfully.",
+  "deleteSuccess": "Deleted successfully.",
+  "confirmDelete": "Are you sure you want to delete this item?",
+  "refresh": "Refresh",
+  "retry": "Retry",
+  "permissionDenied": "Permission denied",
+  "pasarguardPro": {
+    "mtproto": "Telegram MTProto",
+    "loadError": "Could not load data"
+  },
+  "sidebar": {
+    "expand": "Expand sidebar",
+    "collapse": "Collapse sidebar"
   }
 }

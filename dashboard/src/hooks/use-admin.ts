@@ -14,7 +14,8 @@ export const useAdmin = () => {
   } = useGetCurrentAdmin({
     query: {
       initialData: initialAdminData,
-      staleTime: 5 * 60 * 1000,
+      staleTime: 60 * 1000,
+      refetchOnWindowFocus: true,
       gcTime: 10 * 60 * 1000,
       refetchOnMount: !initialAdminData,
       retry: 2,

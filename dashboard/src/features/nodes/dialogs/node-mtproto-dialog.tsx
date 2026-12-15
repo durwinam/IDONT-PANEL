@@ -11,6 +11,7 @@ import { $fetch } from '@/service/http'
 import NodeMTProtoMultiClient from '@/features/nodes/dialogs/node-mtproto-multiclient'
 import NodeMTProtoSimple from '@/features/nodes/dialogs/node-mtproto-simple'
 import { QRCodeSVG } from 'qrcode.react'
+import { useMt } from '@/features/nodes/mt-i18n'
 
 type MTProtoProxy = {
   id: string
@@ -36,6 +37,7 @@ export default function NodeMTProtoDialog({
   open: boolean
   onOpenChange: (open: boolean) => void
 }) {
+  const m = useMt()
   const queryClient = useQueryClient()
   const [name, setName] = useState('Telegram Proxy')
   const [listenHost, setListenHost] = useState('0.0.0.0')
@@ -57,7 +59,7 @@ export default function NodeMTProtoDialog({
   })
   // Preserve the actual API/TLS/authentication error instead of hiding every failure
   // behind the same generic connectivity message. This makes Node setup failures diagnosable.
-  const apiError = (error as any)?.data?.detail || (error as any)?.message || 'Unknown connection error'
+  const apiError = (error as any)?.data?.detail || (error as any)?.message || m('Unknown connection error')
 
   const createProxy = async () => {
     const parsedPort = Number(port)
@@ -88,7 +90,7 @@ export default function NodeMTProtoDialog({
       setEditingEnabled(true)
       setName(`Telegram Proxy ${data.length + 2}`)
     } catch (error: any) {
-      toast.error(error?.data?.detail || error?.message || 'Failed to create MTProto proxy')
+      toast.error(error?.data?.detail || error?.message || m('Failed to create MTProto proxy'))
     } finally {
       setSaving(false)
     }
@@ -122,7 +124,7 @@ export default function NodeMTProtoDialog({
       await queryClient.invalidateQueries({ queryKey })
       toast.success(enabled ? 'MTProto proxy started' : 'MTProto proxy stopped')
     } catch (error: any) {
-      toast.error(error?.data?.detail || error?.message || 'Failed to change MTProto state')
+      toast.error(error?.data?.detail || error?.message || m('Failed to change MTProto state'))
       await refetch()
     } finally {
       setBusyId(null)
@@ -150,7 +152,7 @@ export default function NodeMTProtoDialog({
       await queryClient.invalidateQueries({ queryKey })
       toast.success('MTProto proxy removed')
     } catch (error: any) {
-      toast.error(error?.data?.detail || error?.message || 'Failed to delete MTProto proxy')
+      toast.error(error?.data?.detail || error?.message || m('Failed to delete MTProto proxy'))
     } finally {
       setBusyId(null)
     }
@@ -166,9 +168,9 @@ export default function NodeMTProtoDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="max-h-[90vh] max-w-2xl overflow-y-auto">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5" />Telegram MTProto · {nodeName}</DialogTitle>
+          <DialogTitle className="flex items-center gap-2"><Send className="h-5 w-5" />{m('Telegram MTProto · {name}',{name:nodeName})}</DialogTitle>
           <DialogDescription>
-            This runs a real mtg process on this Node, independently of the Xray inbound configuration. The Node must have the pinned mtg binary installed and its management API reachable.
+            {m('This runs a real mtg process on this Node, independently of the Xray inbound configuration. The Node must have the pinned mtg binary installed and its management API reachable.')}
           </DialogDescription>
         </DialogHeader>
 
@@ -178,20 +180,20 @@ export default function NodeMTProtoDialog({
 
         <section className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold">Legacy proxies (no volume/expiry — use the section above for limits)</h3>
-            <Button type="button" size="sm" variant="outline" onClick={() => refetch()}><RefreshCcw className="mr-2 h-4 w-4" />Refresh</Button>
+            <h3 className="text-sm font-semibold">{m('Legacy proxies (no volume/expiry — use the section above for limits)')}</h3>
+            <Button type="button" size="sm" variant="outline" onClick={() => refetch()}><RefreshCcw className="mr-2 h-4 w-4" />{m('Refresh')}</Button>
           </div>
-          {isLoading ? <p className="py-5 text-center text-sm text-muted-foreground">Loading MTProto services…</p> : isError ? (
-            <div className="flex items-center justify-between rounded-lg border p-3 text-sm"><span>Could not reach the Node MTProto API</span><Button size="sm" variant="outline" onClick={() => refetch()}>Retry</Button></div>
-          ) : data.length === 0 ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">No MTProto proxies configured on this Node.</p> : (
+          {isLoading ? <p className="py-5 text-center text-sm text-muted-foreground">{m('Loading MTProto services…')}</p> : isError ? (
+            <div className="flex items-center justify-between rounded-lg border p-3 text-sm"><span>{m('Could not reach the Node MTProto API')}</span><Button size="sm" variant="outline" onClick={() => refetch()}>{m('Retry')}</Button></div>
+          ) : data.length === 0 ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">{m('No MTProto proxies configured on this Node.')}</p> : (
             <div className="space-y-2">
               {data.map(proxy => (
                 <div key={proxy.id} className="space-y-2 rounded-xl border p-3">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div className="min-w-0">
                       <div className="font-medium">{proxy.name}</div>
-                      <div className="mt-1 text-xs text-muted-foreground">Listen: {proxy.listen} · {proxy.domain}</div>
-                      <div className={`mt-1 text-xs ${proxy.running ? 'text-emerald-600' : 'text-muted-foreground'}`}>{proxy.running ? 'Process running' : 'Process stopped'}</div>
+                      <div className="mt-1 text-xs text-muted-foreground">{m('Listen: ')}{proxy.listen} · {proxy.domain}</div>
+                      <div className={`mt-1 text-xs ${proxy.running ? 'text-emerald-600' : 'text-muted-foreground'}`}>{proxy.running ? m('Process running') : m('Process stopped')}</div>
                     </div>
                     <div className="flex items-center gap-3">
                       <Switch checked={proxy.enabled} disabled={busyId === proxy.id} onCheckedChange={value => setEnabled(proxy, value)} />
@@ -210,19 +212,19 @@ export default function NodeMTProtoDialog({
         </section>
 
         <section className="space-y-3 border-t pt-4">
-          <div className="flex items-center justify-between"><h3 className="flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" />{editingId ? 'Edit MTProto proxy' : 'Create MTProto proxy'}</h3>{editingId && <Button type="button" size="sm" variant="ghost" onClick={cancelEdit}><X className="mr-1 h-4 w-4" />Cancel edit</Button>}</div>
+          <div className="flex items-center justify-between"><h3 className="flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" />{editingId ? m('Edit MTProto proxy') : m('Create MTProto proxy')}</h3>{editingId && <Button type="button" size="sm" variant="ghost" onClick={cancelEdit}><X className="mr-1 h-4 w-4" />{m('Cancel edit')}</Button>}</div>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><label className="text-xs text-muted-foreground">Display name</label><Input value={name} onChange={event => setName(event.target.value)} /></div>
-            <div className="space-y-1"><label className="text-xs text-muted-foreground">Public host / IP for Telegram link</label><Input value={publicHost} onChange={event => setPublicHost(event.target.value)} placeholder="proxy.example.com" /></div>
-            <div className="space-y-1"><label className="text-xs text-muted-foreground">Listen address</label><Input value={listenHost} onChange={event => setListenHost(event.target.value)} placeholder="0.0.0.0" /></div>
-            <div className="space-y-1"><label className="text-xs text-muted-foreground">TCP port</label><Input type="number" value={port} onChange={event => setPort(event.target.value)} /></div>
-            <div className="space-y-1 sm:col-span-2"><label className="text-xs text-muted-foreground">Fronting domain (used to generate the MTProto secret)</label><Input value={domain} onChange={event => setDomain(event.target.value)} placeholder="example.com" /></div>
+            <div className="space-y-1"><label className="text-xs text-muted-foreground">{m('Display name')}</label><Input value={name} onChange={event => setName(event.target.value)} /></div>
+            <div className="space-y-1"><label className="text-xs text-muted-foreground">{m('Public host / IP for Telegram link')}</label><Input value={publicHost} onChange={event => setPublicHost(event.target.value)} placeholder="proxy.example.com" /></div>
+            <div className="space-y-1"><label className="text-xs text-muted-foreground">{m('Listen address')}</label><Input value={listenHost} onChange={event => setListenHost(event.target.value)} placeholder="0.0.0.0" /></div>
+            <div className="space-y-1"><label className="text-xs text-muted-foreground">{m('TCP port')}</label><Input type="number" value={port} onChange={event => setPort(event.target.value)} /></div>
+            <div className="space-y-1 sm:col-span-2"><label className="text-xs text-muted-foreground">{m('Fronting domain (used to generate the MTProto secret)')}</label><Input value={domain} onChange={event => setDomain(event.target.value)} placeholder="example.com" /></div>
           </div>
-          <p className="text-xs text-muted-foreground">The Node generates the secret with mtg. Open the selected TCP port in the Node firewall. Use a public host/IP that resolves to this server; binding to 0.0.0.0 alone is not enough to build a shareable Telegram link.</p>
+          <p className="text-xs text-muted-foreground">{m('The Node generates the secret with mtg. Open the selected TCP port in the Node firewall. Use a public host/IP that resolves to this server; binding to 0.0.0.0 alone is not enough to build a shareable Telegram link.')}</p>
         </section>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
-          <Button type="button" onClick={createProxy} disabled={saving}><Plus className="mr-2 h-4 w-4" />{saving ? 'Saving…' : editingId ? 'Save changes' : 'Create and start'}</Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{m('Close')}</Button>
+          <Button type="button" onClick={createProxy} disabled={saving}><Plus className="mr-2 h-4 w-4" />{saving ? m('Saving…') : editingId ? m('Save changes') : m('Create and start')}</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

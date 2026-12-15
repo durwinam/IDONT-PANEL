@@ -95,6 +95,7 @@ export default function AdminModal({ isDialogOpen, onOpenChange, editingAdminId,
   const queryClient = useQueryClient()
   const { admin: currentAdmin } = useAdmin()
   const currentAdminDetails = currentAdmin as unknown as AdminDetails | null
+  const isOwner = Boolean(currentAdmin?.role?.is_owner === true)
   const addAdminMutation = useCreateAdmin()
   const modifyAdminMutation = useModifyAdminById()
   const rolesQuery = useGetRolesSimple()
@@ -276,6 +277,7 @@ export default function AdminModal({ isDialogOpen, onOpenChange, editingAdminId,
         role_id: values.role_id,
         allowed_group_ids: values.allowed_group_ids ?? null,
         my_hosts_enabled: values.my_hosts_enabled ?? true,
+        ...(isOwner ? { suboperators_enabled: values.suboperators_enabled ?? false, mtproto_operator_enabled: values.mtproto_operator_enabled ?? false } : {}),
         permission_overrides: normalizePermissionOverrides(values.permission_overrides),
       }
       if (editingAdmin && editingAdminId != null) {
@@ -321,7 +323,8 @@ export default function AdminModal({ isDialogOpen, onOpenChange, editingAdminId,
           notification_enable: values.notification_enable || null,
           role_id: values.role_id,
           allowed_group_ids: values.allowed_group_ids ?? null,
-        my_hosts_enabled: values.my_hosts_enabled ?? true,
+          my_hosts_enabled: values.my_hosts_enabled ?? true,
+          ...(isOwner ? { suboperators_enabled: values.suboperators_enabled ?? false, mtproto_operator_enabled: values.mtproto_operator_enabled ?? false } : {}),
           permission_overrides: normalizePermissionOverrides(values.permission_overrides),
         }
         const createdAdmin = await addAdminMutation.mutateAsync({
@@ -357,6 +360,8 @@ export default function AdminModal({ isDialogOpen, onOpenChange, editingAdminId,
         'permission_overrides',
         'allowed_group_ids',
         'my_hosts_enabled',
+        'suboperators_enabled',
+        'mtproto_operator_enabled',
       ]
       handleError({ error, fields, form, contextKey: 'admins' })
     }
@@ -477,11 +482,11 @@ export default function AdminModal({ isDialogOpen, onOpenChange, editingAdminId,
                   name="status"
                   render={({ field }) => (
                     <FormItem>
-                      <FormLabel>{t('status', { defaultValue: 'Status' })}</FormLabel>
+                      <FormLabel>{t('statusLabel', { defaultValue: 'Status' })}</FormLabel>
                       <Select value={field.value || 'active'} onValueChange={field.onChange}>
                         <FormControl>
                           <SelectTrigger>
-                            <SelectValue placeholder={t('status', { defaultValue: 'Status' })} />
+                            <SelectValue placeholder={t('statusLabel', { defaultValue: 'Status' })} />
                           </SelectTrigger>
                         </FormControl>
                         <SelectContent>
@@ -597,6 +602,22 @@ export default function AdminModal({ isDialogOpen, onOpenChange, editingAdminId,
                     </FormItem>
                   )}
                 />
+                {isOwner ? (
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    <FormField control={form.control} name="suboperators_enabled" render={({ field }) => (
+                      <FormItem className="flex items-start gap-3 rounded-md border p-3">
+                        <FormControl><Checkbox checked={field.value ?? false} onCheckedChange={checked => field.onChange(checked === true)} /></FormControl>
+                        <div className="space-y-1 leading-none"><FormLabel>{t('admins.suboperatorsEnabled', { defaultValue: 'Enable sub-operators' })}</FormLabel><p className="text-xs text-muted-foreground">{t('admins.suboperatorsEnabledDescription', { defaultValue: 'Allow this admin to create and manage only their own Operator accounts.' })}</p></div>
+                      </FormItem>
+                    )} />
+                    <FormField control={form.control} name="mtproto_operator_enabled" render={({ field }) => (
+                      <FormItem className="flex items-start gap-3 rounded-md border p-3">
+                        <FormControl><Checkbox checked={field.value ?? false} onCheckedChange={checked => field.onChange(checked === true)} /></FormControl>
+                        <div className="space-y-1 leading-none"><FormLabel>{t('admins.mtprotoOperatorEnabled', { defaultValue: 'Enable MT proxy management' })}</FormLabel><p className="text-xs text-muted-foreground">{t('admins.mtprotoOperatorEnabledDescription', { defaultValue: 'Allow this admin to manage their own MTProto proxies without Node or Core access.' })}</p></div>
+                      </FormItem>
+                    )} />
+                  </div>
+                ) : null}
                 <AccordionItem className="rounded-md border px-4 [&_[data-state=closed]]:no-underline [&_[data-state=open]]:no-underline" value="allowed-groups">
                   <AccordionTrigger>
                     <span>{t('admins.allowedGroups', { defaultValue: 'Allowed groups' })}</span>

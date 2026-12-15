@@ -18,7 +18,7 @@
 - The Compose service key remains `pasarguard` because installer/updater health checks and the upstream in-container CLI depend on that service identifier. Its actual container name is `idontpanel`.
 - The in-container data path `/var/lib/pasarguard` remains unchanged; only the host bind-mount path changes to `/var/lib/idontpanel` for new deployments.
 - The upstream encryption key name and encrypted JSON marker `__pasarguardpro_encrypted_v1__` are preserved to avoid making existing encrypted records unreadable.
-- The upstream version marker filename `PASARGUARDPRO_VERSION` is preserved because installer and release tooling require that exact file name; its contents/version were not changed.
+- The upstream version marker filename `IDONT_PANEL_VERSION` is preserved because installer and release tooling require that exact file name; its contents/version were not changed.
 - Legacy default install/data directories are detected when present so existing installations are not silently abandoned. The fast updater recognizes the legacy Compose project label when managing an existing deployment.
 - Existing `.env` values using fork-owned `PASARGUARDPRO_*` keys are migrated to `IDONTPANEL_*` keys, without overwriting already-present new keys.
 

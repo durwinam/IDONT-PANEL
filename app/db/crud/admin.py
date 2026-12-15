@@ -1,6 +1,6 @@
 from datetime import UTC, datetime, timedelta
 
-from sqlalchemy import and_, case, delete, func, not_, select, update
+from sqlalchemy import or_, and_, case, delete, func, not_, select, update
 from sqlalchemy.exc import InvalidRequestError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload, selectinload
@@ -121,6 +121,12 @@ def build_admin_details(
         note=db_admin.note,
         allowed_group_ids=db_admin.allowed_group_ids,
         my_hosts_enabled=bool(db_admin.my_hosts_enabled),
+        created_by_admin_id=db_admin.created_by_admin_id,
+        created_by_username=(db_admin.created_by_admin.username if "created_by_admin" in db_admin.__dict__ and db_admin.created_by_admin else None),
+        suboperators_enabled=bool(db_admin.suboperators_enabled),
+        parent_blocked=bool(db_admin.parent_blocked),
+        mtproto_operator_enabled=bool(db_admin.mtproto_operator_enabled),
+        subscription_template_key=db_admin.subscription_template_key,
         notification_enable=db_admin.notification_enable,
         sub_template=db_admin.sub_template,
         lifetime_used_traffic=None if reseted_usage is None else int(reseted_usage or 0) + used_traffic,
@@ -284,6 +290,10 @@ async def update_admin(db: AsyncSession, db_admin: Admin, modified_admin: AdminM
         )
     if "my_hosts_enabled" in modified_admin.model_fields_set and modified_admin.my_hosts_enabled is not None:
         db_admin.my_hosts_enabled = modified_admin.my_hosts_enabled
+    if "suboperators_enabled" in modified_admin.model_fields_set and modified_admin.suboperators_enabled is not None:
+        db_admin.suboperators_enabled = modified_admin.suboperators_enabled
+    if "mtproto_operator_enabled" in modified_admin.model_fields_set and modified_admin.mtproto_operator_enabled is not None:
+        db_admin.mtproto_operator_enabled = modified_admin.mtproto_operator_enabled
     if modified_admin.permission_overrides is not None:
         db_admin.permission_overrides = modified_admin.permission_overrides.model_dump()
     if modified_admin.telegram_id is not None:
@@ -352,7 +362,9 @@ async def get_admin_by_telegram_id(
 ) -> Admin:
     stmt = select(Admin).where(Admin.telegram_id == telegram_id).order_by(Admin.id.asc()).limit(2)
     if load_role:
-        stmt = stmt.options(selectinload(Admin.role))
+        stmt = stmt.options(selectinload(Admin.role), selectinload(Admin.created_by_admin))
+    if include_owner:
+        stmt = stmt.options(selectinload(Admin.created_by_admin))
     admins = (await db.execute(stmt)).scalars().all()
     if len(admins) > 1:
         logger.error(
@@ -387,6 +399,8 @@ async def get_admins(
     compact: bool = False,
     include_owner: bool = True,
     load_role: bool = True,
+    created_by_admin_id: int | None = None,
+    exclude_suboperators_not_created_by_admin_id: int | None = None,
 ) -> list[Admin] | tuple[list[Admin], int, int, int, int]:
     """
     Retrieves a list of admins with optional filters and pagination.
@@ -420,6 +434,10 @@ async def get_admins(
             counts_stmt = counts_stmt.where(Admin.username.ilike(f"%{params.username}%"))
         if not include_owner:
             counts_stmt = counts_stmt.where(Admin.role.has(AdminRole.is_owner.is_(False)))
+        if created_by_admin_id is not None:
+            counts_stmt = counts_stmt.where(Admin.created_by_admin_id == created_by_admin_id)
+        if exclude_suboperators_not_created_by_admin_id is not None:
+            counts_stmt = counts_stmt.where(or_(Admin.created_by_admin_id.is_(None), Admin.created_by_admin_id == exclude_suboperators_not_created_by_admin_id))
 
         result = await db.execute(counts_stmt)
         row = result.one()
@@ -472,6 +490,10 @@ async def get_admins(
         stmt = stmt.where(Admin.username.ilike(f"%{params.username}%"))
     if not include_owner:
         stmt = stmt.where(Admin.role.has(AdminRole.is_owner.is_(False)))
+    if created_by_admin_id is not None:
+        stmt = stmt.where(Admin.created_by_admin_id == created_by_admin_id)
+    if exclude_suboperators_not_created_by_admin_id is not None:
+        stmt = stmt.where(or_(Admin.created_by_admin_id.is_(None), Admin.created_by_admin_id == exclude_suboperators_not_created_by_admin_id))
 
     # Apply sorting
     if params.sort:
@@ -501,6 +523,8 @@ async def get_admins_simple(
     db: AsyncSession,
     query: AdminSimpleListQuery,
     include_owner: bool = True,
+    created_by_admin_id: int | None = None,
+    exclude_suboperators_not_created_by_admin_id: int | None = None,
 ) -> tuple[list[tuple[int, str]], int]:
     """
     Retrieves lightweight admin data with only id and username.
@@ -522,6 +546,10 @@ async def get_admins_simple(
         stmt = stmt.where(Admin.username.ilike(f"%{query.search}%"))
     if not include_owner:
         stmt = stmt.where(Admin.role.has(AdminRole.is_owner.is_(False)))
+    if created_by_admin_id is not None:
+        stmt = stmt.where(Admin.created_by_admin_id == created_by_admin_id)
+    if exclude_suboperators_not_created_by_admin_id is not None:
+        stmt = stmt.where(or_(Admin.created_by_admin_id.is_(None), Admin.created_by_admin_id == exclude_suboperators_not_created_by_admin_id))
 
     if query.sort:
         stmt = stmt.order_by(*[_build_admin_simple_sort_clause(sort_option) for sort_option in query.sort])

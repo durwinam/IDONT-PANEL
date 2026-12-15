@@ -25,6 +25,8 @@ i18n
       },
       backend: {
         loadPath: joinURL(import.meta.env.BASE_URL, `statics/locales/{{lng}}.json`),
+        // Always revalidate so a new release never shows raw keys from a stale cached locale file.
+        requestOptions: { cache: 'no-cache' },
       },
     },
     function (err) {

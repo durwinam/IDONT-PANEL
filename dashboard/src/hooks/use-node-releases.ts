@@ -13,8 +13,11 @@ interface NodeReleaseResult {
   hasUpdate: (currentVersion: string | null) => boolean
 }
 
-const GITHUB_API_URL = 'https://api.github.com/repos/PasarGuard/node/releases/latest'
-const CACHE_KEY = 'pg_node_release'
+const VERSION_URL = 'https://raw.githubusercontent.com/durwinam/IDONT-NODE/main/IDONT_NODE_RELEASE'
+const REPO_URL = 'https://github.com/durwinam/IDONT-NODE'
+// Newest Node release this Panel build ships against.
+const MIN_NODE_VERSION = '0.2.2'
+const CACHE_KEY = 'idont_node_release'
 const CACHE_DURATION = 10 * 60 * 1000
 
 function compareVersions(current: string, latest: string): number {
@@ -59,32 +62,24 @@ function setCache(version: string, url: string): void {
   }
 }
 
-async function fetchLatestNodeRelease(): Promise<{ version: string; url: string } | null> {
+async function fetchLatestNodeRelease(): Promise<{ version: string; url: string }> {
   const cached = getCached()
   if (cached && Date.now() - cached.timestamp < CACHE_DURATION) {
     return { version: cached.version, url: cached.url }
   }
 
+  let version = MIN_NODE_VERSION
   try {
-    const response = await fetch(GITHUB_API_URL, {
-      referrerPolicy: 'no-referrer',
-      credentials: 'omit',
-      headers: { Accept: 'application/vnd.github.v3+json' },
-    })
-
-    if (!response.ok) {
-      return cached ? { version: cached.version, url: cached.url } : null
+    const response = await fetch(VERSION_URL, { referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store' })
+    if (response.ok) {
+      const remote = (await response.text()).trim().replace(/^v/i, '')
+      if (/^\d+\.\d+\.\d+$/.test(remote) && compareVersions(remote, version) > 0) version = remote
     }
-
-    const data = await response.json()
-    const version = data.tag_name?.trim().replace(/^v/i, '') || ''
-    const url = data.html_url || ''
-
-    if (version) setCache(version, url)
-    return { version, url }
   } catch {
-    return cached ? { version: cached.version, url: cached.url } : null
+    // Offline: fall back to the version bundled with this Panel.
   }
+  setCache(version, REPO_URL)
+  return { version, url: REPO_URL }
 }
 
 export function useNodeReleases(): NodeReleaseResult {

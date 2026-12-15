@@ -10,6 +10,7 @@ import { type UseEditFormValues, type UseFormValues, userCreateObjectSchema, use
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
+import { Checkbox } from '@/components/ui/checkbox'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Form, FormControl, FormDescription, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
@@ -39,6 +40,7 @@ import {
   useRevokeUserSubscriptionById,
   type UserResponse,
 } from '@/service/api'
+import { fetcher } from '@/service/http'
 import { dateUtils, useRelativeExpiryDate } from '@/utils/dateFormatter'
 import { normalizeDatePickerValueForSubmit, serializeDatePickerValue, toDatePickerDisplayDate } from '@/utils/datePickerUtils'
 import { parseDateInput } from '@/utils/dateTimeParsing'
@@ -67,11 +69,19 @@ import {
   UserRoundPlus,
 } from 'lucide-react'
 import React, { useEffect, useState } from 'react'
-import { UseFormReturn } from 'react-hook-form'
+import { UseFormReturn, useFieldArray } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 import { v4 as uuidv4 } from 'uuid'
 import { z } from 'zod'
+
+const normalizeExternalResources = (items?: Array<any>) =>
+  (items || []).map(item => {
+    const url = String(item.url || '').replace(/[\u200b-\u200d\ufeff\r\n\t]+/g, '').trim().replace(/^([a-z][a-z0-9+.-]*):\/\/mailto:/i, '$1://')
+    const isWeb = /^https?:\/\//i.test(url) && !/^https?:\/\/(t\.me|telegram\.me)\//i.test(url)
+    return { ...item, url, resource_type: isWeb ? 'subscription' : 'share_link' }
+  })
+
 
 interface UserModalProps {
   isDialogOpen: boolean
@@ -333,14 +343,17 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
   const handleError = useDynamicErrorHandler()
   const [loading, setLoading] = useState(false)
   const status = form.watch('status')
-  const [activeTab, setActiveTab] = useState<'groups' | 'templates'>('groups')
+  const [activeTab, setActiveTab] = useState<'groups' | 'templates' | 'external'>('groups')
+  const showExternalTab = true
   const tabs = React.useMemo(
     () => [
       ...(requireTemplateForCreate ? [] : [{ id: 'groups' as const, label: 'groups', icon: Group }]),
       ...(showTemplateTab ? [{ id: 'templates' as const, label: 'templates.title', icon: Layers }] : []),
+      ...(showExternalTab ? [{ id: 'external' as const, label: 'userDialog.externalLinkTab', icon: Network }] : []),
     ],
-    [requireTemplateForCreate, showTemplateTab],
+    [requireTemplateForCreate, showTemplateTab, showExternalTab],
   )
+  const externalResourcesArray = useFieldArray({ control: form.control, name: 'external_resources' })
   const [nextPlanEnabled, setNextPlanEnabled] = useState(false)
   const [nextPlanManuallyDisabled, setNextPlanManuallyDisabled] = useState(false)
   const [selectedTemplateId, setSelectedTemplateId] = useState<number | null>(null)
@@ -499,6 +512,28 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
     },
   )
   const templateOptions = templatesData?.templates || []
+  const canUseMTProtoProxies = Boolean((admin as any)?.role?.is_owner === true || (admin as any)?.mtproto_operator_enabled)
+  const { data: mtProtoProxyOptions = [] } = useQuery({
+    queryKey: ['my-mtproto-proxies'],
+    queryFn: () => fetcher<Array<{ id: number; name: string; public_host: string; port: number; enabled: boolean }>>('/api/my-mtproto-proxies'),
+    enabled: isDialogOpen && canUseMTProtoProxies,
+    staleTime: 30_000,
+  })
+  const externalResourceUsername = editingUserData?.username || form.getValues('username')
+  const { data: existingExternalResources } = useQuery({
+    queryKey: ['user-external-resources', editingUserId],
+    queryFn: () => fetcher<Array<any>>(`/api/user/${encodeURIComponent(externalResourceUsername)}/external-resources`),
+    enabled: isDialogOpen && editingUser && Boolean(externalResourceUsername),
+    staleTime: 0,
+  })
+  useEffect(() => {
+    if (!editingUser || !existingExternalResources) return
+    form.setValue('external_resources', existingExternalResources.map(item => ({
+      resource_type: item.resource_type, name: item.name || '', url: item.url, prefix: item.prefix || '',
+      enabled: item.enabled, sort_order: item.sort_order || 0,
+      expires_at: item.expires_at ? String(item.expires_at).slice(0, 10) : null,
+    })), { shouldDirty: false })
+  }, [editingUser, existingExternalResources, form])
 
   useEffect(() => {
     if (!isDialogOpen) return
@@ -799,7 +834,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
         if (!currentValues.status) {
           form.setError('status', {
             type: 'manual',
-            message: t('validation.required', { field: t('status', { defaultValue: 'Status' }) }),
+            message: t('validation.required', { field: t('statusLabel', { defaultValue: 'Status' }) }),
           })
           return false
         }
@@ -924,6 +959,8 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
             data: {
               user_template_id: selectedTemplateId,
               note: values.note,
+              mtproto_proxy_ids: values.mtproto_proxy_ids,
+              external_resources: normalizeExternalResources(values.external_resources),
             },
           })
           toast.success(
@@ -938,6 +975,8 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
               user_template_id: selectedTemplateId,
               username: values.username,
               note: values.note || undefined,
+              mtproto_proxy_ids: values.mtproto_proxy_ids || [],
+              external_resources: normalizeExternalResources(values.external_resources),
             },
           })
           toast.success(
@@ -1014,7 +1053,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
             }
 
             if (!values.status) {
-              missingFields.push(t('status', { defaultValue: 'Status' }))
+              missingFields.push(t('statusLabel', { defaultValue: 'Status' }))
             }
 
             if (values.status === 'on_hold' && (!values.on_hold_expire_duration || !Number.isFinite(Number(values.on_hold_expire_duration)) || Number(values.on_hold_expire_duration) <= 0)) {
@@ -1168,7 +1207,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
         setActiveTab('groups')
         setSelectedTemplateId(null)
       } catch (error: any) {
-        const fields = ['username', 'data_limit', 'speed_limit_mbps', 'hwid_limit', 'expire', 'note', 'data_limit_reset_strategy', 'on_hold_expire_duration', 'on_hold_timeout', 'group_ids']
+        const fields = ['username', 'data_limit', 'speed_limit_mbps', 'hwid_limit', 'expire', 'note', 'data_limit_reset_strategy', 'on_hold_expire_duration', 'on_hold_timeout', 'group_ids', 'mtproto_proxy_ids']
         handleError({ error, fields, form, contextKey: 'users' })
       } finally {
         setLoading(false)
@@ -1426,7 +1465,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
 
   return (
     <Dialog open={isDialogOpen} onOpenChange={handleModalOpenChange}>
-      <DialogContent className={`h-auto lg:min-w-[900px]`}>
+      <DialogContent className={`h-auto w-[calc(100vw-1rem)] max-w-[calc(100vw-1rem)] grid-cols-[minmax(0,1fr)] overflow-x-hidden p-4 sm:p-6 [&>*]:min-w-0 lg:min-w-[900px]`}>
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             {editingUser ? <Pencil className="h-5 w-5" /> : <UserRoundPlus className="h-5 w-5" />}
@@ -1435,14 +1474,14 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
           <DialogDescription className="sr-only">{editingUser ? t('userDialog.editUser', { defaultValue: 'Edit User' }) : t('createUser', { defaultValue: 'Create User' })}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
-          <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
-            <div className="-mr-4 max-h-[80dvh] overflow-y-auto px-2 pr-4 sm:max-h-[75dvh]">
+          <form onSubmit={form.handleSubmit(onSubmit)} className="w-full min-w-0 max-w-full space-y-4">
+            <div className="-me-2 max-h-[80dvh] w-[calc(100%+0.5rem)] max-w-none min-w-0 overflow-x-hidden overflow-y-auto ps-1 pe-2 sm:-me-4 sm:w-[calc(100%+1rem)] sm:ps-2 sm:pe-4 sm:max-h-[75dvh] [&_input]:min-w-0 [&_textarea]:min-w-0 [&_button]:max-w-full">
               <div className="flex w-full flex-col items-center justify-between gap-6 lg:flex-row lg:items-start lg:pb-8">
-                <div className="w-full flex-[2] space-y-6">
-                  <div className="flex w-full items-center justify-center gap-4">
+                <div className="w-full min-w-0 flex-[2] space-y-6">
+                  <div className="flex w-full min-w-0 items-center justify-center gap-4">
                     {/* Hide these fields if a template is selected */}
                     {!selectedTemplateId && (
-                      <div className={'flex w-full gap-4'}>
+                      <div className={'flex w-full min-w-0 flex-col gap-4 sm:flex-row'}>
                         <FormField
                           control={form.control}
                           name="username"
@@ -1496,8 +1535,8 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                             control={form.control}
                             name="status"
                             render={({ field }) => (
-                              <FormItem className="w-1/3">
-                                <FormLabel>{t('status', { defaultValue: 'Status' })}</FormLabel>
+                              <FormItem className="w-full min-w-0 sm:w-1/3">
+                                <FormLabel>{t('statusLabel', { defaultValue: 'Status' })}</FormLabel>
                                 <FormControl>
                                   <StatusSelect
                                     value={field.value || ''}
@@ -1527,11 +1566,11 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                         render={({ field }) => {
                           const hasError = !!form.formState.errors.username
                           return (
-                            <FormItem className="w-full flex-1">
+                            <FormItem className="w-full min-w-0 flex-1">
                               <FormLabel>{t('username', { defaultValue: 'Username' })}</FormLabel>
                               <FormControl>
-                                <div className="flex w-full flex-row items-center justify-between gap-4">
-                                  <div className="w-full">
+                                <div className="flex w-full min-w-0 flex-row items-center justify-between gap-2">
+                                  <div className="w-full min-w-0">
                                     <Input
                                       placeholder={t('admins.enterUsername', { defaultValue: 'Enter username' })}
                                       {...field}
@@ -1576,9 +1615,9 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                     name="speed_limit_mbps"
                     render={({ field }) => (
                       <FormItem className="w-full">
-                        <div className="flex items-center justify-between gap-3">
+                        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                           <FormLabel>{t('userDialog.speedLimit', { defaultValue: 'Speed Limit' })}</FormLabel>
-                          <span className="text-xs text-muted-foreground">Mbps · 0 = unlimited</span>
+                          <span className="text-xs text-muted-foreground">{t('userDialog.speedLimitUnit', { defaultValue: 'Mbps · 0 = unlimited' })}</span>
                         </div>
                         <FormControl>
                           <Input
@@ -1792,6 +1831,24 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                       )}
                     />
                   )}
+                  {canUseMTProtoProxies ? (
+                    <FormField control={form.control} name="mtproto_proxy_ids" render={({ field }) => {
+                      const selectedIds = field.value || []
+                      return <FormItem className="rounded-md border p-3">
+                        <div className="space-y-1"><FormLabel>{t('userDialog.telegramProxy', { defaultValue: 'Telegram Proxy' })}</FormLabel><FormDescription>{t('userDialog.telegramProxyHint', { defaultValue: 'Choose the MTProto proxies that should appear in this user’s subscription page and link output.' })}</FormDescription></div>
+                        {mtProtoProxyOptions.length ? <div className="mt-3 grid gap-2 sm:grid-cols-2">{mtProtoProxyOptions.filter(proxy => proxy.enabled).map(proxy => (
+                          <label key={proxy.id} className="flex min-w-0 items-center gap-2 rounded-md border p-2 text-sm">
+                            <Checkbox checked={selectedIds.includes(proxy.id)} onCheckedChange={checked => {
+                              const next = checked ? [...selectedIds, proxy.id] : selectedIds.filter(id => id !== proxy.id)
+                              field.onChange(next)
+                              handleFieldChange('mtproto_proxy_ids', next)
+                            }} />
+                            <span className="min-w-0 flex-1 truncate">{proxy.name}</span><span className="shrink-0 text-xs text-muted-foreground">{proxy.public_host}:{proxy.port}</span>
+                          </label>
+                        ))}</div> : <p className="mt-3 text-xs text-muted-foreground">{t('userDialog.noTelegramProxies', { defaultValue: 'No enabled MTProto proxies are available for this admin.' })}</p>}
+                      </FormItem>
+                    }} />
+                  ) : null}
                   <FormField
                     control={form.control}
                     name="note"
@@ -2359,6 +2416,29 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                           )}
                         />
                       )}
+                      {activeTab === 'external' && (
+                        <div className="space-y-3 pt-2">
+                          <p className="text-xs text-muted-foreground">{t('userDialog.externalLinkHint', { defaultValue: 'External share links and subscription URLs are merged into this user’s real subscription output. External subscription URLs must use HTTPS.' })}</p>
+                          <div className="flex flex-wrap gap-2">
+                            <Button type="button" size="sm" variant="outline" onClick={() => externalResourcesArray.append({ resource_type: 'share_link', name: '', url: '', prefix: '', enabled: true, sort_order: externalResourcesArray.fields.length, expires_at: null })}>{t('userDialog.addExternalLink', { defaultValue: 'Add share link' })}</Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => externalResourcesArray.append({ resource_type: 'subscription', name: '', url: '', prefix: '', enabled: true, sort_order: externalResourcesArray.fields.length, expires_at: null })}>{t('userDialog.addExternalSubscription', { defaultValue: 'Add subscription URL' })}</Button>
+                          </div>
+                          {externalResourcesArray.fields.map((resource, index) => (
+                            <div key={resource.id} className="space-y-2 rounded-md border p-3">
+                              <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium">{t('userDialog.externalResource', { defaultValue: 'External resource' })} #{index + 1}</span><Button type="button" size="sm" variant="ghost" className="text-destructive" onClick={() => externalResourcesArray.remove(index)}>{t('remove')}</Button></div>
+                              <FormField control={form.control} name={`external_resources.${index}.resource_type`} render={({ field }) => <FormItem><FormLabel>{t('type')}</FormLabel><Select value={field.value} onValueChange={field.onChange}><FormControl><SelectTrigger><SelectValue /></SelectTrigger></FormControl><SelectContent><SelectItem value="share_link">{t('userDialog.shareLink', { defaultValue: 'Share link' })}</SelectItem><SelectItem value="subscription">{t('userDialog.externalSubscription', { defaultValue: 'Subscription URL' })}</SelectItem></SelectContent></Select></FormItem>} />
+                              <FormField control={form.control} name={`external_resources.${index}.url`} render={({ field }) => <FormItem><FormLabel>{t('url')}</FormLabel><FormControl><Input {...field} placeholder={form.watch(`external_resources.${index}.resource_type`) === 'subscription' ? 'https://example.com/sub/...' : 'vless://...'} /></FormControl><FormMessage /></FormItem>} />
+                              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <FormField control={form.control} name={`external_resources.${index}.name`} render={({ field }) => <FormItem><FormLabel>{t('name')}</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>} />
+                                <FormField control={form.control} name={`external_resources.${index}.prefix`} render={({ field }) => <FormItem><FormLabel>{t('userDialog.namePrefix', { defaultValue: 'Name prefix' })}</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>} />
+                                <FormField control={form.control} name={`external_resources.${index}.expires_at`} render={({ field }) => <FormItem><FormLabel>{t('userDialog.externalExpiry', { defaultValue: 'Expiry (optional)' })}</FormLabel><FormControl><Input type="date" value={field.value || ''} onChange={event => field.onChange(event.target.value || null)} /></FormControl></FormItem>} />
+                                <FormField control={form.control} name={`external_resources.${index}.enabled`} render={({ field }) => <FormItem className="flex items-center justify-between rounded-md border px-3 py-2"><FormLabel>{t('enabled')}</FormLabel><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>} />
+                              </div>
+                            </div>
+                          ))}
+                          {!externalResourcesArray.fields.length ? <div className="rounded-md border border-dashed p-6 text-center text-xs text-muted-foreground">{t('userDialog.noExternalResources', { defaultValue: 'No external resources have been added.' })}</div> : null}
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2488,7 +2568,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                         }
 
                         if (!currentValues.status) {
-                          missingFields.push(t('status', { defaultValue: 'Status' }))
+                          missingFields.push(t('statusLabel', { defaultValue: 'Status' }))
                         }
 
                         if (

@@ -1561,7 +1561,7 @@ class NodeOperation(BaseOperation):
             response = await node.update_node()
         except NodeAPIError as e:
             await self.raise_error(message=e.detail, code=e.code)
-        await self._mark_node_reconnecting_after_update(db, node_id, node)
+        # The Node keeps running while it builds; the health checker reconnects it after the restart.
         return response.json()
 
     async def _update_node_api_remote(self, db: AsyncSession, node_id: int) -> dict:

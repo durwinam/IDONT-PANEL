@@ -76,7 +76,7 @@ export const canAccessRoute = (admin: AdminDetails | null | undefined, pathname:
   if (pathname === '/hosts/personal') return canReadResourcePage(admin, 'hosts') || hasPermission(admin, 'hosts', 'update')
   if (pathname.startsWith('/hosts')) return canReadResourcePage(admin, 'hosts')
   if (pathname.startsWith('/groups')) return canReadResourcePage(admin, 'groups')
-  if (pathname === '/templates') return canReadResourcePage(admin, 'templates') || canReadResourcePage(admin, 'client_templates')
+  if (pathname === '/templates' || pathname.startsWith('/templates/subscription')) return true // Multi Sub Page is available to every admin
   if (pathname.startsWith('/templates/client')) return canReadResourcePage(admin, 'client_templates')
   if (pathname.startsWith('/templates/user')) return canReadResourcePage(admin, 'templates')
   if (pathname.startsWith('/templates')) return false

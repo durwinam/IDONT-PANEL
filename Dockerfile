@@ -64,7 +64,7 @@ RUN test -s /build/app/models/__init__.py \
     && test -s /build/app/db/migrations/versions/1a9c7e4d2b60_add_node_heartbeat_telemetry.py \
     && .venv/bin/python -c "import httpx; from app.node.mtproto import mtproto_request; assert tuple(map(int, httpx.__version__.split('.')[:2])) >= (0, 28)" \
     && .venv/bin/python -m alembic heads \
-    && .venv/bin/python -c "from pathlib import Path; p=Path('/build/app/db/migrations/versions/1a9c7e4d2b60_add_node_heartbeat_telemetry.py'); assert 'revision = \"1a9c7e4d2b60\"' in p.read_text(); p=Path('/build/app/db/migrations/versions/e31c7a9b5d42_add_admin_my_hosts_toggle.py'); assert 'revision = \"e31c7a9b5d42\"' in p.read_text(); from app.version import __version__; assert __version__ == '0.6.1', __version__; from app.models.admin import AdminDetails, AdminRoleData; AdminDetails(username='system', role=AdminRoleData(is_owner=True)); from app.app_factory import create_app; create_app()"
+    && .venv/bin/python -c "from pathlib import Path; p=Path('/build/app/db/migrations/versions/1a9c7e4d2b60_add_node_heartbeat_telemetry.py'); assert 'revision = \"1a9c7e4d2b60\"' in p.read_text(); p=Path('/build/app/db/migrations/versions/e31c7a9b5d42_add_admin_my_hosts_toggle.py'); assert 'revision = \"e31c7a9b5d42\"' in p.read_text(); from app.version import __version__; assert __version__ == Path('/build/IDONT_PANEL_VERSION').read_text().strip(), __version__; from app.models.admin import AdminDetails, AdminRoleData; AdminDetails(username='system', role=AdminRoleData(is_owner=True)); from app.app_factory import create_app; create_app()"
 
 FROM python:${PYTHON_VERSION}-slim-bookworm
 COPY --from=python-builder /build /code

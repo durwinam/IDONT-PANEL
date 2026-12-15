@@ -735,7 +735,7 @@ export default function BulkFlow({ operationType }: BulkFlowProps) {
                   <CardContent className="p-3 sm:p-4">
                     <div className="space-y-2">
                       <div className="flex flex-col gap-1 sm:flex-row sm:items-center sm:justify-between">
-                        <Label className="text-sm font-medium">{t('status', { defaultValue: 'Status' })}</Label>
+                        <Label className="text-sm font-medium">{t('statusLabel', { defaultValue: 'Status' })}</Label>
                       </div>
                       <div className="flex flex-wrap gap-1">
                         {selectedStatuses.length > 0 ? (
@@ -954,7 +954,7 @@ export default function BulkFlow({ operationType }: BulkFlowProps) {
 
                   {(operationType === 'data' || operationType === 'expire') && selectedStatuses.length > 0 && (
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">{t('status', { defaultValue: 'Status' })}:</span>
+                      <span className="text-muted-foreground">{t('statusLabel', { defaultValue: 'Status' })}:</span>
                       <span className="text-sm">{selectedStatuses.map(status => t(`status.${status}`, { defaultValue: status.replace(/_/g, ' ') })).join(', ')}</span>
                     </div>
                   )}

@@ -8,6 +8,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import ValidationError
+from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
 from app import notification
@@ -56,7 +57,7 @@ from app.db.crud.user import (
     set_owner,
 )
 from app.db.crud.wireguard import ensure_wireguard_subnet_pools
-from app.db.models import User, UserStatus, UserTemplate
+from app.db.models import AdminMTProtoProxy, User, UserStatus, UserTemplate
 from app.network_listener import active_subscription_port, apply_subscription_port, get_request_base_url
 from app.models.admin import AdminDetails
 from app.models.proxy import ProxyTable
@@ -694,6 +695,19 @@ class UserOperation(BaseOperation):
             await self._get_validated_template_with_access(db, new_user.next_plan.user_template_id, admin)
 
         all_groups = await self.validate_all_groups(db, new_user, admin)
+        selected_mt_ids = list(dict.fromkeys(new_user.mtproto_proxy_ids or []))
+        if selected_mt_ids and not admin.is_owner and not admin.mtproto_operator_enabled:
+            await self.raise_error(message="Telegram proxy assignment is disabled for this admin account", code=403, db=db)
+        if selected_mt_ids:
+            mt_query = select(AdminMTProtoProxy.id).where(
+                AdminMTProtoProxy.id.in_(selected_mt_ids), AdminMTProtoProxy.enabled.is_(True),
+            )
+            if not admin.is_owner:
+                mt_query = mt_query.where(AdminMTProtoProxy.admin_id == admin.id)
+            valid_mt_ids = set((await db.scalars(mt_query)).all())
+            if valid_mt_ids != set(selected_mt_ids):
+                await self.raise_error(message="One or more selected Telegram proxies are unavailable", code=403, db=db)
+            new_user.mtproto_proxy_ids = selected_mt_ids
         db_admin = await get_admin(db, admin.username, load_users=False, load_usage_logs=False)
         # peer IPs are never taken from input; the subnet pool assigns them at creation
         new_user.proxy_settings.wireguard.peer_ips = []
@@ -812,6 +826,21 @@ class UserOperation(BaseOperation):
                 await self.raise_error(
                     message=f"HWID limit cannot exceed {effective_hwid_conf.max_limit}", code=400, db=db
                 )
+
+        if modified_user.mtproto_proxy_ids is not None:
+            selected_mt_ids = list(dict.fromkeys(modified_user.mtproto_proxy_ids))
+            if selected_mt_ids and not admin.is_owner and not admin.mtproto_operator_enabled:
+                await self.raise_error(message="Telegram proxy assignment is disabled for this admin account", code=403, db=db)
+            if selected_mt_ids:
+                mt_query = select(AdminMTProtoProxy.id).where(
+                    AdminMTProtoProxy.id.in_(selected_mt_ids), AdminMTProtoProxy.enabled.is_(True),
+                )
+                if not admin.is_owner:
+                    mt_query = mt_query.where(AdminMTProtoProxy.admin_id == admin.id)
+                valid_mt_ids = set((await db.scalars(mt_query)).all())
+                if valid_mt_ids != set(selected_mt_ids):
+                    await self.raise_error(message="One or more selected Telegram proxies are unavailable", code=403, db=db)
+            modified_user.mtproto_proxy_ids = selected_mt_ids
 
         validated_groups = None
         if modified_user.group_ids is not None:
@@ -1760,7 +1789,12 @@ class UserOperation(BaseOperation):
         new_user_args["username"] = username
 
         try:
-            new_user = UserCreate(**new_user_args, note=payload.note)
+            new_user = UserCreate(
+                **new_user_args,
+                note=payload.note,
+                mtproto_proxy_ids=payload.mtproto_proxy_ids or [],
+                external_resources=payload.external_resources or [],
+            )
         except ValidationError as e:
             raise HTTPException(status_code=400, detail=self._format_validation_errors(e))
 
@@ -1803,7 +1837,12 @@ class UserOperation(BaseOperation):
         user_args["proxy_settings"] = db_user.proxy_settings
 
         try:
-            modify_user = UserModify(**user_args, note=modified_template.note)
+            modify_user = UserModify(
+                **user_args,
+                note=modified_template.note,
+                mtproto_proxy_ids=modified_template.mtproto_proxy_ids,
+                external_resources=modified_template.external_resources,
+            )
         except ValidationError as e:
             error_messages = "; ".join([f"{err['loc'][0]}: {err['msg']}" for err in e.errors()])
             await self.raise_error(message=error_messages, code=400)

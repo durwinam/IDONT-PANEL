@@ -9,9 +9,11 @@ readonly IDONT_GITHUB_REPO="https://github.com/durwinam/IDONT-PANEL"
 readonly IDONT_GITHUB_ARCHIVE="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
 _sync_panel_source_from_github() {
   [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" == "1" ]] && return 0
+  [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" ]] || return 0   # GitHub is opt-in; the ZIP is self-contained
   [[ "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]] && { echo "[IDONT PANEL] Using the extracted ZIP source; GitHub is not required."; return 0; }
   local arg
   for arg in "${ORIGINAL_ARGS[@]}"; do
+    if [[ "$arg" == "--local-source" ]]; then export IDONTPANEL_LOCAL_SOURCE=1; return 0; fi
     if [[ "$arg" == "--clean-install" ]]; then
       echo "[IDONT PANEL] Clean Install uses the bundled ZIP source; skipping GitHub checks and Release requirements."
       return 0
@@ -35,14 +37,21 @@ _sync_panel_source_from_github() {
     echo "[IDONT PANEL] GitHub archive is invalid; refusing to execute it." >&2
     return 1
   fi
-  candidate="$(find "$tmp" -mindepth 1 -maxdepth 2 -type f -name PASARGUARDPRO_VERSION -printf '%h\n' | head -n1)"
+  candidate="$(find "$tmp" -mindepth 1 -maxdepth 2 -type f -name IDONT_PANEL_VERSION -printf '%h\n' | head -n1)"
   if [[ -z "$candidate" || ! -s "$candidate/install.sh" || ! -s "$candidate/update.sh" || ! -s "$candidate/Dockerfile" || ! -s "$candidate/uv.lock" || ! -s "$candidate/dashboard/package.json" || ! -s "$candidate/app/version.py" || ! -s "$candidate/app/models/__init__.py" || ! -s "$candidate/app/models/stats.py" || ! -s "$candidate/app/models/admin.py" ]]; then
     rm -rf -- "$tmp"
     if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" ]]; then echo "[IDONT PANEL] ${IDONT_GITHUB_REPO} does not yet contain a complete Panel source tree. Publish the full source before using GitHub-only installation." >&2; return 1; fi
     echo "[IDONT PANEL] GitHub repository does not yet contain a complete Panel source tree; using the extracted ZIP source. Publish the full source to enable automatic GitHub updates." >&2
     return 0
   fi
-  echo "[IDONT PANEL] Using GitHub source version $(tr -d '\r\n' < "$candidate/PASARGUARDPRO_VERSION")."
+  local self="${BASH_SOURCE[0]:-}" mine="" remote
+  [[ -z "$self" || ! -f "$(dirname -- "$self")/IDONT_PANEL_VERSION" ]] || mine="$(tr -d '\r\n' < "$(dirname -- "$self")/IDONT_PANEL_VERSION")"
+  remote="$(tr -d '\r\n' < "$candidate/IDONT_PANEL_VERSION")"
+  if [[ -n "$mine" && "$mine" != "$remote" && "$(printf '%s\n%s\n' "$mine" "$remote" | sort -V | tail -n1)" == "$mine" ]]; then
+    echo "[IDONT PANEL] GitHub ($remote) is older than this source ($mine); using the local source."
+    rm -rf -- "$tmp"; return 0
+  fi
+  echo "[IDONT PANEL] Using GitHub source version $(tr -d '\r\n' < "$candidate/IDONT_PANEL_VERSION")."
   export IDONTPANEL_GITHUB_SYNCED=1
   exec bash "$candidate/install.sh" "${ORIGINAL_ARGS[@]}"
 }
@@ -61,8 +70,8 @@ if [[ "$APP_DIR" == /opt/idontpanel && ! -e "$APP_DIR" && -d /opt/pasarguardpro 
 if [[ "$DATA_DIR" == /var/lib/idontpanel && ! -e "$DATA_DIR" && -d /var/lib/pasarguardpro ]]; then DATA_DIR=/var/lib/pasarguardpro; fi
 PANEL_PORT="${PANEL_PORT:-}"
 SUBSCRIPTION_PORT="${IDONTPANEL_SUBSCRIPTION_PORT:-}"
-PACKAGE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-WRAPPER_PATH="$(realpath -m -- "${BASH_SOURCE[0]}")"
+PACKAGE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-.}")" && pwd)"
+WRAPPER_PATH="$(realpath -m -- "${BASH_SOURCE[0]:-./install.sh}")"
 SOURCE_DIR=""
 ARGS=()
 DATABASE_SELECTED=0
@@ -124,7 +133,7 @@ Official installer options are preserved, including:
   --database mysql|mariadb|postgresql|timescaledb
   --ssl | --no-ssl | --ssl-domain DOMAIN | --ssl-ip ADDRESS | --ssl-http-port PORT
   --port PORT --subscription-port PORT (optional second TCP entry point)
-The Pro source version is fixed by PASARGUARDPRO_VERSION in this ZIP.
+The Pro source version is fixed by IDONT_PANEL_VERSION in this ZIP.
 
 IDONT PANEL path overrides:
   --app-dir PATH   --data-dir PATH   --source-dir PATH   --port PORT
@@ -148,7 +157,7 @@ while (($#)); do
       DATABASE_SELECTED=1
       shift 2
       ;;
-    --version|--dev|--pre-release) echo "The Pro source version is fixed by PASARGUARDPRO_VERSION in this ZIP; use the matching Pro ZIP to change versions." >&2; exit 2 ;;
+    --version|--dev|--pre-release) echo "The Pro source version is fixed by IDONT_PANEL_VERSION in this ZIP; use the matching Pro ZIP to change versions." >&2; exit 2 ;;
     --app-dir) [[ $# -ge 2 ]] || { echo "--app-dir needs a path" >&2; exit 2; }; APP_DIR="$2"; shift 2 ;;
     --data-dir) [[ $# -ge 2 ]] || { echo "--data-dir needs a path" >&2; exit 2; }; DATA_DIR="$2"; shift 2 ;;
     --source-dir) [[ $# -ge 2 ]] || { echo "--source-dir needs a path" >&2; exit 2; }; SOURCE_DIR="$2"; shift 2 ;;
@@ -562,7 +571,7 @@ s = s.replace("pasarguard\'s not installed!", "IDONT PANEL is not installed!")
 s = s.replace("pasarguard\'s already up", "IDONT PANEL is already up")
 s = s.replace("Pulling latest version", "Building the IDONT PANEL source image")
 s = s.replace("Restarting pasarguard\'s services", "Restarting IDONT PANEL services")
-s = s.replace('Installing $pasarguard_version version', 'Installing IDONT PANEL ${PASARGUARDPRO_VERSION}')
+s = s.replace('Installing $pasarguard_version version', 'Installing IDONT PANEL ${IDONT_PANEL_VERSION}')
 s = s.replace('Do you really want to uninstall pasarguard?', 'Do you really want to uninstall IDONT PANEL?')
 s = s.replace("pasarguard's data files too", "IDONT PANEL's data files too")
 s = s.replace('pasarguard Help', 'IDONT PANEL Help')
@@ -611,8 +620,8 @@ fi
 export IDONTPANEL_SOURCE_DIR="$SOURCE_DIR"
 export IDONTPANEL_SOURCE_STAGING="$SOURCE_DIR"
 export IDONTPANEL_WRAPPER_PATH="$WRAPPER_PATH"
-export PASARGUARDPRO_VERSION="$(cat "$SOURCE_DIR/PASARGUARDPRO_VERSION" 2>/dev/null || echo 0.6.1)"
-export IDONTPANEL_IMAGE="idont/panel:${PASARGUARDPRO_VERSION}"
+export IDONT_PANEL_VERSION="$(cat "$SOURCE_DIR/IDONT_PANEL_VERSION" 2>/dev/null || echo 0.6.8)"
+export IDONTPANEL_IMAGE="idont/panel:${IDONT_PANEL_VERSION}"
 export IDONTPANEL_PANEL_PORT="$PANEL_PORT"
 export IDONTPANEL_SUBSCRIPTION_PORT="$SUBSCRIPTION_PORT"
 
@@ -748,8 +757,8 @@ PYDB
   chmod 0700 "$BACKUP_DIR"
   cp -a "$APP_DIR/.env" "$BACKUP_DIR/.env"
   cp -a "$COMPOSE_FILE" "$BACKUP_DIR/docker-compose.yml"
-  if [[ -f "$APP_DIR/PASARGUARDPRO_VERSION" ]]; then
-    cp -a "$APP_DIR/PASARGUARDPRO_VERSION" "$BACKUP_DIR/PASARGUARDPRO_VERSION"
+  if [[ -f "$APP_DIR/IDONT_PANEL_VERSION" ]]; then
+    cp -a "$APP_DIR/IDONT_PANEL_VERSION" "$BACKUP_DIR/IDONT_PANEL_VERSION"
   else
     : > "$BACKUP_DIR/no-previous-version-file"
   fi
@@ -759,7 +768,7 @@ PYDB
     restore_staged_source
     exit 1
   fi
-  printf '%s\n' "$PASARGUARDPRO_VERSION" > "$BACKUP_DIR/target-version"
+  printf '%s\n' "$IDONT_PANEL_VERSION" > "$BACKUP_DIR/target-version"
   # Pin the Compose image tag to this exact ZIP release so both build and
   # subsequent service management resolve the same locally built image.
   python3 - "$APP_DIR/.env" "$IDONTPANEL_IMAGE" "$SUBSCRIPTION_PORT" <<'PYENV'
@@ -801,7 +810,7 @@ PYIMAGE
     exit 1
   }
   echo "Backup created at: $BACKUP_DIR"
-  [[ -s "$SOURCE_DIR/PASARGUARDPRO_VERSION" && "$(cat "$SOURCE_DIR/PASARGUARDPRO_VERSION")" == "$PASARGUARDPRO_VERSION" ]] || {
+  [[ -s "$SOURCE_DIR/IDONT_PANEL_VERSION" && "$(cat "$SOURCE_DIR/IDONT_PANEL_VERSION")" == "$IDONT_PANEL_VERSION" ]] || {
     echo "The staged Panel source version marker is missing or inconsistent." >&2
     cp -a "$BACKUP_DIR/.env" "$APP_DIR/.env"
     cp -a "$BACKUP_DIR/docker-compose.yml" "$COMPOSE_FILE"
@@ -861,10 +870,10 @@ PYIMAGE
     fi
     cp -a "$BACKUP_DIR/.env" "$APP_DIR/.env"
     cp -a "$BACKUP_DIR/docker-compose.yml" "$COMPOSE_FILE"
-    if [[ -f "$BACKUP_DIR/PASARGUARDPRO_VERSION" ]]; then
-      cp -a "$BACKUP_DIR/PASARGUARDPRO_VERSION" "$APP_DIR/PASARGUARDPRO_VERSION"
+    if [[ -f "$BACKUP_DIR/IDONT_PANEL_VERSION" ]]; then
+      cp -a "$BACKUP_DIR/IDONT_PANEL_VERSION" "$APP_DIR/IDONT_PANEL_VERSION"
     elif [[ -f "$BACKUP_DIR/no-previous-version-file" ]]; then
-      rm -f "$APP_DIR/PASARGUARDPRO_VERSION"
+      rm -f "$APP_DIR/IDONT_PANEL_VERSION"
     fi
     local restore_parent restore_stage
     restore_parent="$(dirname "$DATA_DIR")"
@@ -931,18 +940,18 @@ PYIMAGE
   # version and compiled dashboard that are now serving requests.
   cid="$(docker compose --project-name "$APP_NAME" --file "$COMPOSE_FILE" ps -q pasarguard)"
   runtime_version="$(docker exec "$cid" python -c 'from app.version import __version__; print(__version__)' 2>/dev/null || true)"
-  [[ "$runtime_version" == "$PASARGUARDPRO_VERSION" ]] || rollback_update "Running Panel version mismatch (expected $PASARGUARDPRO_VERSION, got ${runtime_version:-unavailable})"
+  [[ "$runtime_version" == "$IDONT_PANEL_VERSION" ]] || rollback_update "Running Panel version mismatch (expected $IDONT_PANEL_VERSION, got ${runtime_version:-unavailable})"
   docker exec "$cid" sh -lc 'test -s /code/dashboard/build/index.html && test -s /code/dashboard/build/statics/locales/fa.json && test -s /code/dashboard/build/statics/favicon/idont-panel-logo.png' \
     || rollback_update "Running dashboard bundle is incomplete or missing the Host multiplier UI"
 
   # Persist the installed source version only after backend and dashboard match.
-  if ! install -m 0644 "$SOURCE_DIR/PASARGUARDPRO_VERSION" "$APP_DIR/PASARGUARDPRO_VERSION"; then
+  if ! install -m 0644 "$SOURCE_DIR/IDONT_PANEL_VERSION" "$APP_DIR/IDONT_PANEL_VERSION"; then
     rollback_update "Could not persist the installed Panel version metadata"
   fi
   # Refresh the installed wrapper only after the new Panel is healthy.
   open_secondary_port
   install -m 0755 "$WRAPPER_PATH" /usr/local/bin/idontpanel
-  echo "IDONT PANEL Panel updated successfully to $PASARGUARDPRO_VERSION."
+  echo "IDONT PANEL Panel updated successfully to $IDONT_PANEL_VERSION."
   echo "Persistent data and Node services were not recreated. Backup retained at: $BACKUP_DIR"
   exit 0
 fi

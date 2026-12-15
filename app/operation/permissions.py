@@ -87,6 +87,13 @@ def enforce_permission(admin: AdminDetails, resource: str, action: str) -> None:
     """
     if admin.is_owner:
         return
+    if admin.is_parent_blocked:
+        raise PermissionDenied("Parent administrator account is blocked")
+    # Sub-operators never receive direct Node/Core access, even if an inherited
+    # role accidentally grants those permissions. Their MTProto operations use
+    # the isolated /api/my-mtproto-proxies API instead.
+    if admin.created_by_admin_id is not None and resource in {"nodes", "cores"}:
+        raise PermissionDenied("Sub-operators cannot access Nodes or Cores")
 
     if admin.is_limited:
         if admin.role and admin.role.disabled_when_limited:

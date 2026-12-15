@@ -1,0 +1,58 @@
+{
+  "original": {
+    "name": "PasarGuard Original",
+    "label": "Original",
+    "template": "subscription/index.html",
+    "source": "Built-in IDONT PANEL template",
+    "preview": "/subscription-templates/original.png"
+  },
+  "pgclock": {
+    "name": "PGClock",
+    "label": "Glass",
+    "template": "subscription/variants/pgclock.html",
+    "preview": "/subscription-templates/pgclock.png",
+    "source": "PGClock project"
+  },
+  "pgclock-pro": {
+    "name": "PGClock PRO",
+    "label": "Pro",
+    "template": "subscription/variants/pgclock-pro.html",
+    "preview": "/subscription-templates/pgclock-pro.jpg",
+    "source": "PGClock PRO project"
+  },
+  "pgclock-plus": {
+    "name": "PGClock Plus",
+    "label": "Premium",
+    "template": "subscription/variants/pgclock-plus.html",
+    "preview": "/subscription-templates/pgclock-plus.png",
+    "source": "PGClock Plus project"
+  },
+  "idont": {
+    "name": "IDONT Subscription",
+    "label": "IDONT",
+    "template": "subscription/variants/idont.html",
+    "source": "IDONT subscription template",
+    "preview": "/subscription-templates/idont.png"
+  },
+  "zomorod": {
+    "name": "Zomorod",
+    "label": "Modern",
+    "template": "subscription/variants/zomorod.html",
+    "preview": "/subscription-templates/zomorod.webp",
+    "source": "Zomorod subscription template"
+  },
+  "pasarguard-v2": {
+    "name": "PasarGuard Subscription v2",
+    "label": "Official",
+    "template": "subscription/variants/pasarguard-v2.html",
+    "preview": "/subscription-templates/pasarguard-v2.png",
+    "source": "PasarGuard subscription-template project"
+  },
+  "nexusnet": {
+    "name": "NexusNet",
+    "label": "Premium",
+    "template": "subscription/variants/nexusnet.html",
+    "preview": "/subscription-templates/nexusnet.png",
+    "source": "NexusNet-Sub-Template (PasarGuard edition)"
+  }
+}

@@ -53,11 +53,19 @@
   "default": "默认",
   "unlimited": "无限制",
   "allStatuses": "所有状态",
-  "status": "状态",
+  "hostsTitle": "主机",
+  "statusLabel": "状态",
+  "status": {
+    "active": "活动",
+    "disabled": "已禁用",
+    "on_hold": "待激活"
+  },
   "statistics": "统计",
   "selectAll": "全选",
   "deselectAll": "取消全选",
-  "hosts": "主机",
+  "hosts": {
+    "genericError": "发生意外错误"
+  },
   "success": "成功",
   "error": "错误",
   "tutorial": "查看教程",
@@ -206,8 +214,30 @@
       "title": "MTProto 管理器",
       "description": "在每个远程节点上创建和管理 Telegram MTProto 代理服务。MTProto 作为独立受监管服务运行。",
       "nodeScope": "MTProto 进程在每个节点上独立运行并受监管",
-      "manage": "管理 MTProto"
-    }
+      "manage": "管理 MTProto",
+      "operatorDescription": "创建和管理自己的 MTProto 代理。面板会自动选择健康节点，不会向您开放 Node 或 Core 管理权限。",
+      "created": "MTProto 代理已创建。",
+      "updated": "代理限制已更新。",
+      "totalUsed": "总已用流量",
+      "proxyCount": "代理数量",
+      "usage": "用量",
+      "connections": "连接数",
+      "node": "分配的节点",
+      "expiry": "到期时间",
+      "quota": "流量配额",
+      "port": "端口",
+      "domain": "域名",
+      "create": "创建代理",
+      "editLimits": "编辑配额和到期时间",
+      "empty": "暂无 MTProto 代理",
+      "emptyDescription": "创建第一个代理，系统将自动选择合适的健康节点。",
+      "autoNode": "系统会自动选择健康且符合条件的节点。",
+      "quotaReset": "流量用量已重置。",
+      "resetConfirm": "重置此代理的流量用量？",
+      "resetUsage": "重置用量",
+      "copyLink": "复制 Telegram 代理链接"
+    },
+    "myMtprotoProxies": "我的 MT 代理"
   },
   "groups": "群组",
   "documentation": "文档",
@@ -1042,7 +1072,27 @@
     "myHostsEnabledDescription": "显示“我的主机”，并允许此管理员管理个人主机偏好设置。",
     "allowedGroups": "允许的分组",
     "allowedGroupsDescription": "此限制仅适用于当前管理员账户，并独立于所选角色生效。",
-    "allowedGroupsEmptyHint": "留空则使用角色级分组限制，不添加单独限制。"
+    "allowedGroupsEmptyHint": "留空则使用角色级分组限制，不添加单独限制。",
+    "mySuboperators": "我的下级管理员",
+    "suboperatorsEnabled": "启用下级管理员",
+    "suboperatorsEnabledDescription": "允许此管理员仅创建和管理自己创建的 Operator 账户。",
+    "mtprotoOperatorEnabled": "启用 MT 代理管理",
+    "mtprotoOperatorEnabledDescription": "允许此管理员管理自己的 MTProto 代理，无需访问节点或核心。",
+    "suboperatorCreated": "下级管理员已创建。",
+    "suboperatorsPageDescription": "仅管理由当前管理员创建的 Operator 账户。其组权限不会超过您的权限，并且不能继续创建下级管理员。",
+    "createSuboperator": "创建 Operator",
+    "suboperatorCount": "下级管理员",
+    "activeSuboperators": "活跃 Operator",
+    "noSuboperators": "您尚未创建下级管理员。",
+    "suboperatorCreateDescription": "角色固定为 Operator。组权限不能超过您自己的访问范围。",
+    "editSuboperator": "编辑 Operator 限制",
+    "trafficQuota": "流量配额",
+    "validityDays": "账户期限（天；0 = 无限）",
+    "expiry": "到期时间",
+    "createdBy": "创建者",
+    "parentBlocked": "因上级管理员被阻止",
+    "accountValidity": "账户有效期（天）",
+    "accountValidityHint": "0 = 不限。到期后，此管理员及其用户将被断开。"
   },
   "apiKeys": {
     "title": "API 密钥",
@@ -1154,7 +1204,8 @@
     "noGroups": "没有可用分组",
     "names": {
       "administrator": "管理员",
-      "operator": "操作员"
+      "operator": "操作员",
+      "owner": "所有者"
     },
     "groups": {
       "users": "用户",
@@ -1387,7 +1438,19 @@
     "resetUsages": "重置使用量",
     "noTemplates": "未配置模板",
     "noTemplatesDescription": "开始创建您的第一个用户模板。",
-    "noSearchResults": "没有模板匹配您的搜索条件。请尝试调整搜索词。"
+    "noSearchResults": "没有模板匹配您的搜索条件。请尝试调整搜索词。",
+    "multiSubPage": "多模板订阅页面",
+    "subscription": {
+      "description": "选择此管理员所管理用户的订阅页面。其他管理员的选择保持独立。",
+      "saved": "订阅页面模板已更新。",
+      "saveError": "无法更新订阅页面模板。",
+      "loadError": "无法加载订阅模板。",
+      "previewUnavailable": "暂无预览",
+      "selected": "已选择",
+      "bundled": "IDONT PANEL 内置",
+      "current": "当前模板",
+      "use": "使用此模板"
+    }
   },
   "clientTemplates": {
     "title": "客户端模板",
@@ -2505,7 +2568,9 @@
     "updating": "更新中...",
     "updateAvailable": "有更新可用",
     "prerelease": "预发布版本",
-    "loadingReleases": "正在加载版本..."
+    "loadingReleases": "正在加载版本...",
+    "updateNodeScheduled": "节点更新已开始，需要几分钟。",
+    "generateApiKey": "生成 API 密钥"
   },
   "theme": {
     "title": "主题",
@@ -3156,7 +3221,11 @@
         "keyFile": "密钥文件",
         "certificateContent": "证书内容",
         "keyContent": "密钥内容",
-        "ocspStapling": "OCSP 装订"
+        "ocspStapling": "OCSP 装订",
+        "usePanelCertificate": "使用面板 SSL 证书",
+        "panelCertificateHint": "使用面板配置的证书和密钥路径。所选节点必须挂载相同路径并且可读取。",
+        "panelCertificateApplied": "已应用面板 SSL 证书路径。",
+        "panelCertificateUnavailable": "面板 SSL 证书不可用或无效。"
       },
       "encryptionOptionNone": "无",
       "vlessEncryptionStringPlaceholder": "完整客户端加密字符串（生成或粘贴）",
@@ -3334,7 +3403,8 @@
       "discardEditTitle": "放弃更改？",
       "discardEditDescription": "如果现在关闭，对此入站的修改将会丢失。",
       "finishCurrentTitle": "请先完成当前入站",
-      "finishCurrentDescription": "请先加入列表，或关闭对话框并丢弃草稿，再开始另一个入站。"
+      "finishCurrentDescription": "请先加入列表，或关闭对话框并丢弃草稿，再开始另一个入站。",
+      "keepAtLeastOne": "至少需要一个入站。"
     },
     "outbound": {
       "add": "添加出站",
@@ -3797,7 +3867,40 @@
     "selectStatus": "选择状态",
     "selectedTemplates": "已选择 {{count}} 个模板",
     "speedLimit": "速度限制（Mbps）",
-    "speedLimitHelp": "按用户单独配置。实际流量限速需要节点/核心支持。"
+    "speedLimitHelp": "按用户单独配置。实际流量限速需要节点/核心支持。",
+    "telegramProxy": "Telegram 代理",
+    "telegramProxyHint": "选择要显示在此用户订阅页面和链接输出中的 MTProto 代理。",
+    "noTelegramProxies": "此管理员没有可用的启用状态 MTProto 代理。",
+    "externalLinkTab": "外部链接",
+    "externalLinkHint": "外部配置链接和订阅 URL 将合并到该用户的实际订阅输出中。外部订阅 URL 必须使用 HTTPS。",
+    "addExternalLink": "添加分享链接",
+    "addExternalSubscription": "添加订阅 URL",
+    "externalResource": "外部资源",
+    "shareLink": "配置分享链接",
+    "externalSubscription": "订阅 URL",
+    "namePrefix": "名称前缀",
+    "externalExpiry": "到期时间（可选）",
+    "noExternalResources": "尚未添加外部资源。",
+    "speedLimitUnit": "Mbps · 0 = 不限",
+    "expireDate": "到期日期",
+    "expiryDate": "到期日期",
+    "editUser": "编辑用户",
+    "dataLimit": "流量限制 (GB)",
+    "periodicUsageReset": "定期重置用量",
+    "resetStrategyNo": "无",
+    "resetStrategyDaily": "每天",
+    "resetStrategyWeekly": "每周",
+    "resetStrategyMonthly": "每月",
+    "resetStrategyAnnually": "每年",
+    "timeOutDate": "保留至",
+    "note": "备注",
+    "days": "天",
+    "gb": "GB",
+    "resetUsage": "重置用量",
+    "proxySettings": {
+      "allGenerated": "已重新生成全部代理凭据"
+    },
+    "templatePermissionRequired": "选择模板需要此角色具备用户模板选择权限。"
   },
   "userSettings": {
     "subscriptionUrlCopied": "订阅链接已复制到剪贴板"
@@ -4299,7 +4402,8 @@
     "maxLength": "字符串最多包含 128 个字符",
     "formHasErrors": "请在提交前修复表单错误",
     "formInvalid": "表单无效。请检查所有必填字段。",
-    "missingFields": "请填写必填字段：{{fields}}"
+    "missingFields": "请填写必填字段：{{fields}}",
+    "invalidUuid": "UUID 格式无效"
   },
   "version": {
     "title": "版本",
@@ -4311,7 +4415,7 @@
     "runningLatest": "正在运行 {{version}}",
     "updateBanner": "可用更新: {{current}} → {{latest}}",
     "updateBannerMobile": "更新: {{latest}}",
-    "updateCommandLabel": "解压新的 Pro ZIP 后，运行：",
+    "updateCommandLabel": "请在服务器终端运行：",
     "closeBanner": "关闭更新通知",
     "needsUpdate": "需要更新"
   },
@@ -4350,6 +4454,23 @@
   "personalHosts": {
     "ownerAccessTitle": "允许此管理员使用此 MYhost",
     "ownerAccessDescription": "选择此管理员可以查看和使用哪些 MYhost。关闭后，该主机将从此管理员用户的订阅中移除。",
-    "button": "管理 MYhost 访问权限"
+    "button": "管理 MYhost 访问权限",
+    "description": "自定义分配的主机在您用户订阅中的显示方式。",
+    "targetAdmin": "目标管理员",
+    "selectAdmin": "选择管理员"
+  },
+  "saveSuccess": "保存成功。",
+  "deleteSuccess": "删除成功。",
+  "confirmDelete": "确定要删除此项吗？",
+  "refresh": "刷新",
+  "retry": "重试",
+  "permissionDenied": "权限不足",
+  "pasarguardPro": {
+    "mtproto": "Telegram MTProto",
+    "loadError": "无法加载数据"
+  },
+  "sidebar": {
+    "expand": "展开侧边栏",
+    "collapse": "收起侧边栏"
   }
 }

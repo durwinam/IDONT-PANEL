@@ -1,4 +1,4 @@
-# IDONT PANEL 0.6.1 — Corrected release source
+# IDONT PANEL 0.6.7 — Feature Suite release
 
 This release keeps the requested Panel version 0.6.1 and preserves the existing Panel source, API, database migrations, Node integration and service compatibility identifiers.
 

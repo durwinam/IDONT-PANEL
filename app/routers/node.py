@@ -1150,6 +1150,41 @@ async def set_node_mtproto_client_enabled(node_id: int, inbound_id: str, client_
     return await mtproto_request(node, "PUT", f"/mtproto/inbounds/{inbound_id}/clients/{client_id}/enabled", payload.model_dump())
 
 
+@router.get("/{node_id}/system/ssl-certificates")
+async def get_node_ssl_certificate_paths(
+    node_id: int,
+    db: AsyncSession = Depends(get_db),
+    _: AdminDetails = Depends(require_permission("nodes", "update_core")),
+):
+    """Resolve and validate the certificate paths from the selected Node's own environment."""
+    node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)
+    from app.node.mtproto import mtproto_request
+
+    try:
+        return await mtproto_request(node, "GET", "/system/ssl-certificates")
+    except HTTPException as exc:
+        # An outdated Node has no such endpoint (or cannot answer): take the paths from the panel .env instead.
+        if exc.status_code not in (404, 405, 501, 502) and "outdated" not in str(exc.detail).lower():
+            raise
+        from app.utils.panel_ssl import read_panel_ssl_paths
+        from config import server_settings
+
+        cert_file, key_file = read_panel_ssl_paths(server_settings.ssl_certfile, server_settings.ssl_keyfile)
+        if not cert_file or not key_file:
+            raise HTTPException(
+                status_code=409,
+                detail="Node is outdated and UVICORN_SSL_CERTFILE / UVICORN_SSL_KEYFILE are not set in the panel .env",
+            ) from exc
+        return {"certificate_file": cert_file, "key_file": key_file, "valid": True, "source": "panel-env"}
+
+
+@router.get("/{node_id}/update/status")
+async def node_update_status(node_id: int,  db: AsyncSession = Depends(get_db), _: AdminDetails = Depends(require_permission("nodes", "update_core"))):
+    node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)
+    from app.node.mtproto import mtproto_request
+    return await mtproto_request(node, "GET", "/node/update/status")
+
+
 @router.get("/{node_id}/mtproto/inbounds/{inbound_id}/stats")
 async def get_node_mtproto_inbound_stats(node_id: int, inbound_id: str, db: AsyncSession = Depends(get_db), _: AdminDetails = Depends(require_permission("nodes", "update_core"))):
     node = await node_operator.get_validated_node(db, node_id, load_usage_logs=False)

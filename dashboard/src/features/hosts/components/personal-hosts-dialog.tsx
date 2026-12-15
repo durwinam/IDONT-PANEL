@@ -17,6 +17,7 @@ import {
 } from '@/components/ui/dialog'
 import { $fetch } from '@/service/http'
 import { useAdmin } from '@/hooks/use-admin'
+import { formatErrorDetail } from '@/utils/error-utils'
 import { useGetAdminsSimple } from '@/service/api'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select'
 
@@ -137,7 +138,7 @@ export default function PersonalHostsDialog({ open: controlledOpen, onOpenChange
       toast.success(t('personalHosts.saved'))
       setOpen(false)
     } catch (error: any) {
-      toast.error(error?.data?.detail || error?.message || t('personalHosts.saveError'))
+      toast.error(formatErrorDetail(error?.data?.detail) || error?.message || t('personalHosts.saveError'))
     } finally {
       setSaving(false)
     }

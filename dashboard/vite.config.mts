@@ -73,7 +73,7 @@ export default defineConfig({
       },
     },
     VitePWA({
-      registerType: 'prompt',
+      registerType: 'autoUpdate',
       injectRegister: false,
       workbox: {
         // Large Monaco/Ace chunks are filtered out of the precache manifest
@@ -113,9 +113,9 @@ export default defineConfig({
             },
           },
         ],
-        cleanupOutdatedCaches: false,
-        skipWaiting: false,
-        clientsClaim: false,
+        cleanupOutdatedCaches: true,
+        skipWaiting: true,
+        clientsClaim: true,
       },
     }),
   ],

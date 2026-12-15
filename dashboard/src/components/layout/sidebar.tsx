@@ -66,11 +66,12 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const canReadGroups = canReadResourcePage(admin, 'groups')
   const canReadAdmins = canReadResourcePage(admin, 'admins')
   const canReadApiKeys = canReadResourcePage(admin, 'api_keys')
-  const canReadNodes = canReadResourcePage(admin, 'nodes')
-  const canReadCores = canReadResourcePage(admin, 'cores')
+  const isSuboperator = (admin as any)?.created_by_admin_id != null
+  const canReadNodes = !isSuboperator && canReadResourcePage(admin, 'nodes')
+  const canReadCores = !isSuboperator && canReadResourcePage(admin, 'cores')
   const canReadTemplates = canReadResourcePage(admin, 'templates')
   const canReadClientTemplates = canReadResourcePage(admin, 'client_templates')
-  const canReadNodeLogs = hasPermission(admin, 'nodes', 'logs')
+  const canReadNodeLogs = !isSuboperator && hasPermission(admin, 'nodes', 'logs')
   const canBulkCreateFromTemplate = hasPermission(admin, 'users', 'create') && canReadTemplates
   const canBulkUpdateUsers = hasScopeAll(admin, 'users', 'update')
   const nodeNavItems = [
@@ -127,6 +128,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       : []),
   ]
   const templateNavItems = [
+    {
+      title: 'templates.multiSubPage',
+      url: '/templates/subscription',
+      icon: LayoutTemplate,
+    },
     ...(canReadTemplates
       ? [
           {
@@ -223,7 +229,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               icon: UsersIcon,
               items: [
                 { title: 'users', url: '/users', icon: UsersIcon },
-                ...(admin?.id && !isOwner(admin) && admin.my_hosts_enabled !== false ? [{ title: 'personalHosts.menu', url: '/host-preferences', icon: Settings }] : []),
               ],
             },
           ]
@@ -240,11 +245,11 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       ...(canReadHosts
         ? [
             {
-              title: 'hosts',
+              title: 'hostsTitle',
               url: '/hosts',
               icon: ListTodo,
               items: [
-                { title: 'hosts', url: '/hosts', icon: ListTodo },
+                { title: 'hostsTitle', url: '/hosts', icon: ListTodo },
               ],
             },
           ]
@@ -266,6 +271,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               icon: UserCog,
             },
           ]
+        : []),
+      ...(admin?.id && !isOwner(admin) && (admin as any)?.my_hosts_enabled === true
+        ? [{ title: 'personalHosts.menu', url: '/host-preferences', icon: Settings }]
+        : []),
+      ...((isOwner(admin) || (admin as any)?.suboperators_enabled === true)
+        ? [{ title: 'admins.mySuboperators', url: '/my-suboperators', icon: UsersIcon }]
+        : []),
+      ...((isOwner(admin) || (admin as any)?.mtproto_operator_enabled === true)
+        ? [{ title: 'nodes.myMtprotoProxies', url: '/my-mtproto-proxies', icon: Send }]
         : []),
       ...(isOwner(admin)
         ? [

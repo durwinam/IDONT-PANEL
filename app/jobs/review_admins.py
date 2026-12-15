@@ -24,7 +24,7 @@ from app.db.models import Admin, AdminNotificationReminder, AdminStatus, Reminde
 from app.models.admin import AdminDetails, AdminRoleData
 from app.models.admin_role import RoleLimits
 from app.models.validators import ListValidator
-from app.operation.admin_sync import admin_users_sync_blocked, limit_exceeded_admins, sync_admin_users_for_block_transition
+from app.operation.admin_sync import admin_users_sync_blocked, limit_exceeded_admins, recalculate_admin_parent_blocks, sync_admin_users_for_block_transition
 from app.settings import notification_enable
 from app.utils.logger import get_logger
 from config import job_settings, runtime_settings
@@ -155,6 +155,7 @@ async def expire_admin_accounts_job():
                     logger.info('Admin "%s" expired; %s users reconciled', admin.username, synced)
                 except Exception:
                     logger.exception('Failed to reconcile users after admin %s expired', admin.id)
+            await recalculate_admin_parent_blocks(db, logger=logger)
 
 
 async def limit_admins_job():

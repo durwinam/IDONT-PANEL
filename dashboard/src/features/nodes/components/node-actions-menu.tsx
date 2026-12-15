@@ -7,6 +7,7 @@ import { Activity, CircleFadingArrowUp, Loader2, Map as MapIcon, MoreVertical, P
 import { toast } from 'sonner'
 import { queryClient } from '@/utils/query-client'
 import { CoresSimpleResponse, NodeResponse, useReconnectNode, useRemoveNode, useResetNodeUsage, useSyncNode, useUpdateNode } from '@/service/api'
+import { prepareNodeUpdateWatch } from '@/utils/watch-node-update'
 import useDirDetection from '@/hooks/use-dir-detection'
 import UserOnlineStatsDialog from '@/features/users/dialogs/user-online-stats-modal'
 import UpdateCoreDialog from '@/features/nodes/dialogs/update-core-modal'
@@ -399,10 +400,16 @@ export default function NodeActionsMenu({
 
     setUpdatingNode(true)
     try {
+      const watch = await prepareNodeUpdateWatch(node.id)
       await updateNodeMutation.mutateAsync({
         nodeId: node.id,
       })
-      toast.success(t('nodeModal.updateNodeSuccess', { defaultValue: 'Node updated successfully' }))
+      toast.info(t('nodeModal.updateNodeScheduled', { defaultValue: 'Node update started; it takes a few minutes.' }))
+      watch(ok => {
+        if (ok) toast.success(t('nodeModal.updateNodeSuccess', { defaultValue: 'Node updated successfully' }))
+        else toast.error(t('nodeModal.updateNodeFailed', { message: 'see the Node logs', defaultValue: 'Failed to update node: {message}' }))
+        queryClient.invalidateQueries({ queryKey: ['/api/nodes'] })
+      })
       queryClient.invalidateQueries({ queryKey: ['/api/nodes'] })
       queryClient.invalidateQueries({ queryKey: ['/api/nodes/simple'] })
       queryClient.invalidateQueries({ queryKey: [`/api/node/${node.id}`] })

@@ -161,11 +161,11 @@ class TelegramEnvSettings(EnvSettings):
 class LoggingSettings(EnvSettings):
     save_to_file: bool = Field(default=False, validation_alias="SAVE_LOGS_TO_FILE")
     file_path: str = Field(default="pasarguard.log", validation_alias="LOG_FILE_PATH")
-    backup_count: int = Field(default=72, validation_alias="LOG_BACKUP_COUNT")
-    rotation_enabled: bool = Field(default=False, validation_alias="LOG_ROTATION_ENABLED")
+    backup_count: int = Field(default=24, validation_alias="LOG_BACKUP_COUNT")
+    rotation_enabled: bool = Field(default=True, validation_alias="LOG_ROTATION_ENABLED")
     rotation_interval: int = Field(default=1, validation_alias="LOG_ROTATION_INTERVAL")
     rotation_unit: str = Field(default="H", validation_alias="LOG_ROTATION_UNIT")
-    max_bytes: int = Field(default=10485760, validation_alias="LOG_MAX_BYTES")
+    max_bytes: int = Field(default=52428800, validation_alias="LOG_MAX_BYTES")
     level: str = Field(default="INFO", validation_alias="LOG_LEVEL")
 
     @field_validator("level")

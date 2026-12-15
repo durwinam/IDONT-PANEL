@@ -9,7 +9,9 @@ from fastapi.responses import HTMLResponse
 from app.db import AsyncSession
 from app.db.crud.hwid import get_user_hwid_by_value, register_user_hwid
 from app.db.crud.user import get_user_usages, user_sub_update
-from app.db.models import User
+from sqlalchemy import select
+
+from app.db.models import Admin, User
 from app.models.admin import AdminDetails
 from app.models.settings import (
     Application,
@@ -24,6 +26,8 @@ from app.models.subscription import SubscriptionUsageQuery
 from app.models.user import SubscriptionUserResponse, UsersResponseWithInbounds
 from app.settings import hwid_settings, subscription_settings
 from app.subscription import sub_update_buffer as _sub_update_buffer  # noqa: F401  # registers per-worker flush loop
+from app.subscription.external_resources import subscription_additional_links
+from app.subscription.template_catalog import resolve_subscription_template
 from app.subscription.share import (
     apply_custom_format_variables,
     encode_title,
@@ -515,10 +519,17 @@ class SubscriptionOperation(BaseOperation):
         is_subscription_page_request = is_browser_request and not sub_settings.disable_sub_template
         if is_subscription_page_request:
             is_hwid_enabled = await self.is_user_hwid_enabled(db_user)
+            template_key = db_user.admin.subscription_template_key if db_user.admin else None
+            if not template_key and db_user.admin and getattr(db_user.admin, "created_by_admin_id", None):
+                # A sub-operator without its own choice inherits its parent's subscription page.
+                template_key = await db.scalar(
+                    select(Admin.subscription_template_key).where(Admin.id == db_user.admin.created_by_admin_id)
+                )
+            selected_template = resolve_subscription_template(template_key)
             template = (
-                db_user.admin.sub_template
-                if db_user.admin and db_user.admin.sub_template
-                else template_settings.subscription_page_template
+                selected_template
+                or (db_user.admin.sub_template if db_user.admin and db_user.admin.sub_template else None)
+                or template_settings.subscription_page_template
             )
             global_hwid_conf: HWIDSettings = await hwid_settings()
             is_allow_browser_config = sub_settings.allow_browser_config and (
@@ -531,6 +542,7 @@ class SubscriptionOperation(BaseOperation):
                     ConfigFormat.links,
                 )
                 links = conf.splitlines()
+                links.extend(await subscription_additional_links(db, db_user))
 
             format_variables = await self.get_format_variables(user)
             formatted_announce = self._format_announce(sub_settings, format_variables)
@@ -563,6 +575,14 @@ class SubscriptionOperation(BaseOperation):
             await user_sub_update(db, db_user.id, user_agent, ip=ip, hwid=x_hwid)
             with phase("subscription.render"):
                 conf, media_type = await self.fetch_config(user, client_type)
+            if client_type in {ConfigFormat.links, ConfigFormat.links_base64}:
+                extra_links = await subscription_additional_links(db, db_user)
+                conf = inject_body_placement(
+                    conf,
+                    extra_links,
+                    sub_settings.header_placement.value,
+                    client_type == ConfigFormat.links_base64,
+                )
 
             # If disable_sub_template is True and it's a browser request, use inline to view instead of download
             inline_view = sub_settings.disable_sub_template and is_browser_request
@@ -679,6 +699,16 @@ class SubscriptionOperation(BaseOperation):
             await self.raise_error(message=str(exc), code=400)
         with phase("subscription.render"):
             conf, media_type = await self.fetch_config(user, client_type)
+        # External share links and selected Telegram MTProto proxies must be
+        # included for manually requested links formats as well as auto-detected
+        # subscriptions. Keep non-link formats untouched.
+        if client_type in {ConfigFormat.links, ConfigFormat.links_base64}:
+            conf = inject_body_placement(
+                conf,
+                await subscription_additional_links(db, db_user),
+                sub_settings.header_placement.value,
+                client_type == ConfigFormat.links_base64,
+            )
 
         response_headers, body_lines = self._split_headers_for_placement(
             response_headers, sub_settings.header_placement, client_type
@@ -753,6 +783,7 @@ class SubscriptionOperation(BaseOperation):
         ):
             conf, _ = await self.fetch_config(user, ConfigFormat.links)
             links = conf.splitlines()
+            links.extend(await subscription_additional_links(db, db_user))
         format_variables = await self.get_format_variables(user)
         formatted_announce = self._format_announce(sub_settings, format_variables)
         response_headers = self.create_response_headers(user, request_url, sub_settings)
@@ -778,6 +809,7 @@ class SubscriptionOperation(BaseOperation):
 
     async def user_subscription_by_user(
         self,
+        db: AsyncSession,
         db_user: User,
         client_type: ConfigFormat,
         request_url: str = "",
@@ -802,6 +834,13 @@ class SubscriptionOperation(BaseOperation):
             await self.raise_error(message=str(exc), code=400)
         try:
             conf, media_type = await self.fetch_config(user, client_type)
+            if client_type in {ConfigFormat.links, ConfigFormat.links_base64}:
+                conf = inject_body_placement(
+                    conf,
+                    await subscription_additional_links(db, db_user),
+                    sub_settings.header_placement.value,
+                    client_type == ConfigFormat.links_base64,
+                )
         except Exception:
             logger.exception(
                 "Manual single-config retrieval failed: user_id=%s username=%s format=%s admin_id=%s",
@@ -829,7 +868,7 @@ class SubscriptionOperation(BaseOperation):
         self, db: AsyncSession, user_id: int, admin: AdminDetails, client_type: ConfigFormat, request_url: str = ""
     ):
         db_user = await self.get_validated_user_by_id(db, user_id, admin)
-        return await self.user_subscription_by_user(db_user, client_type, request_url)
+        return await self.user_subscription_by_user(db, db_user, client_type, request_url)
 
     async def user_subscription_info(
         self, db: AsyncSession, token: str, ip: str | None = None

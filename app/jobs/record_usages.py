@@ -1376,20 +1376,29 @@ async def calculate_admin_usage(users_usage: list) -> tuple[dict, set[int]]:
     uids = {int(user_usage["uid"]) for user_usage in users_usage}
 
     async with GetDB() as db:
-        # Query only relevant users' admin IDs
+        # Resolve user ownership and the immutable creator chain in one bounded lookup.
         user_admin_pairs = []
         for uid_batch in _chunked(list(uids), USER_ADMIN_LOOKUP_BATCH_SIZE):
             stmt = select(User.id, User.admin_id).where(User.id.in_(uid_batch))
             result = await db.execute(stmt)
             user_admin_pairs.extend(result.fetchall())
+        admin_rows = (await db.execute(select(Admin.id, Admin.created_by_admin_id))).all()
 
     user_admin_map = {uid: admin_id for uid, admin_id in user_admin_pairs}
+    parent_map = {admin_id: parent_id for admin_id, parent_id in admin_rows}
 
     admin_usage = defaultdict(int)
     for user_usage in users_usage:
         admin_id = user_admin_map.get(int(user_usage["uid"]))
-        if admin_id:
-            admin_usage[admin_id] += user_usage["value"]
+        if not admin_id:
+            continue
+        value = int(user_usage["value"])
+        current_id = admin_id
+        visited = set()
+        while current_id and current_id not in visited:
+            visited.add(current_id)
+            admin_usage[current_id] += value
+            current_id = parent_map.get(current_id)
 
     return admin_usage, set(user_admin_map.keys())
 

@@ -1018,6 +1018,8 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
   const [realityScanTarget, setRealityScanTarget] = useState('')
   const [echUsageOption, setEchUsageOption] = useState<'default' | 'required' | 'preferred'>('default')
   const [draftInbound, setDraftInbound] = useState<Inbound | null>(null)
+  const [panelSslToggles, setPanelSslToggles] = useState<Record<number, boolean>>({})
+  const [panelSslSnapshots, setPanelSslSnapshots] = useState<Record<number, { certificateFile: string; keyFile: string; serveOnNode: boolean }>>({})
   const [editOriginalInbound, setEditOriginalInbound] = useState<Inbound | null>(null)
   /** Inputs of the MASQUE / XDrive boxes holding text that does not parse; kept outside the form so its resets never clear it. */
   const [invalidStreamInputs, setInvalidStreamInputs] = useState<readonly string[]>([])
@@ -2563,6 +2565,37 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
     }
 
     patchInbound({ security: merged as Security } as Partial<Inbound>)
+  }
+
+  const togglePanelSslCertificate = async (index: number, enabled: boolean) => {
+    const current = tlsCertificates[index]
+    if (!current) return
+    if (enabled) {
+      try {
+        const certificateEndpoint = nodeId !== undefined
+          ? `/api/node/${nodeId}/system/ssl-certificates`
+          : '/api/system/panel-ssl-certificates'
+        const paths = await $fetch<{ certificate_file: string; key_file: string; valid: boolean }>(certificateEndpoint)
+        if (!paths.valid || !paths.certificate_file || !paths.key_file) throw new Error(t('coreEditor.inbound.tlsCertificates.panelCertificateUnavailable', { defaultValue: 'The panel SSL certificate is not available.' }))
+        setPanelSslSnapshots(previous => ({ ...previous, [index]: { certificateFile: current.certificateFile, keyFile: current.keyFile, serveOnNode: current.serveOnNode } }))
+        const next = [...tlsCertificates]
+        next[index] = { ...next[index], mode: 'path', certificateFile: paths.certificate_file, keyFile: paths.key_file, serveOnNode: true }
+        setTlsCertificates(next)
+        setPanelSslToggles(previous => ({ ...previous, [index]: true }))
+        toast.success(t('coreEditor.inbound.tlsCertificates.panelCertificateApplied', { defaultValue: 'Panel SSL certificate paths applied.' }))
+      } catch (error: any) {
+        toast.error(error?.data?.detail || error?.message || t('coreEditor.inbound.tlsCertificates.panelCertificateUnavailable', { defaultValue: 'The panel SSL certificate is not available.' }))
+      }
+      return
+    }
+    const snapshot = panelSslSnapshots[index]
+    if (snapshot) {
+      const next = [...tlsCertificates]
+      next[index] = { ...next[index], mode: 'path', certificateFile: snapshot.certificateFile, keyFile: snapshot.keyFile, serveOnNode: snapshot.serveOnNode }
+      setTlsCertificates(next)
+    }
+    setPanelSslToggles(previous => { const next = { ...previous }; delete next[index]; return next })
+    setPanelSslSnapshots(previous => { const next = { ...previous }; delete next[index]; return next })
   }
 
   const applyTlsEchPatch = (patch: { echServerKeys?: string; echConfigList?: string; echForceQuery?: string }) => {
@@ -4353,6 +4386,13 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
                                                 setTlsCertificates(next)
                                               }}
                                             />
+                                          </div>
+                                          <div className="flex items-start justify-between gap-3 rounded-md border p-3 sm:col-span-2">
+                                            <div className="space-y-1">
+                                              <FormLabel className="text-xs font-medium">{t('coreEditor.inbound.tlsCertificates.usePanelCertificate', { defaultValue: 'Use panel SSL certificate' })}</FormLabel>
+                                              <p className="text-[11px] leading-relaxed text-muted-foreground">{t('coreEditor.inbound.tlsCertificates.panelCertificateHint', { defaultValue: 'Automatically uses the effective certificate and key paths from the selected Node. For a local core, the panel paths are used.' })}</p>
+                                            </div>
+                                            <Switch checked={panelSslToggles[index] ?? false} onCheckedChange={checked => void togglePanelSslCertificate(index, checked)} />
                                           </div>
                                         </>
                                       ) : (

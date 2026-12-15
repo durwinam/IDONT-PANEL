@@ -3,7 +3,7 @@ import PageTransition from '@/components/layout/page-transition'
 import { useAdmin } from '@/hooks/use-admin'
 import { getDocsUrl } from '@/utils/docs-url'
 import { hasPermission } from '@/utils/rbac'
-import { FileCode2, FileUser, LucideIcon, Plus } from 'lucide-react'
+import { FileCode2, FileUser, LayoutTemplate, LucideIcon, Plus } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router'
@@ -16,6 +16,7 @@ interface Tab {
 }
 
 const tabs: Tab[] = [
+  { id: 'templates.multiSubPage', label: 'templates.multiSubPage', icon: LayoutTemplate, url: '/templates/subscription' },
   { id: 'templates.userTemplates', label: 'templates.userTemplates', icon: FileUser, url: '/templates/user' },
   { id: 'templates.clientTemplates', label: 'templates.clientTemplates', icon: FileCode2, url: '/templates/client' },
 ]
@@ -30,6 +31,7 @@ export default function TemplatesLayout() {
   const canReadClientTemplates = hasPermission(admin, 'client_templates', 'read')
   const canCreateClientTemplates = hasPermission(admin, 'client_templates', 'create')
   const visibleTabs = tabs.filter(tab => {
+    if (tab.url === '/templates/subscription') return true
     if (tab.url === '/templates/user') return canReadUserTemplates
     if (tab.url === '/templates/client') return canReadClientTemplates
     return false
@@ -52,6 +54,9 @@ export default function TemplatesLayout() {
   }, [location.pathname, navigate, visibleTabs])
 
   const getPageHeaderProps = () => {
+    if (location.pathname === '/templates/subscription') {
+      return { title: 'templates.multiSubPage', description: 'templates.subscription.description' }
+    }
     if (location.pathname === '/templates/client') {
       return {
         title: 'clientTemplates.title',
@@ -95,7 +100,7 @@ export default function TemplatesLayout() {
             >
               <div className="flex items-center gap-1.5">
                 <tab.icon className="h-4 w-4" />
-                <span>{t(tab.label, { defaultValue: tab.label === 'templates.userTemplates' ? 'User Templates' : 'Client Templates' })}</span>
+                <span>{t(tab.label, { defaultValue: tab.label === 'templates.userTemplates' ? 'User Templates' : tab.label === 'templates.multiSubPage' ? 'Multi Sub Page' : 'Client Templates' })}</span>
               </div>
             </button>
           ))}

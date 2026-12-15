@@ -54,6 +54,8 @@ export const adminFormSchema = z
     role_id: z.number().min(1, 'Role is required'),
     allowed_group_ids: z.array(z.number().int().positive()).nullable().optional(),
     my_hosts_enabled: z.boolean().default(true),
+    suboperators_enabled: z.boolean().default(false),
+    mtproto_operator_enabled: z.boolean().default(false),
     status: adminStatusEditEnum.optional(),
     data_limit: z.union([z.literal('').transform(() => null), z.null(), z.coerce.number().min(0)]).optional(),
     validity_days: z.coerce.number().int().min(0).max(999).default(0),
@@ -168,5 +170,7 @@ export const adminFormDefaultValues: Partial<AdminFormValuesInput> = {
   },
   allowed_group_ids: null,
   my_hosts_enabled: true,
+  suboperators_enabled: false,
+  mtproto_operator_enabled: false,
   permission_overrides: adminPermissionOverridesDefaultValues,
 }

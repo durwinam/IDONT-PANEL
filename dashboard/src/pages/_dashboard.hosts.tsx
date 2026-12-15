@@ -250,7 +250,7 @@ export default function HostsPage() {
     <div className="flex w-full flex-col items-start gap-2 pb-8">
       <div className="w-full transform-gpu">
         <PageHeader
-          title="hosts"
+          title="hostsTitle"
           description="manageHosts"
           buttonIcon={canCreateHosts ? Plus : undefined}
           buttonText={canCreateHosts ? 'hostsDialog.addHost' : undefined}

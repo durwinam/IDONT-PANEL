@@ -53,6 +53,16 @@ export const nextPlanModelSchema = z.object({
 const userSharedSchemaShape = {
   username: z.string().min(3, 'validation.minLength').max(128, 'validation.maxLength'),
   group_ids: z.array(z.number()).min(1, { message: 'validation.required' }),
+  mtproto_proxy_ids: z.array(z.number().int().positive()).max(50).default([]),
+  external_resources: z.array(z.object({
+    resource_type: z.enum(['share_link', 'subscription']),
+    name: z.string().max(128).default(''),
+    url: z.string().min(8).max(4096),
+    prefix: z.string().max(64).default(''),
+    enabled: z.boolean().default(true),
+    sort_order: z.number().int().min(0).max(100000).default(0),
+    expires_at: z.string().nullable().optional(),
+  })).max(50).default([]),
   data_limit: z.number().min(0),
   speed_limit_mbps: z.number().min(0).max(100000),
   hwid_limit: z.number().min(0).nullable().optional(),
@@ -109,6 +119,8 @@ export const getDefaultUserForm = async () => {
     expire: '',
     note: '',
     group_ids: [],
+    mtproto_proxy_ids: [],
+    external_resources: [],
     proxy_settings: {
       vmess: {
         id: undefined,

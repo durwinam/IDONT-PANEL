@@ -1,5 +1,8 @@
 import asyncio
+import os
+import ssl
 import time
+from pathlib import Path
 
 from aiogram.types import Update
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
@@ -27,7 +30,7 @@ from app.settings import telegram_settings
 from app.telegram import get_bot, get_dispatcher
 from app.utils import responses
 from app.utils.logger import EndpointFilter, get_logger
-from config import telegram_env_settings
+from config import server_settings, telegram_env_settings
 
 from .authentication import require_permission
 
@@ -48,6 +51,36 @@ async def get_system_stats(
 ):
     """Fetch system stats including memory, CPU, disk, and user metrics."""
     return await system_operator.get_system_stats(db, admin=admin, admin_username=admin_username)
+
+
+@router.get("/system/panel-ssl-certificates")
+async def get_panel_ssl_certificate_paths(
+    _: AdminDetails = Depends(require_permission("cores", "update")),
+):
+    """Return the effective panel certificate paths after verifying the cert/key pair."""
+    from app.utils.panel_ssl import read_panel_ssl_paths
+
+    cert_file, key_file = read_panel_ssl_paths(server_settings.ssl_certfile, server_settings.ssl_keyfile)
+    if not cert_file or not key_file:
+        raise HTTPException(status_code=409, detail="Panel SSL certificate paths are not configured")
+    # Keep the configured symlink path (e.g. /etc/letsencrypt/live/...) so
+    # certificate renewals are picked up automatically by future reloads.
+    cert_path = Path(os.path.abspath(os.path.expanduser(cert_file)))
+    key_path = Path(os.path.abspath(os.path.expanduser(key_file)))
+    if not cert_path.is_file():
+        raise HTTPException(status_code=409, detail=f"Panel SSL certificate file does not exist: {cert_path}")
+    if not key_path.is_file():
+        raise HTTPException(status_code=409, detail=f"Panel SSL private key file does not exist: {key_path}")
+    if not os.access(cert_path, os.R_OK):
+        raise HTTPException(status_code=409, detail=f"Panel SSL certificate file is not readable: {cert_path}")
+    if not os.access(key_path, os.R_OK):
+        raise HTTPException(status_code=409, detail=f"Panel SSL private key file is not readable: {key_path}")
+    try:
+        context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+        context.load_cert_chain(str(cert_path), str(key_path))
+    except (OSError, ssl.SSLError) as exc:
+        raise HTTPException(status_code=409, detail=f"Panel SSL certificate/key validation failed: {exc}") from exc
+    return {"certificate_file": str(cert_path), "key_file": str(key_path), "valid": True}
 
 
 @router.get("/system/resources", response_model=SystemResourceStats)

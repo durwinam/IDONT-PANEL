@@ -1,6 +1,11 @@
 from pydantic import BaseModel, Field, field_validator, model_validator
 
-from app.utils.helpers import has_markup_unsafe_chars
+_UNSAFE_REMARK_CHARS = frozenset("<>\"'`\\")
+
+
+def _remark_is_unsafe(value: str) -> bool:
+    # Spaces and emoji are valid in host names (e.g. "Fast NL", "TUN | ALL"); only markup/control characters are rejected.
+    return any(ch in _UNSAFE_REMARK_CHARS or not ch.isprintable() for ch in value)
 
 
 class PersonalHostPreference(BaseModel):
@@ -13,7 +18,7 @@ class PersonalHostPreference(BaseModel):
     @field_validator("remark")
     @classmethod
     def validate_remark(cls, value: str | None):
-        if value is not None and (not value.strip() or has_markup_unsafe_chars(value)):
+        if value is not None and (not value.strip() or _remark_is_unsafe(value)):
             raise ValueError("Host display name must be non-empty plain text")
         return value.strip() if value is not None else None
 

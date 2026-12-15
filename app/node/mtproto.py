@@ -39,8 +39,14 @@ async def mtproto_request(node: Node, method: str, path: str, payload: dict | No
         except httpx.HTTPError as exc:
             raise HTTPException(status_code=502, detail=f"Node MTProto API connection failed: {exc}") from exc
     if response.status_code >= 400:
-        detail = response.text[:1000]
-        raise HTTPException(status_code=response.status_code, detail=detail or "Node MTProto API error")
+        detail = response.text[:1000].strip()
+        status = response.status_code
+        # A Node 401/403 is about the Node API key, not the admin's session.
+        if status in (401, 403):
+            status, detail = 502, "Node rejected the API key; check the Node settings"
+        elif status == 404 and detail == "404 page not found":
+            status, detail = 502, "This Node is outdated; update it from the Panel or terminal"
+        raise HTTPException(status_code=status, detail=detail or "Node MTProto API error")
     if response.status_code == 204 or not response.content:
         return None
     try:

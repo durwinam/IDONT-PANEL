@@ -128,6 +128,7 @@ export const setupColumns = ({
               <div className="flex items-center gap-x-1.5 overflow-hidden">
                 <span className="overflow-hidden text-sm font-medium text-ellipsis whitespace-nowrap">{row.getValue('username')}</span>
               </div>
+              {row.original.created_by_username ? <span className="truncate text-[11px] text-muted-foreground">Operator · {t('admins.createdBy', { defaultValue: 'Created by' })}: {row.original.created_by_username}</span> : null}
             </div>
           </div>
         </div>

@@ -87,7 +87,7 @@ export function CommandPalette() {
     if (hasPermission(admin, 'system', 'read')) items.push({ title: 'dashboard', url: '/', icon: LayoutDashboardIcon })
     if (hasPermission(admin, 'users', 'read')) items.push({ title: 'users', url: '/users', icon: UsersIcon })
     if (hasPermission(admin, 'nodes', 'stats')) items.push({ title: 'statistics', url: '/statistics', icon: PieChart })
-    if (canReadResourcePage(admin, 'hosts')) items.push({ title: 'hosts', url: '/hosts', icon: ListTodo })
+    if (canReadResourcePage(admin, 'hosts')) items.push({ title: 'hostsTitle', url: '/hosts', icon: ListTodo })
     if (canReadResourcePage(admin, 'groups')) items.push({ title: 'groups', url: '/groups', icon: Group })
     if (canReadResourcePage(admin, 'admins')) items.push({ title: 'admins.title', url: '/admins', icon: UserCog })
     if (canReadResourcePage(admin, 'nodes')) items.push({ title: 'nodes.title', url: '/nodes', icon: Share2Icon })

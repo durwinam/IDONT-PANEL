@@ -6,6 +6,7 @@ from pydantic import AliasChoices, BaseModel, ConfigDict, Field, field_validator
 
 from app.db.models import DataLimitResetStrategy, UserStatus
 from app.models.admin import AdminBase, AdminContactInfo
+from app.models.external_resource import ExternalResourceCreate
 from app.models.proxy import ProxyTable, ShadowsocksMethods
 from app.models.stats import Period, PeriodStartStat, StatList
 from app.utils.helpers import fix_datetime_timezone
@@ -95,6 +96,8 @@ class UserWithValidator(User):
 
 class UserCreate(UserWithValidator):
     username: str
+    mtproto_proxy_ids: list[int] = Field(default_factory=list, max_length=50)
+    external_resources: list[ExternalResourceCreate] = Field(default_factory=list, max_length=50)
     status: UserStatus | None = Field(default=None)
 
     @field_validator("username", check_fields=False)
@@ -113,6 +116,8 @@ class UserCreate(UserWithValidator):
 
 
 class UserModify(UserWithValidator):
+    mtproto_proxy_ids: list[int] | None = Field(default=None, max_length=50)
+    external_resources: list[ExternalResourceCreate] | None = Field(default=None, max_length=50)
     speed_limit_mbps: float | None = Field(default=None, ge=0, le=100000, description="Per-user bandwidth limit in Mbps; null means unchanged")
     status: UserStatus | None = Field(default=None)
     proxy_settings: ProxyTable | None = Field(default=None)
@@ -161,6 +166,7 @@ class UserResponse(UserNotificationResponse):
 
 class SubscriptionUserResponse(UserResponse):
     # A shareable subscription token must not expose connection credentials in metadata.
+    mtproto_proxy_ids: list[int] = Field(default_factory=list, exclude=True)
     proxy_settings: ProxyTable = Field(default_factory=ProxyTable, exclude=True)
     admin: AdminContactInfo | None = Field(default=None, exclude=True)
     note: str | None = Field(None, exclude=True)
@@ -432,6 +438,8 @@ class BulkUsersSetOwner(BulkUsersSelection):
 class ModifyUserByTemplate(BaseModel):
     user_template_id: int
     note: str | None = Field(max_length=500, default=None)
+    mtproto_proxy_ids: list[int] | None = Field(default=None, max_length=50)
+    external_resources: list[ExternalResourceCreate] | None = Field(default=None, max_length=50)
 
 
 class BulkUsersApplyTemplate(BulkUsersSelection, ModifyUserByTemplate):

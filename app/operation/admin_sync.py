@@ -2,6 +2,8 @@ import asyncio
 from collections.abc import Sequence
 
 from app.db import AsyncSession, GetDB
+from sqlalchemy import select
+from sqlalchemy.orm import selectinload
 from app.db.crud.admin import get_active_to_limited_admins, update_admin_status
 from app.db.crud.admin_role import get_role
 from app.db.crud.user import get_admin_users_for_node_sync, get_role_users_for_node_sync
@@ -23,7 +25,7 @@ async def admin_users_sync_blocked(admin: Admin) -> bool:
     """Return whether the admin's current status and role policy block node access."""
     # Account expiry is a hard access block independent of the role's normal
     # disconnect policy. This also keeps manual disable semantics unchanged.
-    if admin.expiry_disabled:
+    if admin.expiry_disabled or admin.parent_blocked:
         return True
     role = admin.__dict__.get("role")
     if role is None:
@@ -122,20 +124,56 @@ def schedule_role_users_block_sync(role_id: int, statuses: Sequence[AdminStatus]
     return task
 
 
+async def recalculate_admin_parent_blocks(db: AsyncSession, logger=None) -> int:
+    """Block every descendant while any ancestor is disabled, limited or expired."""
+    admins = list((await db.scalars(select(Admin).options(selectinload(Admin.role)))).all())
+    by_id = {item.id: item for item in admins}
+    changed: list[tuple[Admin, bool]] = []
+    for item in admins:
+        parent_id = item.created_by_admin_id
+        visited = set()
+        blocked = False
+        while parent_id and parent_id not in visited:
+            visited.add(parent_id)
+            parent = by_id.get(parent_id)
+            if parent is None:
+                blocked = True
+                break
+            if parent.status != AdminStatus.active or parent.expiry_disabled or not parent.suboperators_enabled:
+                blocked = True
+                break
+            parent_id = parent.created_by_admin_id
+        if bool(item.parent_blocked) != blocked:
+            was_blocked = await admin_users_sync_blocked(item)
+            item.parent_blocked = blocked
+            changed.append((item, was_blocked))
+    if changed:
+        await db.commit()
+        for item, was_blocked in changed:
+            try:
+                await sync_admin_users_for_block_transition(db, item, was_blocked)
+                if logger:
+                    logger.info('Admin "%s" inherited parent block=%s', item.username, item.parent_blocked)
+            except Exception:
+                if logger:
+                    logger.exception('Failed to reconcile inherited block for admin %s', item.id)
+    return len(changed)
+
+
 async def limit_exceeded_admins(db: AsyncSession, logger=None) -> int:
     admins = await get_active_to_limited_admins(db)
     if not admins:
         return 0
 
     for admin in admins:
+        was_blocked = await admin_users_sync_blocked(admin)
         await update_admin_status(db, admin, AdminStatus.limited)
         if logger:
             logger.info(f'Admin "{admin.username}" status changed to limited')
-
-        synced_count = await sync_admin_users_for_block_transition(db, admin, was_blocked=False)
+        synced_count = await sync_admin_users_for_block_transition(db, admin, was_blocked=was_blocked)
         if synced_count and logger:
             logger.info(f'Admin "{admin.username}" removed {synced_count} users from nodes')
-
+    await recalculate_admin_parent_blocks(db, logger=logger)
     return len(admins)
 
 

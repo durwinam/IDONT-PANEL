@@ -270,10 +270,10 @@ async def get_current_for_request(
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if admin.status == AdminStatus.disabled:
+    if admin.status == AdminStatus.disabled or admin.is_parent_blocked:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="your account has been disabled",
+            detail="your account or parent administrator has been disabled",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return admin
@@ -292,10 +292,10 @@ async def get_current_with_metrics(
             detail="Could not validate credentials",
             headers={"WWW-Authenticate": "Bearer"},
         )
-    if admin.status == AdminStatus.disabled:
+    if admin.status == AdminStatus.disabled or admin.is_parent_blocked:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="your account has been disabled",
+            detail="your account or parent administrator has been disabled",
             headers={"WWW-Authenticate": "Bearer"},
         )
     return admin

@@ -106,7 +106,7 @@ const parseURLParams = (searchParams: URLSearchParams, defaultItemsPerPage: numb
   const search = searchParams.get('search') || undefined
   const isId = searchParams.get('is_id') === 'true'
   const ids = isId ? parseIdsParam(search ? [search] : searchParams.getAll('ids')) : parseIdsParam(searchParams.getAll('ids'))
-  const statusParam = searchParams.get('status')
+  const statusParam = searchParams.get('statusLabel')
   const validStatuses: UserStatus[] = ['active', 'disabled', 'limited', 'expired', 'on_hold']
   const status = statusParam && validStatuses.includes(statusParam as UserStatus) ? (statusParam as UserStatus) : undefined
   const admin = searchParams.getAll('admin').filter(Boolean)

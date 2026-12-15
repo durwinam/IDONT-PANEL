@@ -1,3 +1,4 @@
+from collections import defaultdict
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from copy import deepcopy
@@ -32,6 +33,7 @@ from app.db.compiles_types import DateDiff, ElapsedSeconds
 from app.db.models import (
     Admin,
     AdminStatus,
+    UserExternalResource,
     DataLimitResetStrategy,
     Group,
     NextPlan,
@@ -1152,7 +1154,7 @@ async def create_user(
         User: Created user object.
     """
     db_user = User(
-        **new_user.model_dump(exclude={"group_ids", "expire", "proxy_settings", "next_plan", "on_hold_timeout"})
+        **new_user.model_dump(exclude={"group_ids", "expire", "proxy_settings", "next_plan", "on_hold_timeout", "external_resources"})
     )
     db_user.admin = admin
     db_user.groups = groups
@@ -1167,6 +1169,11 @@ async def create_user(
     db.add(db_user)
     await db.flush()
     await sync_user_allocations(db, db_user, accessible_tags=await tags_from_groups(groups))
+
+    if new_user.external_resources:
+        db.add_all(UserExternalResource(user_id=db_user.id, admin_id=admin.id, **resource.model_dump()) for resource in new_user.external_resources)
+        from app.subscription.external_resources import invalidate_subscription_links
+        invalidate_subscription_links(db_user.id)
 
     if new_user.next_plan:
         db_user.next_plan = NextPlan(user_id=db_user.id, **new_user.next_plan.model_dump())
@@ -1189,7 +1196,7 @@ async def create_users_bulk(
     db_users: list[User] = []
     for new_user in new_users:
         db_user = User(
-            **new_user.model_dump(exclude={"group_ids", "expire", "proxy_settings", "next_plan", "on_hold_timeout"})
+            **new_user.model_dump(exclude={"group_ids", "expire", "proxy_settings", "next_plan", "on_hold_timeout", "external_resources"})
         )
         db_user.admin = admin
         db_user.groups = list(groups)
@@ -1203,6 +1210,11 @@ async def create_users_bulk(
     await db.flush()
     group_tags = await tags_from_groups(groups)
     await sync_users_allocations(db, db_users, tags_by_user={user.id: group_tags for user in db_users})
+    for db_user, new_user in zip(db_users, new_users):
+        if new_user.external_resources:
+            db.add_all(UserExternalResource(user_id=db_user.id, admin_id=admin.id, **resource.model_dump()) for resource in new_user.external_resources)
+            from app.subscription.external_resources import invalidate_subscription_links
+            invalidate_subscription_links(db_user.id)
 
     next_plans: list[NextPlan] = []
     for db_user, new_user in zip(db_users, new_users):
@@ -1309,6 +1321,19 @@ async def modify_user(
 
     if modify.proxy_settings is not None:
         db_user.proxy_settings = modify.proxy_settings.dict()
+    if modify.mtproto_proxy_ids is not None:
+        db_user.mtproto_proxy_ids = list(dict.fromkeys(modify.mtproto_proxy_ids))
+    if modify.external_resources is not None:
+        await db.execute(delete(UserExternalResource).where(
+            UserExternalResource.user_id == db_user.id,
+            UserExternalResource.admin_id == db_user.admin_id,
+        ))
+        if modify.external_resources:
+            db.add_all(UserExternalResource(
+                user_id=db_user.id, admin_id=db_user.admin_id, **resource.model_dump()
+            ) for resource in modify.external_resources)
+        from app.subscription.external_resources import invalidate_subscription_links
+        invalidate_subscription_links(db_user.id)
     if modify.group_ids is not None:
         db_user.groups = groups or await get_groups_by_ids(db, modify.group_ids, load_users=False, load_inbounds=True)
         await sync_user_allocations(db, db_user, accessible_tags=await tags_from_groups(db_user.groups))
@@ -2187,6 +2212,26 @@ async def update_users_status(db: AsyncSession, users: list[User], status: UserS
     return users
 
 
+async def _admin_ancestor_ids(db: AsyncSession, admin_id: int | None) -> list[int]:
+    """Return an admin and its parent chain, protecting against malformed cycles."""
+    result: list[int] = []
+    current_id = admin_id
+    while current_id and current_id not in result:
+        result.append(current_id)
+        current = await db.get(Admin, current_id)
+        current_id = current.created_by_admin_id if current else None
+    return result
+
+
+async def _adjust_admin_hierarchy_usage(db: AsyncSession, deltas: dict[int, int]) -> None:
+    for admin_id, delta in deltas.items():
+        if not delta:
+            continue
+        db_admin = await db.get(Admin, admin_id)
+        if db_admin is not None:
+            db_admin.used_traffic = max(0, int(db_admin.used_traffic or 0) + int(delta))
+
+
 async def set_owner(db: AsyncSession, db_user: User, admin: Admin) -> User:
     """
     Sets the owner (admin) of a user.
@@ -2202,10 +2247,14 @@ async def set_owner(db: AsyncSession, db_user: User, admin: Admin) -> User:
     old_admin = db_user.admin
     db_user.admin = admin
 
-    # Update admin traffic counters
+    # A user's usage consumes quota at every level of its admin ownership chain.
     if old_admin and old_admin.id != admin.id:
-        old_admin.used_traffic -= db_user.used_traffic
-        admin.used_traffic += db_user.used_traffic
+        deltas: dict[int, int] = defaultdict(int)
+        for ancestor_id in await _admin_ancestor_ids(db, old_admin.id):
+            deltas[ancestor_id] -= int(db_user.used_traffic or 0)
+        for ancestor_id in await _admin_ancestor_ids(db, admin.id):
+            deltas[ancestor_id] += int(db_user.used_traffic or 0)
+        await _adjust_admin_hierarchy_usage(db, deltas)
 
     await db.commit()
     await refresh_and_load_user(db, db_user)
@@ -2224,31 +2273,18 @@ async def bulk_set_owner(db: AsyncSession, users: list[User], admin: Admin) -> l
     Returns:
         list[User]: The refreshed users.
     """
-    # Group users by old admin to update traffic counters
-    admin_traffic_changes = {}
-    total_traffic_to_add = 0
-
+    # Reconcile usage counters across every affected parent chain.
+    admin_traffic_changes: dict[int, int] = defaultdict(int)
     for user in users:
         old_admin = user.admin
-        # Only traffic that moves from another admin counts, like set_owner.
         if old_admin and old_admin.id != admin.id:
-            if old_admin.id not in admin_traffic_changes:
-                admin_traffic_changes[old_admin.id] = 0
-            admin_traffic_changes[old_admin.id] -= user.used_traffic
-            total_traffic_to_add += user.used_traffic
+            usage = int(user.used_traffic or 0)
+            for ancestor_id in await _admin_ancestor_ids(db, old_admin.id):
+                admin_traffic_changes[ancestor_id] -= usage
+            for ancestor_id in await _admin_ancestor_ids(db, admin.id):
+                admin_traffic_changes[ancestor_id] += usage
         user.admin = admin
-
-    # Update old admins' traffic
-    for admin_id, traffic_change in admin_traffic_changes.items():
-        await db.execute(
-            update(Admin).where(Admin.id == admin_id).values(used_traffic=Admin.used_traffic + traffic_change)
-        )
-
-    # Update new admin's traffic
-    if total_traffic_to_add > 0:
-        await db.execute(
-            update(Admin).where(Admin.id == admin.id).values(used_traffic=Admin.used_traffic + total_traffic_to_add)
-        )
+    await _adjust_admin_hierarchy_usage(db, admin_traffic_changes)
 
     await db.commit()
     for user in users:
