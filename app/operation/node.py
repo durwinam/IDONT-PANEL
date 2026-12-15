@@ -1554,15 +1554,80 @@ class NodeOperation(BaseOperation):
         await node.set_health(Health.NOT_CONNECTED)
 
     async def _update_node_api_local(self, db: AsyncSession, node_id: int) -> dict:
-        node = await node_manager.get_node(node_id)
-        if node is None:
+        """Update the managed IDONT-NODE instance by its stable instance name.
+
+        The helper runs on the Panel host and resolves /opt/<node-name> itself.
+        It deliberately does not use the Node's API port or its current network
+        connection. The helper owns GitHub source sync, backup, activation,
+        service restart, listener health checks and rollback.
+        """
+        import asyncio
+        import os
+        import re
+        import shlex
+
+        from app.db.models import Node
+
+        db_node = await get_node_by_id(db, node_id, load_usage_logs=False)
+        if db_node is None:
             await self.raise_error(message="Node not found", code=404)
+
+        node_name = str(db_node.name or "").strip()
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,47}", node_name):
+            await self.raise_error(
+                message=f'Node name "{node_name}" is not a valid managed IDONT-NODE instance name.',
+                code=400,
+            )
+
+        updater = os.environ.get(
+            "IDONT_NODE_UPDATER",
+            f"/usr/local/sbin/idont-node-update-{node_name}",
+        )
+        if not os.path.isfile(updater) or not os.access(updater, os.X_OK):
+            await self.raise_error(
+                message=(
+                    f'IDONT-NODE updater for instance "{node_name}" was not found or is not executable: {updater}. '
+                    "Install/register the IDONT-NODE instance helper on the Panel host."
+                ),
+                code=503,
+            )
+
+        proc = await asyncio.create_subprocess_exec(
+            "sudo", "-n", updater,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.STDOUT,
+        )
         try:
-            response = await node.update_node()
-        except NodeAPIError as e:
-            await self.raise_error(message=e.detail, code=e.code)
-        # The Node keeps running while it builds; the health checker reconnects it after the restart.
-        return response.json()
+            output, _ = await asyncio.wait_for(proc.communicate(), timeout=900)
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            await self.raise_error(
+                message=f'Update of IDONT-NODE instance "{node_name}" exceeded 15 minutes; inspect its systemd journal.',
+                code=504,
+            )
+
+        log_output = output.decode("utf-8", errors="replace").strip()
+        if proc.returncode != 0:
+            tail = log_output[-6000:] or f"updater exited with code {proc.returncode}"
+            await self.raise_error(
+                message=f'IDONT-NODE update failed for "{node_name}" (exit {proc.returncode}):\\n{tail}',
+                code=502,
+            )
+
+        logger.info('IDONT-NODE instance "%s" update completed by managed updater', node_name)
+        # Refresh the bridge object only after the on-host helper reports success.
+        # This is a local cache refresh; it does not call the remote API.
+        if runtime_settings.role.runs_node:
+            await node_manager.remove_node(node_id)
+            await node_manager.update_node(db_node)
+        return {
+            "success": True,
+            "node_id": node_id,
+            "node_name": node_name,
+            "message": f'IDONT-NODE instance "{node_name}" was updated successfully.',
+            "output": log_output[-6000:],
+        }
 
     async def _update_node_api_remote(self, db: AsyncSession, node_id: int) -> dict:
         try:
