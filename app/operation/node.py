@@ -1554,11 +1554,7 @@ class NodeOperation(BaseOperation):
         await node.set_health(Health.NOT_CONNECTED)
 
     async def _update_node_api_local(self, db: AsyncSession, node_id: int) -> dict:
-        """Run the matching, instance-scoped IDONT-NODE updater on the Panel host.
-
-        The helper selects /opt/<instance-name> and its systemd unit. Node API
-        address and port are deliberately not used by this operation.
-        """
+        """Run this Node instance's installed, root-owned updater by its DB name."""
         import asyncio
         import os
         import re
@@ -1568,27 +1564,29 @@ class NodeOperation(BaseOperation):
             await self.raise_error(message="Node not found", code=404)
 
         node_name = str(db_node.name or "").strip()
-        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,47}", node_name):
-            await self.raise_error(message="Invalid managed IDONT-NODE instance name", code=400)
+        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,29}", node_name):
+            await self.raise_error(message="Invalid IDONT-NODE instance name", code=400)
 
-        app_root = os.environ.get("IDONT_NODE_ROOT", "/opt")
-        instance_root = os.path.join(app_root, node_name)
-        updater = os.environ.get("IDONT_NODE_UPDATER", f"/usr/local/sbin/idont-node-update-{node_name}")
-        source_update = os.path.join(instance_root, "source", "update.sh")
-
-        if os.path.isfile(updater):
-            command = ["sudo", "-n", updater]
-        elif os.path.isfile(source_update):
-            command = ["sudo", "-n", "bash", source_update, "--name", node_name]
-        else:
+        # The panel container sees host paths via explicit read-only mounts.
+        host_updater = f"/host-sbin/idont-node-update-{node_name}"
+        host_source = f"/host-opt/{node_name}/source/update.sh"
+        updater = host_updater if os.path.isfile(host_updater) else host_source
+        if not os.path.isfile(updater):
             await self.raise_error(
                 message=(
-                    f'No local IDONT-NODE updater is registered for "{node_name}". '
-                    f"Expected {updater} or {source_update}. The Panel host must manage this instance."
+                    f'IDONT-NODE instance "{node_name}" is not installed on this Panel host '
+                    f"(expected {host_updater} or {host_source})."
                 ),
                 code=503,
             )
 
+        # A fixed sudoers rule grants the panel service account permission only
+        # to invoke this exact per-instance helper. No shell or request path is used.
+        command = (
+            ["sudo", "-n", updater]
+            if updater == host_updater
+            else ["sudo", "-n", "bash", updater, "--name", node_name]
+        )
         try:
             proc = await asyncio.create_subprocess_exec(
                 *command,
@@ -1600,7 +1598,7 @@ class NodeOperation(BaseOperation):
             proc.kill()
             await proc.wait()
             await self.raise_error(
-                message=f'Node update for "{node_name}" timed out. Inspect the instance updater and systemd journal.',
+                message=f'IDONT-NODE update for "{node_name}" timed out. Check the named updater service logs.',
                 code=504,
             )
         except FileNotFoundError as exc:
@@ -1616,10 +1614,7 @@ class NodeOperation(BaseOperation):
                 code=502,
             )
 
-        # The named updater itself performs source download, build, activation,
-        # systemd restart, listener health checks and rollback. Do not modify the
-        # version metadata from the Panel.
-        logger.info('IDONT-NODE instance "%s" updated successfully via named updater', node_name)
+        logger.info('IDONT-NODE instance "%s" updated successfully via instance updater', node_name)
         return {
             "success": True,
             "node_id": node_id,
