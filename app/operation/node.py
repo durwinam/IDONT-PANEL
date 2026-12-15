@@ -1554,7 +1554,7 @@ class NodeOperation(BaseOperation):
         await node.set_health(Health.NOT_CONNECTED)
 
     async def _update_node_api_local(self, db: AsyncSession, node_id: int) -> dict:
-        """Run this Node instance's installed, root-owned updater by its DB name."""
+        """Run this Node instance's root-owned updater by its database name."""
         import asyncio
         import os
         import re
@@ -1567,7 +1567,6 @@ class NodeOperation(BaseOperation):
         if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,29}", node_name):
             await self.raise_error(message="Invalid IDONT-NODE instance name", code=400)
 
-        # The panel container sees host paths via explicit read-only mounts.
         host_updater = f"/host-sbin/idont-node-update-{node_name}"
         host_source = f"/host-opt/{node_name}/source/update.sh"
         updater = host_updater if os.path.isfile(host_updater) else host_source
@@ -1580,8 +1579,7 @@ class NodeOperation(BaseOperation):
                 code=503,
             )
 
-        # A fixed sudoers rule grants the panel service account permission only
-        # to invoke this exact per-instance helper. No shell or request path is used.
+        # Only the fixed, per-instance installer-created helper may be run as root.
         command = (
             ["sudo", "-n", updater]
             if updater == host_updater
@@ -1598,7 +1596,7 @@ class NodeOperation(BaseOperation):
             proc.kill()
             await proc.wait()
             await self.raise_error(
-                message=f'IDONT-NODE update for "{node_name}" timed out. Check the named updater service logs.',
+                message=f'IDONT-NODE update for "{node_name}" timed out. Check its updater logs.',
                 code=504,
             )
         except FileNotFoundError as exc:
