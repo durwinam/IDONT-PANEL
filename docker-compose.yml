@@ -23,6 +23,8 @@ services:
       - /opt:/host-opt:ro
       - /usr/local/sbin:/host-sbin:ro
       - /etc/sudoers.d:/host-sudoers:ro
+      - /etc:/host-etc:ro
+      - /usr/bin/sudo:/usr/bin/sudo:ro
     healthcheck:
       test: ["CMD", "/code/healthcheck.sh"]
       interval: 15s
