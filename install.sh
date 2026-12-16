@@ -2,12 +2,11 @@
 set -Eeuo pipefail
 ORIGINAL_ARGS=("$@")
 
-# When install.sh is executed through bash -c "$(curl ...)", there is no
-# extracted source directory beside the script. Automatically bootstrap the
-# complete, validated source archive instead of treating the caller's cwd
-# (commonly /root) as the Panel source tree. Explicit --local-source remains
-# available for operators who intentionally use an extracted ZIP.
-if [[ ! -f "${BASH_SOURCE[0]:-}" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
+# Normal install/update always bootstraps the complete repository archive.
+# Do not infer the source directory from the caller's working directory:
+# bash -c "$(curl ...)" runs from /root (or another arbitrary directory).
+# --local-source is the explicit opt-out for an already extracted full bundle.
+if [[ "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
   export IDONTPANEL_USE_GITHUB=1
 fi
 
