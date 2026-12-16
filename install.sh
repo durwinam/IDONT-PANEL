@@ -2,6 +2,15 @@
 set -Eeuo pipefail
 ORIGINAL_ARGS=("$@")
 
+# When install.sh is executed through bash -c "$(curl ...)", there is no
+# extracted source directory beside the script. Automatically bootstrap the
+# complete, validated source archive instead of treating the caller's cwd
+# (commonly /root) as the Panel source tree. Explicit --local-source remains
+# available for operators who intentionally use an extracted ZIP.
+if [[ ! -f "${BASH_SOURCE[0]:-}" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
+  export IDONTPANEL_USE_GITHUB=1
+fi
+
 # The extracted ZIP is a complete, self-contained installation source.
 # GitHub synchronization is optional for normal install/update and is always
 # skipped for Clean Install (which must use the exact bundled ZIP source).
@@ -147,8 +156,7 @@ while (($#)); do
     --clean-install) CLEAN_INSTALL=true; shift ;;
     --local-source) export IDONTPANEL_LOCAL_SOURCE=1; shift ;;
     --database)
-      [[ $# -ge 2 ]] || { echo "--database needs a value" >&2; exit 2; }
-      DATABASE_TYPE="${2,,}"
+      [[ $# -ge 2 ]] || { echo "--database needs a value" >&2; exit 2; }      DATABASE_TYPE="${2,,}"
       case "$DATABASE_TYPE" in
         sqlite) ;;
         mysql|mariadb|postgresql|timescaledb) ARGS+=(--database "$DATABASE_TYPE") ;;
@@ -297,8 +305,7 @@ fi
   exit 2
 }
 if [[ -n "$PANEL_PORT" ]]; then
-  [[ "$PANEL_PORT" =~ ^[0-9]+$ ]] && (( PANEL_PORT >= 1 && PANEL_PORT <= 65535 )) || { echo "Invalid panel port: $PANEL_PORT" >&2; exit 2; }
-fi
+  [[ "$PANEL_PORT" =~ ^[0-9]+$ ]] && (( PANEL_PORT >= 1 && PANEL_PORT <= 65535 )) || { echo "Invalid panel port: $PANEL_PORT" >&2; exit 2; }fi
 if [[ -n "$SUBSCRIPTION_PORT" ]]; then
   [[ "$SUBSCRIPTION_PORT" =~ ^[0-9]+$ ]] && (( SUBSCRIPTION_PORT >= 1 && SUBSCRIPTION_PORT <= 65535 )) || { echo "Invalid secondary subscription port: $SUBSCRIPTION_PORT" >&2; exit 2; }
   [[ -z "$PANEL_PORT" || "$SUBSCRIPTION_PORT" != "$PANEL_PORT" ]] || { echo "Panel port and secondary subscription port must differ." >&2; exit 2; }
@@ -447,8 +454,7 @@ function("install_pasarguard_script", "is_pasarguard_installed", r'''install_pas
 function("update_pasarguard_script", "update_pasarguard", r'''update_pasarguard_script() {
     install -m 0755 "$IDONTPANEL_WRAPPER_PATH" /usr/local/bin/idontpanel
     colorized_echo green "IDONT PANEL command wrapper refreshed"
-}
-''')
+}''')
 function("uninstall_pasarguard_script", "uninstall_pasarguard", r'''uninstall_pasarguard_script() {
     if [ -f "/usr/local/bin/idontpanel" ]; then
         colorized_echo yellow "Removing IDONT PANEL command"
@@ -597,8 +603,7 @@ chmod 0644 "$CACHE_DIR/PASARGUARD_SCRIPTS_STAMP"
 
 # Only switch to a newer ZIP source after the pinned official engine and all
 # adapter patches have been downloaded and validated successfully.
-# When a newer ZIP is used with the explicit update command, stage its source
-# beside the live tree and switch it atomically; keep the prior source for rollback.
+# When a newer ZIP is used with the explicit update command, stage its source# beside the live tree and switch it atomically; keep the prior source for rollback.
 if [[ "$SUBCOMMAND" == "update" && "$WRAPPER_PATH" != /usr/local/bin/idontpanel ]]; then
   # Accept legacy Compose installations without APP_DIR/source. The existing
   # immutable image remains available for rollback while the ZIP source is staged.
@@ -747,8 +752,7 @@ else:
         raise SystemExit('Database appears external or uses a volume outside DATA_DIR; create and verify an external DB backup before updating.')
 PYDB
   then
-    echo "Database backup preflight failed; update cancelled before any container or database changes." >&2
-    restore_staged_source
+    echo "Database backup preflight failed; update cancelled before any container or database changes." >&2    restore_staged_source
     exit 1
   fi
   BACKUP_ROOT="$APP_DIR/backups"
@@ -897,8 +901,7 @@ PYIMAGE
       echo "CRITICAL: backup does not contain expected data directory; live data was NOT removed." >&2
       exit 1
     fi
-    local old_data="${DATA_DIR}.failed-update.$$"
-    [[ ! -e "$old_data" ]] || { rm -rf -- "$restore_stage"; echo "Refusing to overwrite previous data recovery directory: $old_data" >&2; exit 1; }
+    local old_data="${DATA_DIR}.failed-update.$$"    [[ ! -e "$old_data" ]] || { rm -rf -- "$restore_stage"; echo "Refusing to overwrite previous data recovery directory: $old_data" >&2; exit 1; }
     if [[ -e "$DATA_DIR" ]]; then mv -- "$DATA_DIR" "$old_data" || { rm -rf -- "$restore_stage"; exit 1; }; fi
     if ! mv -- "$staged_data" "$DATA_DIR"; then
       [[ ! -e "$old_data" ]] || mv -- "$old_data" "$DATA_DIR"
