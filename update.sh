@@ -7,7 +7,14 @@ set -Eeuo pipefail
 # uv.lock, dashboard sources and both installer scripts before it is trusted.
 # GitHub is OPT-IN (IDONTPANEL_USE_GITHUB=1). By default this extracted ZIP is
 # the update source, so no GitHub access is needed.
-for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_LOCAL_SOURCE=1; done
+INSTALLED_COPY=0
+[[ "$(realpath -- "$(dirname -- "${BASH_SOURCE[0]}")")" == */source ]] && INSTALLED_COPY=1
+for _a in "$@"; do
+  [[ "$_a" == "--local-source" ]] && export IDONTPANEL_LOCAL_SOURCE=1
+  [[ "$_a" == "-h" || "$_a" == "--help" ]] && INSTALLED_COPY=0
+done
+# The installed copy is the running version, so its default source is GitHub.
+[[ "$INSTALLED_COPY" == 1 ]] && export IDONTPANEL_USE_GITHUB="${IDONTPANEL_USE_GITHUB:-1}"
 if [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
   REPO_URL="https://github.com/durwinam/IDONT-PANEL"
   ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
@@ -18,8 +25,9 @@ if [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" && "${IDONTPANEL_GITHUB_SYNCED:-0}" !
       if [[ -n "$GITHUB_SOURCE" && -s "$GITHUB_SOURCE/install.sh" && -s "$GITHUB_SOURCE/update.sh" && -s "$GITHUB_SOURCE/Dockerfile" && -s "$GITHUB_SOURCE/uv.lock" && -s "$GITHUB_SOURCE/dashboard/package.json" && -s "$GITHUB_SOURCE/app/version.py" && -s "$GITHUB_SOURCE/app/models/__init__.py" && -s "$GITHUB_SOURCE/app/models/stats.py" && -s "$GITHUB_SOURCE/app/models/admin.py" ]]; then
         LOCAL_VER="$(tr -d '\r\n' < "$(dirname -- "${BASH_SOURCE[0]}")/IDONT_PANEL_VERSION" 2>/dev/null || true)"
         REMOTE_VER="$(tr -d '\r\n' < "$GITHUB_SOURCE/IDONT_PANEL_VERSION")"
-        if [[ -n "$LOCAL_VER" && "$(printf '%s\n%s\n' "$LOCAL_VER" "$REMOTE_VER" | sort -V | tail -n1)" == "$LOCAL_VER" ]]; then
+        if [[ -n "$LOCAL_VER" && ( "$INSTALLED_COPY" != 1 || "$LOCAL_VER" != "$REMOTE_VER" ) && "$(printf '%s\n%s\n' "$LOCAL_VER" "$REMOTE_VER" | sort -V | tail -n1)" == "$LOCAL_VER" ]]; then
           echo "[IDONT PANEL] GitHub ($REMOTE_VER) is not newer than this source ($LOCAL_VER); using the local source."
+          rm -rf -- "$GITHUB_TMP"
           export IDONTPANEL_GITHUB_SYNCED=1
           exec bash "${BASH_SOURCE[0]}" "$@"
         fi
@@ -466,7 +474,7 @@ p.write_text(s)
 PYENV
 log "Recreating only the IDONT PANEL container; database and Node stay online..."
 if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; then
-  docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+  docker tag "$OLD_IMAGE_ID" "$OLD_IMAGE_NAME" || true
   restore_source_and_compose
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
   ROLLBACK_NEEDED=0
@@ -474,7 +482,7 @@ if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; the
 fi
 
 healthy=0
-for _ in $(seq 1 60); do
+for _ in $(seq 1 150); do
   cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
   if [[ -n "$cid" ]]; then
     state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
@@ -492,7 +500,7 @@ if [[ "$healthy" == 1 && -n "$cid" ]]; then
 fi
 if [[ "$healthy" != 1 ]]; then
   log "New Panel did not pass startup verification; restoring previous image and source..."
-  docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+  docker tag "$OLD_IMAGE_ID" "$OLD_IMAGE_NAME" || true
   restore_source_and_compose
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
   ROLLBACK_NEEDED=0
