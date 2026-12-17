@@ -14,10 +14,8 @@ import { Textarea } from '@/components/ui/textarea'
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { CustomVariablesPopover, VariablesList, VariablesPopover } from '@/components/ui/variables-popover'
 import useDirDetection from '@/hooks/use-dir-detection'
-import { useAdmin } from '@/hooks/use-admin'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { cn } from '@/lib/utils'
-import { isOwner } from '@/utils/rbac'
 import { ClientTemplateType, type InboundSummary, UserStatus, getGetHostsQueryKey, getHosts, useGetClientTemplatesSimple } from '@/service/api'
 import { queryClient } from '@/utils/query-client'
 import { useQuery } from '@tanstack/react-query'
@@ -319,8 +317,6 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
   const [isTransportOpen, setIsTransportOpen] = useState(false)
   const [resolvedHostMode, setResolvedHostMode] = useState<'xray' | 'wireguard'>('xray')
   const { t } = useTranslation()
-  const { admin } = useAdmin()
-  const canEditHostMultiplier = isOwner(admin)
   const dir = useDirDetection()
   const isMobile = useIsMobile()
   const [_isSubmitting, setIsSubmitting] = useState(false)
@@ -1044,36 +1040,6 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                 }}
               />
 
-              {canEditHostMultiplier ? (
-                <FormField
-                  control={form.control}
-                  name="multiplier"
-                  render={({ field }) => (
-                    <FormItem>
-                      <FormLabel>{t('hostsDialog.multiplier', { defaultValue: 'Host multiplier' })}</FormLabel>
-                      <FormControl>
-                        <Input
-                          data-testid="host-multiplier-input"
-                          aria-label={t('hostsDialog.multiplier', { defaultValue: 'Host multiplier' })}
-                          dir="ltr"
-                          type="number"
-                          min="0"
-                          max="1000"
-                          step="0.01"
-                          value={field.value ?? 1}
-                          onChange={event => field.onChange(event.target.value === '' ? 1 : Number(event.target.value))}
-                          onBlur={field.onBlur}
-                          name={field.name}
-                          ref={field.ref}
-                          placeholder="1.0"
-                        />
-                      </FormControl>
-                      <p className="text-muted-foreground text-xs">{t('hostsDialog.multiplierInfo', { defaultValue: '0 disables the multiplier; 1.0 keeps usage unchanged. Values above 1 increase the factor.' })}</p>
-                      <FormMessage />
-                    </FormItem>
-                  )}
-                />
-              ) : null}
 
               <FormField
                 control={form.control}

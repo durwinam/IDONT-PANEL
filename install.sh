@@ -7,25 +7,6 @@ ORIGINAL_ARGS=("$@")
 # skipped for Clean Install (which must use the exact bundled ZIP source).
 readonly IDONT_GITHUB_REPO="https://github.com/durwinam/IDONT-PANEL"
 readonly IDONT_GITHUB_ARCHIVE="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
-# One-line install (bash -c "$(curl ...)" or curl | bash) ships only this script,
-# not the source tree. Download the full repository and re-run from it.
-_bootstrap_remote_source() {
-  [[ -f "${BASH_SOURCE[0]:-}" ]] && return 0
-  command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1 || { echo "[IDONT PANEL] curl and tar are required." >&2; exit 1; }
-  local tmp
-  tmp="$(mktemp -d /tmp/idontpanel-bootstrap.XXXXXX)"
-  echo "[IDONT PANEL] Downloading the full source from ${IDONT_GITHUB_REPO} (main)..."
-  curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$IDONT_GITHUB_ARCHIVE" -o "$tmp/source.tar.gz" \
-    && tar -xzf "$tmp/source.tar.gz" -C "$tmp" --strip-components=1 \
-    || { rm -rf -- "$tmp"; echo "[IDONT PANEL] Could not download or extract the source archive." >&2; exit 1; }
-  [[ -s "$tmp/install.sh" && -s "$tmp/Dockerfile" && -s "$tmp/.env.example" && -s "$tmp/pyproject.toml" ]] \
-    || { rm -rf -- "$tmp"; echo "[IDONT PANEL] The GitHub repository does not contain a complete source tree." >&2; exit 1; }
-  rm -f -- "$tmp/source.tar.gz"
-  export IDONTPANEL_GITHUB_SYNCED=1
-  exec bash "$tmp/install.sh" "$@"
-}
-_bootstrap_remote_source "${ORIGINAL_ARGS[@]}"
-
 _sync_panel_source_from_github() {
   [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" == "1" ]] && return 0
   [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" ]] || return 0   # GitHub is opt-in; the ZIP is self-contained
@@ -968,6 +949,7 @@ PYIMAGE
     rollback_update "Could not persist the installed Panel version metadata"
   fi
   # Refresh the installed wrapper only after the new Panel is healthy.
+  [[ ! -f "${SOURCE_DIR:-}/scripts/idont-tune.sh" ]] || bash "$SOURCE_DIR/scripts/idont-tune.sh" "$APP_DIR" "${APP_NAME:-}" || true
   open_secondary_port
   install -m 0755 "$WRAPPER_PATH" /usr/local/bin/idontpanel
   echo "IDONT PANEL Panel updated successfully to $IDONT_PANEL_VERSION."
@@ -976,4 +958,5 @@ PYIMAGE
 fi
 
 bash "$TMP_DIR/pasarguard.sh" "${ARGS[@]}"
+[[ ! -f "${SOURCE_DIR:-}/scripts/idont-tune.sh" ]] || bash "$SOURCE_DIR/scripts/idont-tune.sh" "$APP_DIR" "${APP_NAME:-}" || true
 open_secondary_port

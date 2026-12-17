@@ -12,6 +12,7 @@ import { Grip, RotateCcw, Save, Search } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
+import { VariablesPopover } from '@/components/ui/variables-popover'
 
 type HostPreference = { host_id: number; original_remark: string; remark: string; original_priority: number; priority: number; inbound_tag?: string | null; enabled: boolean; assigned: boolean }
 type HostPreferencePayload = { items: { host_id: number; remark: string | null; priority: number; enabled: boolean }[] }
@@ -22,7 +23,7 @@ function HostCard({ host, onRemark, onEnabled, dragDisabled }: { host: HostPrefe
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`min-w-0 rounded-xl border bg-card p-3 shadow-sm ${isDragging ? 'z-10 opacity-70' : ''} ${!host.enabled ? 'opacity-70' : ''}`}>
       <div className="flex items-center gap-2">
-        <Input aria-label="Host display name" value={host.remark} maxLength={256} disabled={!host.enabled} onChange={event => onRemark(event.target.value)} />
+        <VariablesPopover includeProtocolTransport /><Input aria-label="Host display name" value={host.remark} maxLength={256} disabled={!host.enabled} onChange={event => onRemark(event.target.value)} />
         {customized && <Button type="button" size="icon" variant="ghost" title="Restore original name" aria-label="Restore original name" onClick={() => onRemark(host.original_remark)}><RotateCcw className="h-4 w-4" /></Button>}
       </div>
       {customized && <p className="mt-1 truncate text-xs text-muted-foreground">Original: {host.original_remark}</p>}

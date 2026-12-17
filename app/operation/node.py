@@ -34,7 +34,7 @@ from app.db.crud.node import (
     update_node_status,
 )
 from app.db.crud.user import get_user_by_id, get_user_count_metric_stats
-from app.db.models import Node, NodeInboundPolicy, NodeStatus, NodeWarpProfile
+from app.db.models import InboundCoefficient, Node, NodeInboundPolicy, NodeStatus, NodeWarpProfile
 from app.models.admin import AdminDetails
 from app.models.core import CoreType
 from app.models.node import (
@@ -496,6 +496,10 @@ class NodeOperation(BaseOperation):
                         )
                     )
                     disabled_tags = set(disabled_result.scalars().all())
+                    capped = await policy_db.execute(
+                        select(InboundCoefficient.inbound_tag).where(InboundCoefficient.limit_reached.is_(True))
+                    )
+                    disabled_tags |= set(capped.scalars().all())
                     warp_result = await policy_db.execute(
                         select(NodeWarpProfile).where(
                             NodeWarpProfile.node_id == db_node.id, NodeWarpProfile.enabled.is_(True)
@@ -1554,72 +1558,15 @@ class NodeOperation(BaseOperation):
         await node.set_health(Health.NOT_CONNECTED)
 
     async def _update_node_api_local(self, db: AsyncSession, node_id: int) -> dict:
-        """Run this Node instance's root-owned updater by its database name."""
-        import asyncio
-        import os
-        import re
-
-        db_node = await get_node_by_id(db, node_id, load_usage_logs=False)
-        if db_node is None:
+        node = await node_manager.get_node(node_id)
+        if node is None:
             await self.raise_error(message="Node not found", code=404)
-
-        node_name = str(db_node.name or "").strip()
-        if not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]{0,29}", node_name):
-            await self.raise_error(message="Invalid IDONT-NODE instance name", code=400)
-
-        host_updater = f"/host-sbin/idont-node-update-{node_name}"
-        host_source = f"/host-opt/{node_name}/source/update.sh"
-        updater = host_updater if os.path.isfile(host_updater) else host_source
-        if not os.path.isfile(updater):
-            await self.raise_error(
-                message=(
-                    f'IDONT-NODE instance "{node_name}" is not installed on this Panel host '
-                    f"(expected {host_updater} or {host_source})."
-                ),
-                code=503,
-            )
-
-        # Only the fixed, per-instance installer-created helper may be run as root.
-        command = (
-            ["sudo", "-n", updater]
-            if updater == host_updater
-            else ["sudo", "-n", "bash", updater, "--name", node_name]
-        )
         try:
-            proc = await asyncio.create_subprocess_exec(
-                *command,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.STDOUT,
-            )
-            output, _ = await asyncio.wait_for(proc.communicate(), timeout=1200)
-        except TimeoutError:
-            proc.kill()
-            await proc.wait()
-            await self.raise_error(
-                message=f'IDONT-NODE update for "{node_name}" timed out. Check its updater logs.',
-                code=504,
-            )
-        except FileNotFoundError as exc:
-            await self.raise_error(message=f"Could not launch IDONT-NODE updater: {exc}", code=503)
-
-        log_output = output.decode("utf-8", errors="replace").strip()
-        if proc.returncode != 0:
-            await self.raise_error(
-                message=(
-                    f'IDONT-NODE update failed for "{node_name}" (exit {proc.returncode}):\\n'
-                    f"{log_output[-6000:] or 'No updater output'}"
-                ),
-                code=502,
-            )
-
-        logger.info('IDONT-NODE instance "%s" updated successfully via instance updater', node_name)
-        return {
-            "success": True,
-            "node_id": node_id,
-            "node_name": node_name,
-            "message": f'IDONT-NODE instance "{node_name}" was updated successfully.',
-            "output": log_output[-6000:],
-        }
+            response = await node.update_node()
+        except NodeAPIError as e:
+            await self.raise_error(message=e.detail, code=e.code)
+        # The Node keeps running while it builds; the health checker reconnects it after the restart.
+        return response.json()
 
     async def _update_node_api_remote(self, db: AsyncSession, node_id: int) -> dict:
         try:

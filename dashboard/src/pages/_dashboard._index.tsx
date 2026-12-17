@@ -10,6 +10,9 @@ import { useClipboard } from '@/hooks/use-clipboard'
 import type { AdminDetails, UserResponse } from '@/service/api'
 import { useGetSystemResourceStats, useGetSystemUsersStats } from '@/service/api'
 import { Bookmark } from 'lucide-react'
+import { Card, CardContent } from '@/components/ui/card'
+import { fetcher } from '@/service/http'
+import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
@@ -84,6 +87,13 @@ const Dashboard = () => {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [])
 
+  const { data: allocatedTraffic } = useQuery({
+    queryKey: ['release080-allocated-traffic'],
+    queryFn: () => fetcher<{ users: number; allocated_bytes: number; used_bytes: number; remaining_bytes: number }>('/api/system/allocated-traffic'),
+    staleTime: 30_000,
+    refetchInterval: 60_000,
+  })
+
   const systemUsersStatsParams = canReadAllUsers && selectedAdmin && selectedAdmin.username !== 'Total' ? { admin_username: selectedAdmin.username } : undefined
 
   const { data: systemResourceStatsData } = useGetSystemResourceStats({
@@ -107,6 +117,17 @@ const Dashboard = () => {
 
       <div className="w-full px-3 pt-2 sm:px-4">
         <div className="flex flex-col gap-4 sm:gap-6">
+          {allocatedTraffic && (
+            <Card className="w-full border-border/60 shadow-none">
+              <CardContent className="flex items-center justify-between gap-3 px-4 py-3">
+                <div className="min-w-0">
+                  <div className="text-xs text-muted-foreground">{t('release080.allocatedTraffic')}</div>
+                  <div className="mt-1 text-xl font-semibold tabular-nums">{(allocatedTraffic.allocated_bytes / (1024 ** 3)).toFixed(2)} GB</div>
+                  <div className="text-xs text-muted-foreground">{allocatedTraffic.users} {t('release080.createdUsers')}</div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
           <DashboardStatistics resourceData={systemResourceStatsData} usersData={systemUsersStatsData} />
           {canReadNodeStats && <WorkersHealthCard />}
           <Separator className="my-4" />

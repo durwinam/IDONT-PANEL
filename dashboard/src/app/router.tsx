@@ -28,6 +28,10 @@ const BulkGroupsPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.b
 const BulkProxyPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.bulk.proxy'))
 const Groups = lazyWithChunkRecovery(() => import('../pages/_dashboard.groups'))
 const Hosts = lazyWithChunkRecovery(() => import('../pages/_dashboard.hosts'))
+const HostsHealthPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.hosts-health'))
+const SystemHealthPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.system-health'))
+const AuditLogPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.audit-log'))
+const BackupPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.backup'))
 const Nodes = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes'))
 const NodesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes._index'))
 const NodeLogs = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.logs'))
@@ -300,6 +304,30 @@ export const router = createHashRouter([
         ],
       },
       {
+        path: '/hosts-health',
+        element: (
+          <Suspense fallback={<LoadingSpinner />}>
+            <HostsHealthPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/system-health',
+        element: (
+          <Suspense fallback={<LoadingSpinner />}>
+            <SystemHealthPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/audit-log',
+        element: <Navigate to="/settings/audit-log" replace />,
+      },
+      {
+        path: '/backup',
+        element: <Navigate to="/settings/backup" replace />,
+      },
+      {
         path: '/admins',
         element: (
           <Suspense fallback={<LoadingSpinner />}>
@@ -413,6 +441,22 @@ export const router = createHashRouter([
             element: (
               <Suspense fallback={<LoadingSpinner />}>
                 <WebhookSettings />
+              </Suspense>
+            ),
+          },
+          {
+            path: '/settings/backup',
+            element: (
+              <Suspense fallback={<LoadingSpinner />}>
+                <BackupPage />
+              </Suspense>
+            ),
+          },
+          {
+            path: '/settings/audit-log',
+            element: (
+              <Suspense fallback={<LoadingSpinner />}>
+                <AuditLogPage />
               </Suspense>
             ),
           },

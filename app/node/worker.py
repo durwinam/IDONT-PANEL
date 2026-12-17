@@ -265,7 +265,6 @@ class NodeWorkerService(BaseRpcService):
         return user_ips.model_dump()
 
     async def _update_node_api(self, data: dict) -> dict:
-        """Run the node's managed local updater by database name, not API port."""
         node_id = data.get("node_id")
         if not node_id:
             raise RuntimeError("node_id is required")

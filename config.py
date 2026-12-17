@@ -32,10 +32,10 @@ runtime_settings = RuntimeSettings()
 
 class DatabaseSettings(EnvSettings):
     url: str = Field(default="sqlite+aiosqlite:///db.sqlite3", validation_alias="SQLALCHEMY_DATABASE_URL")
-    pool_size: int = Field(default=5, ge=1, validation_alias="SQLALCHEMY_POOL_SIZE")
-    max_overflow: int = Field(default=5, ge=0, validation_alias="SQLALCHEMY_MAX_OVERFLOW")
+    pool_size: int = Field(default=10, ge=1, validation_alias="SQLALCHEMY_POOL_SIZE")
+    max_overflow: int = Field(default=10, ge=0, validation_alias="SQLALCHEMY_MAX_OVERFLOW")
     pool_recycle: int = Field(default=300, ge=-1, validation_alias="SQLALCHEMY_POOL_RECYCLE")
-    pool_timeout: int = Field(default=5, gt=0, validation_alias="SQLALCHEMY_POOL_TIMEOUT")
+    pool_timeout: int = Field(default=15, gt=0, validation_alias="SQLALCHEMY_POOL_TIMEOUT")
     connect_timeout: int = Field(default=5, gt=0, validation_alias="SQLALCHEMY_CONNECT_TIMEOUT")
     echo_queries: bool = Field(default=False, validation_alias="ECHO_SQL_QUERIES")
 
@@ -199,12 +199,12 @@ class UsageSettings(EnvSettings):
 
 class JobSettings(EnvSettings):
     core_health_check_interval: int = Field(default=10, validation_alias="JOB_CORE_HEALTH_CHECK_INTERVAL")
-    record_node_usages_interval: int = Field(default=30, validation_alias="JOB_RECORD_NODE_USAGES_INTERVAL")
-    record_user_usages_interval: int = Field(default=10, validation_alias="JOB_RECORD_USER_USAGES_INTERVAL")
-    review_users_interval: int = Field(default=30, validation_alias="JOB_REVIEW_USERS_INTERVAL")
-    review_admin_limits_interval: int = Field(default=10, validation_alias="JOB_REVIEW_ADMIN_LIMITS_INTERVAL")
-    send_notifications_interval: int = Field(default=30, validation_alias="JOB_SEND_NOTIFICATIONS_INTERVAL")
-    gather_nodes_stats_interval: int = Field(default=25, validation_alias="JOB_GATHER_NODES_STATS_INTERVAL")
+    record_node_usages_interval: int = Field(default=60, validation_alias="JOB_RECORD_NODE_USAGES_INTERVAL")
+    record_user_usages_interval: int = Field(default=30, validation_alias="JOB_RECORD_USER_USAGES_INTERVAL")
+    review_users_interval: int = Field(default=60, validation_alias="JOB_REVIEW_USERS_INTERVAL")
+    review_admin_limits_interval: int = Field(default=30, validation_alias="JOB_REVIEW_ADMIN_LIMITS_INTERVAL")
+    send_notifications_interval: int = Field(default=60, validation_alias="JOB_SEND_NOTIFICATIONS_INTERVAL")
+    gather_nodes_stats_interval: int = Field(default=60, validation_alias="JOB_GATHER_NODES_STATS_INTERVAL")
     remove_old_inbounds_interval: int = Field(default=600, validation_alias="JOB_REMOVE_OLD_INBOUNDS_INTERVAL")
     remove_expired_users_interval: int = Field(default=3600, validation_alias="JOB_REMOVE_EXPIRED_USERS_INTERVAL")
     reset_user_data_usage_interval: int = Field(default=600, validation_alias="JOB_RESET_USER_DATA_USAGE_INTERVAL")

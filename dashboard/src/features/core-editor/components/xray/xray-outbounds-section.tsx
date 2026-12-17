@@ -18,7 +18,8 @@ import { TcpHeaderObfuscationForm } from '@/features/core-editor/components/shar
 import { CoreEditorDataTable } from '@/features/core-editor/components/shared/core-editor-data-table'
 import { CoreEditorFormDialog } from '@/features/core-editor/components/shared/core-editor-form-dialog'
 import { JsonCodeEditorPanel } from '@/features/core-editor/components/shared/json-code-editor-panel'
-import { OutboundLatencyTestDialog } from '@/features/core-editor/components/xray/outbound-latency-test-dialog'
+import { OutboundProviderCards } from '@/features/core-editor/components/xray/outbound-provider-cards'
+import { OutboundPingCell, OutboundPingToolbar, useOutboundPing } from '@/features/core-editor/components/xray/outbound-ping'
 import { pruneSockoptObject, XrayStreamSockoptFields } from '@/features/core-editor/components/shared/xray-stream-sockopt-editor'
 import { XrayStreamFinalmaskFields } from '@/features/core-editor/components/shared/xray-stream-finalmask-editor'
 import { inferParityFieldMode, outboundScalarParityFieldPrefersFullGridWidth, outboundSettingToString, parseOutboundSettingValue } from '@/features/core-editor/kit/xray-parity-value'
@@ -71,7 +72,7 @@ import { useForm } from 'react-hook-form'
 import { useTranslation } from 'react-i18next'
 import useDirDetection from '@/hooks/use-dir-detection'
 import { cn } from '@/lib/utils'
-import { ArrowDownToLine, Cable, Gauge, KeyRound, Pencil, Plus, RefreshCw, Shield, SlidersHorizontal } from 'lucide-react'
+import { ArrowDownToLine, Cable, KeyRound, Pencil, Plus, RefreshCw, Shield, SlidersHorizontal } from 'lucide-react'
 import { toast } from 'sonner'
 
 // ─── Constants ────────────────────────────────────────────────────────────────
@@ -555,7 +556,6 @@ function FieldRow({ label, children, wide }: { label: string; children: ReactNod
 
 type DialogMode = 'add' | 'edit'
 type OutboundDialogTab = 'form' | 'json'
-type LatencyTestScope = { mode: 'single'; outboundTag: string } | { mode: 'all' }
 
 interface XrayOutboundsSectionProps {
   headerAddPulse?: SectionHeaderAddPulse
@@ -581,7 +581,7 @@ export function XrayOutboundsSection({ headerAddPulse, headerAddEpoch }: XrayOut
   const [outboundDialogTab, setOutboundDialogTab] = useState<OutboundDialogTab>('form')
   const [outboundJsonText, setOutboundJsonText] = useState('')
   const [uriDraft, setUriDraft] = useState('')
-  const [latencyTestScope, setLatencyTestScope] = useState<LatencyTestScope | null>(null)
+  const pingState = useOutboundPing(coreId)
   /** Bumps when outbound settings shape changes without row identity changing (edit: protocol switch, URI import). */
   const [settingsFormSeed, setSettingsFormSeed] = useState(0)
   /** Inputs of the MASQUE / XDrive boxes holding text that does not parse, per box; kept outside the form so its resets never clear it. */
@@ -690,8 +690,13 @@ export function XrayOutboundsSection({ headerAddPulse, headerAddEpoch }: XrayOut
         header: () => t('coreEditor.col.protocol', { defaultValue: 'Protocol' }),
         cell: ({ row }) => row.original.protocol,
       },
+      {
+        id: 'ping',
+        header: 'Ping',
+        cell: ({ row }) => <OutboundPingCell tag={String(row.original.tag ?? '').trim()} state={pingState} />,
+      },
     ],
-    [t],
+    [t, pingState],
   )
 
   // ─── Add / open ────────────────────────────────────────────────────────────
@@ -900,24 +905,12 @@ export function XrayOutboundsSection({ headerAddPulse, headerAddEpoch }: XrayOut
 
   return (
     <div className="space-y-6">
+      <OutboundProviderCards append={(current, added) => updateOutbounds(current, list => [...list, added])} />
+
       <CoreEditorDataTable
         columns={columns}
         data={outbounds}
-        toolbarActions={
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="h-9 px-2 sm:px-3"
-            disabled={!hasOutbounds}
-            onClick={() => setLatencyTestScope({ mode: 'all' })}
-            aria-label={t('coreEditor.outbound.latency.testAll', { defaultValue: 'Test all' })}
-            title={t('coreEditor.outbound.latency.testAll', { defaultValue: 'Test all' })}
-          >
-            <Gauge className="h-4 w-4" />
-            <span className="hidden sm:inline">{t('coreEditor.outbound.latency.testAll', { defaultValue: 'Test all' })}</span>
-          </Button>
-        }
+        toolbarActions={<OutboundPingToolbar tags={uniqueOutboundTags(outbounds)} state={pingState} />}
         getSearchableText={outboundSearchHaystack}
         getRowId={(_row: Outbound, i: number) => String(i)}
         minRowCount={1}
@@ -953,24 +946,6 @@ export function XrayOutboundsSection({ headerAddPulse, headerAddEpoch }: XrayOut
           updateXrayProfile(p => ({ ...p, outbounds: arrayMove(p.outbounds ?? [], from, to) }))
           setSelected(sel => remapIndexAfterArrayMove(sel, from, to))
         }}
-        getRowActions={row => [
-          {
-            key: 'latency-test',
-            label: t('coreEditor.outbound.latency.menu', { defaultValue: 'Test latency' }),
-            icon: <Gauge className="size-4 shrink-0" />,
-            disabled: !String(row.tag ?? '').trim(),
-            onSelect: () => setLatencyTestScope({ mode: 'single', outboundTag: String(row.tag ?? '') }),
-          },
-        ]}
-      />
-
-      <OutboundLatencyTestDialog
-        open={latencyTestScope !== null}
-        onOpenChange={open => {
-          if (!open) setLatencyTestScope(null)
-        }}
-        scope={latencyTestScope}
-        coreId={coreId}
       />
 
       <CoreEditorFormDialog

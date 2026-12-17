@@ -1940,11 +1940,9 @@
       "emptyValue": "空值"
     },
     "advancedOptions": "高级选项",
-    "hos.info": "默认情况下，如果请求主机在 XRAY 配置中设置，则使用该主机。但是，如果需要，您可以在此处设置自定义请求主机。",
     "multiHost": "要设置多个地址，请使用 , 作为分隔符。每次随机选择一个地址。",
     "wildcard": "使用 * 生成随机字符串 (适用于通配符域名)",
     "path.info": "为主机用户设置路径，适用于反向代理。",
-    "port.nfo": "默认情况下，主机使用入站声明的端口。如果流量从不同的端口重定向，则可以设置自定义端口。例如，服务器可能会将来自端口 443 的流量重定向到您的入站默认端口。",
     "proxyOutbound": {
       "info": "额外的出站流量 (仅在 v2ray 自定义配置中)"
     },
@@ -4472,5 +4470,44 @@
   "sidebar": {
     "expand": "展开侧边栏",
     "collapse": "收起侧边栏"
+  },
+  "release080": {
+    "navStatistics": "统计",
+    "hostHealth": "主机健康状态",
+    "hostHealthDescription": "按需检查已配置主机的 ICMP、TCP 和 TLS；每项检查最多等待 10 秒。",
+    "checkAll": "检查所有主机",
+    "checking": "检查中…",
+    "lastChecked": "上次检查",
+    "pressCheck": "点击检查按钮以查看最新结果。",
+    "packetLoss": "丢包率",
+    "systemHealth": "系统健康状态",
+    "systemHealthDescription": "轻量检查 API、数据库和面板进程状态。",
+    "failed": "操作失败",
+    "status": {
+      "ok": "正常",
+      "timeout": "超时",
+      "error": "错误",
+      "down": "不可用",
+      "unknown": "未知",
+      "unavailable": "不可用",
+      "invalid": "无效",
+      "checked": "已检查"
+    },
+    "checks": {
+      "database": "数据库",
+      "process": "面板进程",
+      "api": "API"
+    },
+    "allocatedTraffic": "已分配流量",
+    "createdUsers": "个用户",
+    "auditLog": "审计日志",
+    "auditLogDescription": "当前账户最近记录的五条管理事件。",
+    "noAuditEvents": "尚未记录审计事件。",
+    "backupRestore": "备份与恢复",
+    "backupDescription": "使用内置 ITP-Backup 引擎创建面板归档，并通过浏览器下载。",
+    "createBackup": "创建并下载备份",
+    "backupDownloadStarted": "备份下载已开始。",
+    "backupFailed": "备份创建失败。",
+    "restoreNotReady": "在完整接入上传验证和回滚保护之前，恢复功能保持禁用。"
   }
 }

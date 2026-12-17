@@ -20,7 +20,7 @@ from app import on_shutdown, scheduler
 from app.db import GetDB
 from app.db.base import engine
 from app.db.models import (
-    Admin, Node, NodeInboundCounterSnapshot, NodeInboundPolicy, NodeInboundUsage, NodeOutboundUsage, NodeStatus, NodeUsage, NodeUserUsage, NodeUserUsageFraction, System, User,
+    Admin, Node, NodeInboundCounterSnapshot, InboundCoefficient, NodeInboundPolicy, NodeInboundUsage, NodeOutboundUsage, NodeStatus, NodeUsage, NodeUserUsage, NodeUserUsageFraction, System, User,
 )
 from app.node import node_manager
 from app.operation.admin_sync import enforce_admin_limits_now
@@ -886,7 +886,24 @@ async def _apply_pending_inbound_policy_node(node_id: int) -> bool:
     return False
 
 
+async def apply_pending_inbound_limits() -> None:
+    """Push a changed panel-wide inbound cap to every connected node; retried until all succeed."""
+    async with GetDB() as db:
+        pending = list((await db.execute(
+            select(InboundCoefficient.id).where(InboundCoefficient.sync_pending.is_(True))
+        )).scalars().all())
+        if not pending:
+            return
+        node_ids = list((await db.execute(select(Node.id).where(Node.status == NodeStatus.connected))).scalars().all())
+    results = [await _apply_pending_inbound_policy_node(node_id) for node_id in node_ids]
+    if all(results):
+        async with GetDB() as db:
+            await db.execute(update(InboundCoefficient).where(InboundCoefficient.id.in_(pending)).values(sync_pending=False))
+            await db.commit()
+
+
 async def reconcile_pending_inbound_policies() -> None:
+    await apply_pending_inbound_limits()
     async with GetDB() as db:
         result = await db.execute(
             select(NodeInboundPolicy.node_id).where(NodeInboundPolicy.sync_pending.is_(True)).distinct()
@@ -1011,6 +1028,23 @@ async def _store_inbound_counter_deltas(
 
             total_delta = up_delta + down_delta
             if total_delta > 0:
+                # Panel-wide cap: real bytes summed over every node.
+                await conn.execute(
+                    update(InboundCoefficient)
+                    .where(InboundCoefficient.inbound_tag == tag)
+                    .values(used_bytes=InboundCoefficient.used_bytes + total_delta)
+                )
+                crossed = await conn.execute(
+                    update(InboundCoefficient)
+                    .where(
+                        InboundCoefficient.inbound_tag == tag,
+                        InboundCoefficient.data_limit > 0,
+                        InboundCoefficient.used_bytes >= InboundCoefficient.data_limit,
+                        InboundCoefficient.limit_reached.is_(False),
+                    )
+                    .values(limit_reached=True, sync_pending=True)
+                )
+                quota_transition = quota_transition or crossed.rowcount == 1
                 policy_result = await conn.execute(
                     select(
                         NodeInboundPolicy.id,
@@ -1079,6 +1113,7 @@ async def record_inbound_usages() -> None:
                 quota_reached = await _store_inbound_counter_deltas(node_id, counters, observed_at)
                 if quota_reached:
                     await _apply_pending_inbound_policy_node(node_id)
+                    await apply_pending_inbound_limits()
             except Exception:
                 logger.exception("Failed to persist inbound counters for node %s", node_id)
     finally:
@@ -1297,7 +1332,12 @@ async def _inbound_usage_coefficients(node_id: int | None) -> dict[str, float]:
                     NodeInboundPolicy.usage_coefficient_override.is_(True),
                 )
             )).all()
-        coefficients = {tag: float(value) for tag, value in rows}
+            shared = (await db.execute(
+                select(InboundCoefficient.inbound_tag, InboundCoefficient.usage_coefficient)
+                .where(InboundCoefficient.usage_coefficient != 1.0)
+            )).all()
+        # Panel-wide multiplier first; a per-node override wins.
+        coefficients = {tag: float(value) for tag, value in [*shared, *rows]}
     except Exception:
         logger.exception("Failed to load per-inbound usage coefficients for node %s", node_id)
         if cached is not None:

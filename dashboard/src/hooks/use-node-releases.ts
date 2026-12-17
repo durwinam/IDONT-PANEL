@@ -13,10 +13,10 @@ interface NodeReleaseResult {
   hasUpdate: (currentVersion: string | null) => boolean
 }
 
-const VERSION_URL = 'https://raw.githubusercontent.com/durwinam/IDONT-NODE/main/IDONT_NODE_RELEASE'
+const VERSION_URL = 'https://raw.githubusercontent.com/durwinam/IDONT-NODE/main/PASARGUARDPRO_NODE_RELEASE'
 const REPO_URL = 'https://github.com/durwinam/IDONT-NODE'
 // Newest Node release this Panel build ships against.
-const MIN_NODE_VERSION = '0.2.2'
+const MIN_NODE_VERSION = '0.4.0'
 const CACHE_KEY = 'idont_node_release'
 const CACHE_DURATION = 10 * 60 * 1000
 

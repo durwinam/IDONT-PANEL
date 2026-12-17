@@ -47,7 +47,11 @@
       "week": "Weekly",
       "month": "Monthly",
       "year": "Yearly"
-    }
+    },
+    "durationDays": "{{count}} days",
+    "durationHours": "{{count}} hours",
+    "durationMinutes": "{{count}} minutes",
+    "durationSeconds": "{{count}} seconds"
   },
   "pasarguard": "IDONT PANEL",
   "dashboard": "Dashboard",
@@ -66,7 +70,16 @@
     "disabled": "Disabled",
     "on_hold": "On Hold"
   },
-  "statistics": "Statistics",
+  "statistics": {
+    "barChart": "Bar chart",
+    "customRange": "Custom Range",
+    "nodeWithId": "Node {{id}}",
+    "pieChart": "Pie chart",
+    "totalUsers": "Total",
+    "unassignedNode": "Unassigned Node",
+    "userCountDetails": "User Count Details",
+    "selectServer": "Select server"
+  },
   "selectAll": "Select All",
   "deselectAll": "Deselect All",
   "hosts": {
@@ -548,7 +561,8 @@
           "linux": "Linux",
           "appletv": "Apple TV",
           "androidtv": "Android TV"
-        }
+        },
+        "iconUrlPlaceholder": "https://..."
       },
       "resetToDefault": "Reset to Default",
       "resetToDefaultSuccess": "Subscription rules reset to default"
@@ -1103,7 +1117,9 @@
     "validityDays": "Account duration (days; 0 = unlimited)",
     "expiry": "Expiry",
     "createdBy": "Created by",
-    "parentBlocked": "Blocked by parent"
+    "parentBlocked": "Blocked by parent",
+    "missingId": "Admin ID is missing",
+    "selectedAdmins": "{{count}} admin(s) selected"
   },
   "apiKeys": {
     "title": "API Keys",
@@ -1331,7 +1347,9 @@
         "title": "Use next plan",
         "description": "Allow this role to configure auto-applied next plans."
       }
-    }
+    },
+    "duplicateFailed": "Failed to duplicate role",
+    "duplicateSuccess": "Role duplicated successfully"
   },
   "setup": {
     "createOwner": "Create owner",
@@ -1492,7 +1510,10 @@
     "noSearchResults": "No client templates match your search.",
     "default": "Default",
     "system": "System",
-    "defaultSystem": "Default System"
+    "defaultSystem": "Default System",
+    "contentRequired": "Content is required",
+    "invalidJson": "Invalid JSON",
+    "modalDescription": "Create or edit a client template and adjust its content."
   },
   "core.configuration": "Configuration",
   "core.generalErrorMessage": "Something went wrong, please check the configuration",
@@ -1715,7 +1736,8 @@
       "hKeepAlivePeriod": "Keep Alive Period",
       "downloadSettings": "Download Settings",
       "downloadSettingsInfo": "Select a host to use for download settings",
-      "selectDownloadSettings": "Select download settings host"
+      "selectDownloadSettings": "Select download settings host",
+      "defaultMode": "Use default"
     },
     "grpc": {
       "multiMode": "Multi Mode",
@@ -1755,7 +1777,8 @@
       "addHeader": "Add Header",
       "removeHeader": "Remove Header",
       "requestHeaders": "Request Headers",
-      "responseHeaders": "Response Headers"
+      "responseHeaders": "Response Headers",
+      "defaultHeader": "Inbound default"
     },
     "websocket": {
       "heartbeatPeriod": "Heartbeat Period"
@@ -1978,11 +2001,9 @@
       "emptyValue": "Empty value"
     },
     "advancedOptions": "Advanced Options",
-    "hos.info": "By default, if a request host is set in the XRAY configuration, it will be used. However, if needed, you can set a custom request host here.",
     "multiHost": "To set multiple addresses, separate them with , A random address will be selected each time.",
     "wildcard": "Use * to generate a random string (works for wildcard domains)",
     "path.info": "Set a path for host users, useful behind a reverse proxy.",
-    "port.nfo": "By default, the host uses the port declared in the inbound. You can set a custom port if traffic is redirected from a different port. For example, the server might redirect traffic from port 443 to your inbound's default port.",
     "proxyOutbound": {
       "info": "Additional outbound traffic (only in v2ray custom configuration)"
     },
@@ -2112,7 +2133,9 @@
     },
     "addressIpHelp": "A server IP address is enough. A domain, Host header, and SNI are optional unless required by the selected security mode.",
     "multiplier": "Host multiplier",
-    "multiplierInfo": "Saved separately for this host. The default value is 1."
+    "multiplierInfo": "Saved separately for this host. The default value is 1.",
+    "cipherSuites": "Cipher Suites",
+    "cipherSuitesPlaceholder": "e.g. TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256"
   },
   "inbound": "Inbound",
   "inbounds": "Inbounds",
@@ -2605,7 +2628,8 @@
       "protocols": "protocols",
       "viewIPs": "View IPs",
       "userNotFound": "User '{{username}}' not found or not online",
-      "errorLoadingIPs": "Error loading user IP addresses"
+      "errorLoadingIPs": "Error loading user IP addresses",
+      "showingFirst": "Showing first {{count}}"
     },
     "defaultTimeout": "Default Timeout",
     "internalTimeout": "Internal Timeout",
@@ -2766,7 +2790,8 @@
     "styleProTemplate": "PRO TEMPLATE",
     "styleProTemplateDescription": "Simple and clean, with a calm moving background and two color sets.",
     "styleVipTemplate": "VIP TEMPLATE",
-    "styleVipTemplateDescription": "Premium theme with a live network backdrop, opal cards and a signature loading screen."
+    "styleVipTemplateDescription": "Premium theme with a live network backdrop, opal cards and a signature loading screen.",
+    "toggle": "Toggle theme"
   },
   "coreConfigModal": {
     "addConfig": "Create Core Configuration",
@@ -2865,7 +2890,13 @@
     "shadowsocksPasswordGenerationFailed": "Failed to generate password",
     "discardChangesTitle": "Discard changes?",
     "discardChangesDescription": "Your unsaved kernel configuration changes will be lost if you close this editor.",
-    "scanRealityTarget": "Scan target"
+    "scanRealityTarget": "Scan target",
+    "generatingKeyPair": "Generating key pair...",
+    "generatingShortId": "Generating short ID...",
+    "genericError": "An error occurred",
+    "nameRequired": "Core name is required",
+    "wireguardKeyPairGenerated": "WireGuard key pair generated",
+    "wireguardKeyPairGenerationFailed": "Failed to generate WireGuard key pair"
   },
   "coreEditor": {
     "nameRequired": "Name is required",
@@ -2989,7 +3020,10 @@
       "streamSettingsJson": "Stream settings (JSON)",
       "curvePreferencesPlaceholder": "Select TLS curves (ECDHE)",
       "curvePreferencesHint": "Only documented Xray curve names can be added. Unsupported values from JSON are shown above and can be removed.",
-      "selectAlpnProtocols": "Select ALPN protocols"
+      "selectAlpnProtocols": "Select ALPN protocols",
+      "privateKey": "Private Key",
+      "realityTarget": "REALITY target",
+      "shortIds": "Short IDs"
     },
     "transportFields": {
       "acceptproxyprotocol": "Accept PROXY protocol",
@@ -3273,7 +3307,8 @@
         "path": "Path",
         "dest": "Destination (dest)",
         "xver0": "Off (0)",
-        "addRow": "Add fallback rule"
+        "addRow": "Add fallback rule",
+        "pathMustStartSlash": "Path must start with /."
       },
       "ech": {
         "sectionTitle": "ECH (Encrypted Client Hello)",
@@ -3474,7 +3509,8 @@
         "mldsa65VerifyInvalid": "ML-DSA-65 verify must be a 1952-byte URL-safe Base64 public key.",
         "mldsa65VerifyRequiresSeed": "ML-DSA-65 verify requires a matching seed on the server. Generate a pair or clear verify.",
         "mldsa65SeedReusesPrivateKey": "ML-DSA-65 seed must not be the same as the REALITY private key.",
-        "mldsa65PairMismatch": "ML-DSA-65 verify does not match the seed. Generate a new pair or paste matching values."
+        "mldsa65PairMismatch": "ML-DSA-65 verify does not match the seed. Generate a new pair or paste matching values.",
+        "realityXverRange": "REALITY xver must be a non-negative whole number."
       },
       "discardDraftTitle": "Discard new inbound?",
       "discardDraftDescription": "This inbound is not in the list yet. Close without adding it will discard your changes.",
@@ -3482,7 +3518,27 @@
       "discardEditTitle": "Discard changes?",
       "discardEditDescription": "Your modifications to this inbound will be lost if you close now.",
       "finishCurrentTitle": "Finish the current inbound first",
-      "finishCurrentDescription": "Add it to the list, or close the dialog and discard the draft, before starting another inbound."
+      "finishCurrentDescription": "Add it to the list, or close the dialog and discard the draft, before starting another inbound.",
+      "http": {
+        "addAccount": "Add account",
+        "allowTransparent": "Allow Transparent",
+        "noAccounts": "No accounts yet.",
+        "password": "Password",
+        "passwordEnabled": "Password",
+        "removeAccount": "Remove account",
+        "username": "Username"
+      },
+      "mixed": {
+        "addAccount": "Add account",
+        "ip": "IP",
+        "noAccounts": "No accounts yet.",
+        "password": "Password",
+        "passwordEnabled": "Password",
+        "removeAccount": "Remove account",
+        "udpEnabled": "Enable UDP",
+        "username": "Username"
+      },
+      "randomPort": "Generate random port"
     },
     "outbound": {
       "keepAtLeastOne": "At least one outbound is required.",
@@ -3557,7 +3613,15 @@
         "finalRulesTitle": "Final rules",
         "finalRulesHint": "Applied at Freedom’s final outbound stage. IP: one CIDR or geoip tag per line.",
         "addRule": "Add rule",
-        "removeRule": "Remove rule"
+        "removeRule": "Remove rule",
+        "noisePacketHint": "Packet content: rand:min-max, str:text or hex:bytes.",
+        "noiseRowLabel": "Noise {{index}}",
+        "ruleAction": "Action",
+        "ruleBlockDelay": "Block delay (ms)",
+        "ruleIpList": "IP / CIDR / geoip",
+        "ruleNetwork": "Network",
+        "rulePort": "Port",
+        "ruleRowLabel": "Rule {{index}}"
       },
       "blackhole": {
         "responseType": "Response",
@@ -3668,8 +3732,11 @@
         "methodRequired": "Cipher method is required.",
         "wireguardSecretRequired": "WireGuard secret key is required.",
         "inboundTagRequired": "Inbound tag is required for loopback.",
-        "requiredFieldsTitle": "Required fields missing"
-      }
+        "requiredFieldsTitle": "Required fields missing",
+        "reverseTagRequired": "Reverse outbound tag is required."
+      },
+      "reverseHint": "Configure a reverse proxy tag for this outbound.",
+      "reverseSection": "Reverse proxy"
     },
     "routing": {
       "outbound": "Outbound",
@@ -3712,7 +3779,8 @@
         "deduplicationHint": "Time window for ignoring duplicate events. Leave empty to disable.",
         "headers": "Headers",
         "headersEmpty": "No headers. Click + to add one."
-      }
+      },
+      "discardEditTitle": "Discard changes?"
     },
     "balancer": {
       "add": "Add balancer",
@@ -3762,6 +3830,9 @@
         "timeout": "Timeout",
         "sampling": "Sampling",
         "httpMethod": "HTTP method"
+      },
+      "validation": {
+        "selectorMinOne": "{{label}} must have at least one entry"
       }
     },
     "dns": {
@@ -3854,7 +3925,20 @@
       "addFromList": "Add from list…",
       "clearAll": "Clear all",
       "allSelected": "All selected",
-      "selectedTags": "Selected ({{count}})"
+      "selectedTags": "Selected ({{count}})",
+      "addCustomTag": "Add \"{{tag}}\"",
+      "addCustomTagShort": "Add tag",
+      "allMatchingAdded": "All matching tags are already selected.",
+      "apply": "Apply",
+      "customPlaceholder": "e.g. proxy-1",
+      "customTag": "Custom tag",
+      "customValueActive": "Custom value in use",
+      "noMatches": "No matching tags.",
+      "noProfileTags": "No tags from the profile. Add a custom tag below.",
+      "removeTag": "Remove {{tag}}",
+      "searchOrAdd": "Search tags or type to add…",
+      "searchTags": "Search or type a tag…",
+      "useSearchAsTag": "Use \"{{tag}}\""
     },
     "bulkRemove": {
       "title": "Remove selected entries",
@@ -3894,6 +3978,32 @@
       "other": "Other",
       "sniLabel": "SNI",
       "sniDiscovered": "discovered from IP"
+    },
+    "validation": {
+      "duplicateTagProfile": "Tag \"{{tag}}\" is already used in this profile."
+    },
+    "validationBlockedAction": "Fix validation errors before changing the profile.",
+    "validationMore": "…and {{rest}} more",
+    "providers": {
+      "warp": "Free Cloudflare exit, registered for you",
+      "nord": "Your NordVPN account over NordLynx",
+      "psiphon": "Psiphon client running on the node",
+      "add": "Add {{name}}",
+      "tag": "Tag",
+      "inbounds": "Inbounds to route here",
+      "noInbounds": "This core has no tagged inbounds yet.",
+      "token": "NordVPN access token",
+      "tokenHint": "Used once to fetch your key. It is not stored.",
+      "country": "Country",
+      "fastest": "Recommended",
+      "psiphonHint": "Install the node with --psiphon-config; nothing else to enter here.",
+      "tagTaken": "An outbound with this tag already exists.",
+      "added": "Outbound added. Save the core to apply it.",
+      "failed": "Could not add the outbound",
+      "submit": "Add outbound",
+      "noNode": "No connected node uses this core.",
+      "pingFailed": "Ping failed",
+      "noResult": "No result. Save the core first."
     }
   },
   "settings.cores.title": "Cores",
@@ -3933,7 +4043,9 @@
     "formHasErrors": "Please fix the form errors before submitting",
     "formInvalid": "Form is invalid. Please check all required fields.",
     "missingFields": "Please fill in the required fields: {{fields}}",
-    "invalidUuid": "Invalid UUID format"
+    "invalidUuid": "Invalid UUID format",
+    "invalid": "{{field}} is invalid",
+    "invalidField": "Invalid value for {{field}}"
   },
   "fields": {
     "username": "Username",
@@ -4076,7 +4188,8 @@
     "activeNextPlanTitle": "Activate User Next Plan",
     "activeNextPlanPrompt": "Are you sure you want to activate next plan for «{{name}}»?",
     "activeNextPlanSubmit": "Activate Next Plan",
-    "downloadStarted": "Download started"
+    "downloadStarted": "Download started",
+    "selectCustomRange": "Select custom range"
   },
   "setOwnerModal": {
     "title": "Set Owner",
@@ -4478,7 +4591,10 @@
     "realBytesHelp": "The cap counts actual Upload + Download bytes. Billing factors never change the real-byte cap.",
     "usageCoefficient": "User billing coefficient",
     "coefficientHelp": "The cap counts actual Upload + Download bytes. Billing factors never change the real-byte cap.",
-    "quotaRebaseNotice": "Inbound caps count real Upload + Download bytes. If this policy accumulated usage before this update, reset its usage once to establish a clean real-byte baseline; older totals may have included the previous billing coefficient."
+    "quotaRebaseNotice": "Inbound caps count real Upload + Download bytes. If this policy accumulated usage before this update, reset its usage once to establish a clean real-byte baseline; older totals may have included the previous billing coefficient.",
+    "coefficientInheritHelp": "Uses the Node factor until an Inbound override is enabled.",
+    "coefficientOverrideHelp": "This Inbound uses its own factor instead of the Node factor.",
+    "overrideNodeCoefficient": "Override Node factor"
   },
   "idontpanel": {
     "title": "Nodes",
@@ -4510,10 +4626,95 @@
   "permissionDenied": "Permission denied",
   "pasarguardPro": {
     "mtproto": "Telegram MTProto",
-    "loadError": "Could not load data"
+    "loadError": "Could not load data",
+    "noNodes": "No Nodes are configured yet.",
+    "permissionRequired": "Your admin role does not have permission to manage Node core services."
   },
   "sidebar": {
     "expand": "Expand sidebar",
     "collapse": "Collapse sidebar"
+  },
+  "release080": {
+    "restoreStepUpload": "Upload",
+    "restoreStepRestore": "Restore",
+    "restoreStepDone": "Done",
+    "restoreDrop": "Drop the backup file here",
+    "restoreDropHint": "or tap to choose a ZIP file",
+    "restoreChange": "tap to change file",
+    "restoreZipOnly": "Only ZIP files are accepted.",
+    "navStatistics": "Statistics",
+    "restoreTitle": "Restore backup",
+    "restoreDescription": "Upload an ITP-Backup or ITP-Migrator archive (ZIP). A safety backup of the current state is created first.",
+    "restoreSelectFile": "Choose backup file",
+    "restoreConfirmLabel": "Type RESTORE to confirm",
+    "restoreButton": "Start restore",
+    "restoreUploading": "Uploading and validating…",
+    "restoreStarted": "Restore started. The panel may be unavailable for a moment.",
+    "restoreRunning": "Restore in progress…",
+    "restoreDone": "Restore completed successfully.",
+    "restoreFailed": "Restore failed.",
+    "restoreWarning": "This replaces the current configuration, data and database with the backup contents.",
+    "hostHealth": "Host Health",
+    "hostHealthDescription": "On-demand ICMP, TCP and TLS checks for configured hosts. Each probe is limited to 10 seconds.",
+    "checkAll": "Check all hosts",
+    "checking": "Checking…",
+    "lastChecked": "Last checked",
+    "pressCheck": "Run a host check to see the latest results.",
+    "packetLoss": "Packet loss",
+    "systemHealth": "System Health",
+    "systemHealthDescription": "A lightweight overview of API, database and panel process health.",
+    "failed": "The operation failed",
+    "status": {
+      "ok": "Healthy",
+      "timeout": "Timed out",
+      "error": "Error",
+      "down": "Down",
+      "unknown": "Unknown",
+      "unavailable": "Unavailable",
+      "invalid": "Invalid",
+      "checked": "Checked"
+    },
+    "checks": {
+      "database": "Database",
+      "process": "Panel process",
+      "api": "API"
+    },
+    "allocatedTraffic": "Allocated traffic",
+    "createdUsers": "users",
+    "auditLog": "Audit Log",
+    "auditLogDescription": "Your five latest recorded administrative events.",
+    "noAuditEvents": "No audit events have been recorded yet.",
+    "backupRestore": "Backup & Restore",
+    "backupDescription": "Create a panel archive with the embedded ITP-Backup engine and download it in your browser.",
+    "createBackup": "Create & Download Backup",
+    "backupDownloadStarted": "Backup download started.",
+    "backupFailed": "Backup creation failed.",
+    "restoreNotReady": "Restore stays disabled until upload validation and rollback protection are fully wired."
+  },
+  "errors": {
+    "failedToLoad": "Failed to load data"
+  },
+  "clearFilters": "Clear filters",
+  "copyPrepareRetry": "Preparing configuration. Tap again to copy.",
+  "discard": "Discard",
+  "discardDesc": "You have unsaved edits. Leave without saving?",
+  "discardTitle": "Discard changes?",
+  "downloadSuccess": "Configuration opened in new tab",
+  "dragToReorder": "Drag to reorder",
+  "exitFullscreen": "Exit fullscreen",
+  "fullscreen": "Fullscreen",
+  "justNow": "Just now",
+  "language": {
+    "title": "Language"
+  },
+  "noSearchResults": "No results match your search.",
+  "nodeStatus": {
+    "connection": "Connection",
+    "title": "Status"
+  },
+  "select": "Select",
+  "submitting": "Submitting...",
+  "userTemplateModal": {
+    "description": "Configure user template settings."
   }
 }

@@ -17,6 +17,7 @@ import { useSystemVersion } from '@/hooks/use-system-version'
 import { cn } from '@/lib/utils'
 import { canReadResourcePage, hasPermission, hasScopeAll, isOwner } from '@/utils/rbac'
 import {
+  Activity,
   ArrowUpDown,
   Bell,
   BookOpen,
@@ -233,10 +234,19 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             },
           ]
         : []),
+      ...(canReadSystem
+        ? [
+            {
+              title: 'release080.systemHealth',
+              url: '/system-health',
+              icon: Activity,
+            },
+          ]
+        : []),
       ...(hasPermission(admin, 'nodes', 'stats')
         ? [
             {
-              title: 'statistics',
+              title: 'release080.navStatistics',
               url: '/statistics',
               icon: PieChart,
             },
@@ -250,6 +260,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               icon: ListTodo,
               items: [
                 { title: 'hostsTitle', url: '/hosts', icon: ListTodo },
+                { title: 'release080.hostHealth', url: '/hosts-health', icon: Network },
               ],
             },
           ]
@@ -396,6 +407,8 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                   url: '/settings/subscriptions',
                   icon: ListTodo,
                 },
+                ...(isOwner(admin) ? [{ title: 'release080.backupRestore', url: '/settings/backup', icon: Database }] : []),
+                ...(canReadSystem ? [{ title: 'release080.auditLog', url: '/settings/audit-log', icon: ShieldCheck }] : []),
                 {
                   title: 'settings.hwid.title',
                   url: '/settings/hwid',

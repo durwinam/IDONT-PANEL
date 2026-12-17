@@ -11,7 +11,6 @@ interface PageTransitionProps {
 }
 
 let mobileCache: boolean | null = null
-let motionCache: boolean | null = null
 
 const getMobile = () => {
   if (typeof window === 'undefined') return false
@@ -28,17 +27,8 @@ const getMobile = () => {
   return mobileCache
 }
 
-const getMotion = () => {
-  if (typeof window === 'undefined') return false
-  if (motionCache === null) {
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)')
-    motionCache = mq.matches
-    mq.addEventListener('change', e => {
-      motionCache = e.matches
-    })
-  }
-  return motionCache
-}
+// Panel animations intentionally ignore the OS "Reduce Motion" setting.
+const getMotion = () => false
 
 const isTab = (a: string, b: string) => (a.startsWith('/settings') && b.startsWith('/settings')) || (a.startsWith('/nodes') && b.startsWith('/nodes'))
 

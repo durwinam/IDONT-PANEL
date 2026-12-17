@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { useTranslation } from 'react-i18next'
 
 import { Button } from '@/components/ui/button'
+import { VariablesPopover } from '@/components/ui/variables-popover'
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
 import {
@@ -185,7 +186,7 @@ export default function PersonalHostsDialog({ open: controlledOpen, onOpenChange
               {drafts.map((host, index) => (
                 <div key={host.host_id} className="grid grid-cols-1 items-center gap-3 rounded-xl border p-3 sm:grid-cols-[minmax(0,1fr)_88px_72px]">
                   <div className="min-w-0 space-y-1">
-                    <label className="text-xs text-muted-foreground">{t('personalHosts.displayName')}</label>
+                    <label className="flex items-center gap-1.5 text-xs text-muted-foreground">{t('personalHosts.displayName')}<VariablesPopover includeProtocolTransport /></label>
                     <Input
                       value={host.draftRemark}
                       maxLength={256}

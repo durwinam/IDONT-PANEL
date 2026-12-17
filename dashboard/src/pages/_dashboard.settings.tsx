@@ -3,7 +3,7 @@ import { useAdmin } from '@/hooks/use-admin'
 import { cn } from '@/lib/utils'
 import { getGetGeneralSettingsQueryKey, getGetSettingsQueryKey, useGetSettings, useModifySettings } from '@/service/api'
 import { useQueryClient } from '@tanstack/react-query'
-import { Bell, Database, Fingerprint, ListTodo, LucideIcon, Network, Palette, Send, Settings as SettingsIcon, Webhook } from 'lucide-react'
+import { Bell, Database, Fingerprint, ListTodo, LucideIcon, Network, Palette, Send, Settings as SettingsIcon, ShieldCheck, Webhook } from 'lucide-react'
 import { createContext, useCallback, useContext, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router'
@@ -42,6 +42,8 @@ const allTabs: Tab[] = [
   { id: 'branding', label: 'settings.subscriptionBranding.title', icon: Palette, url: '/settings/branding' },
   { id: 'notifications', label: 'settings.notifications.title', icon: Bell, url: '/settings/notifications' },
   { id: 'subscriptions', label: 'settings.subscriptions.title', icon: ListTodo, url: '/settings/subscriptions' },
+  { id: 'backup', label: 'release080.backupRestore', icon: Database, url: '/settings/backup' },
+  { id: 'audit', label: 'release080.auditLog', icon: ShieldCheck, url: '/settings/audit-log' },
   { id: 'hwid', label: 'settings.hwid.title', icon: Fingerprint, url: '/settings/hwid' },
   { id: 'telegram', label: 'settings.telegram.title', icon: Send, url: '/settings/telegram' },
   { id: 'webhook', label: 'settings.webhook.title', icon: Webhook, url: '/settings/webhook' },
@@ -62,6 +64,8 @@ export default function Settings() {
     if (tab.id === 'network') return isOwner(admin)
     if (tab.id === 'branding') return !isOwner(admin)
     if (tab.id === 'general') return canReadGeneral
+    if (tab.id === 'backup') return isOwner(admin)
+    if (tab.id === 'audit') return hasPermission(admin, 'system', 'read')
     return canReadSettings
   })
 
@@ -225,7 +229,7 @@ export default function Settings() {
   return (
     <SettingsContext.Provider value={settingsContextValue}>
       <div className="flex w-full flex-col items-start gap-0">
-        <PageHeader title={t(`settings.${activeTab}.title`)} description="manageSettings" />
+        <PageHeader title={activeTab === 'backup' ? t('release080.backupRestore') : activeTab === 'audit' ? t('release080.auditLog') : t(`settings.${activeTab}.title`)} description="manageSettings" />
 
         <div className="relative w-full">
           <div className="flex">

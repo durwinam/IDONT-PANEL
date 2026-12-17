@@ -241,6 +241,23 @@ class AdminLoginHistory(Base, CreatedAtUTCMixin):
     browser: Mapped[str] = mapped_column(String(128), default="Unknown")
 
 
+class AdminAuditLog(Base, CreatedAtUTCMixin):
+    """Security/audit events. Actor identity is snapshotted so history survives admin deletion."""
+    __tablename__ = "admin_audit_logs"
+    __table_args__ = (
+        Index("ix_admin_audit_logs_admin_created", "admin_id", "created_at"),
+        Index("ix_admin_audit_logs_created", "created_at"),
+    )
+    action: Mapped[str] = mapped_column(String(96), nullable=False)
+    admin_id: Mapped[int | None] = fk_id_column("admins.id", ondelete="SET NULL", default=None, nullable=True)
+    admin_username: Mapped[str] = mapped_column(String(34), default="system", nullable=False)
+    resource_type: Mapped[str] = mapped_column(String(64), default="system", nullable=False)
+    resource_id: Mapped[str | None] = mapped_column(String(128), default=None)
+    details: Mapped[dict[str, Any] | None] = mapped_column(PostgresJSONB, default=None)
+    ip_address: Mapped[str] = mapped_column(String(45), default="Unknown", nullable=False)
+    success: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
+
+
 class AdminPasskey(Base, IdMixin):
     __tablename__ = "admin_passkeys"
     admin_id: Mapped[int] = fk_id_column("admins.id", ondelete="CASCADE")
@@ -949,6 +966,18 @@ class NodeInboundUsage(Base, IdMixin):
     inbound_tag: Mapped[str] = mapped_column(CaseSensitiveString(256))
     uplink: Mapped[int] = mapped_column(BigInteger, default=0)
     downlink: Mapped[int] = mapped_column(BigInteger, default=0)
+
+
+class InboundCoefficient(Base, IdMixin):
+    """Panel-wide traffic multiplier for an inbound tag."""
+
+    __tablename__ = "inbound_coefficients"
+    inbound_tag: Mapped[str] = mapped_column(CaseSensitiveString(256), unique=True)
+    usage_coefficient: Mapped[float] = mapped_column(Float, default=1.0, server_default="1.0")
+    data_limit: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")  # bytes, 0 = unlimited
+    used_bytes: Mapped[int] = mapped_column(BigInteger, default=0, server_default="0")
+    limit_reached: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
+    sync_pending: Mapped[bool] = mapped_column(Boolean, default=False, server_default="0")
 
 
 class NodeInboundCounterSnapshot(Base, IdMixin):

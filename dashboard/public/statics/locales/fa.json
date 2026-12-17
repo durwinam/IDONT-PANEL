@@ -43,7 +43,15 @@
       "week": "هفتگی",
       "month": "ماهانه",
       "year": "سالانه"
-    }
+    },
+    "durationDays_one": "{{count}} روز",
+    "durationDays_other": "{{count}} روز",
+    "durationHours_one": "{{count}} ساعت",
+    "durationHours_other": "{{count}} ساعت",
+    "durationMinutes_one": "{{count}} دقیقه",
+    "durationMinutes_other": "{{count}} دقیقه",
+    "durationSeconds_one": "{{count}} ثانیه",
+    "durationSeconds_other": "{{count}} ثانیه"
   },
   "pasarguard": "آیدونت پنل",
   "dashboard": "داشبورد",
@@ -62,7 +70,16 @@
     "disabled": "غیرفعال",
     "on_hold": "در انتظار اتصال"
   },
-  "statistics": "آمار",
+  "statistics": {
+    "barChart": "نمودار میله‌ای",
+    "customRange": "بازهٔ سفارشی",
+    "nodeWithId": "نود {{id}}",
+    "pieChart": "نمودار دایره‌ای",
+    "totalUsers": "مجموع",
+    "unassignedNode": "نود تخصیص‌نیافته",
+    "userCountDetails": "جزئیات تعداد کاربران",
+    "selectServer": "انتخاب سرور"
+  },
   "selectAll": "انتخاب همه",
   "deselectAll": "لغو انتخاب همه",
   "modifying": "در حال ویرایش...",
@@ -200,7 +217,14 @@
         "addHeader": "افزودن هدر",
         "headerName": "نام هدر",
         "headerValue": "مقدار هدر",
-        "noHeaders": "هیچ هدر پاسخی پیکربندی نشده است. هدرها را اضافه کنید تا هدرهای HTTP سفارشی در پاسخ‌های اشتراک قرار گیرند."
+        "noHeaders": "هیچ هدر پاسخی پیکربندی نشده است. هدرها را اضافه کنید تا هدرهای HTTP سفارشی در پاسخ‌های اشتراک قرار گیرند.",
+        "placement": {
+          "title": "محل قرارگیری هدرها",
+          "description": "انتخاب کنید این هدرها به‌صورت هدر واقعی HTTP ارسال شوند یا به‌صورت خطوط توضیح در محتوا قرار بگیرند.",
+          "header": "هدر HTTP (پیش‌فرض)",
+          "bodyStart": "ابتدای محتوا",
+          "bodyEnd": "انتهای محتوا"
+        }
       },
       "customVariables": {
         "title": "متغیرهای سفارشی",
@@ -307,10 +331,13 @@
           "linux": "لینوکس",
           "appletv": "Apple TV",
           "androidtv": "Android TV"
-        }
+        },
+        "iconUrlPlaceholder": "https://...",
+        "descriptionDescription": "توضیحات چندزبانهٔ برنامه"
       },
       "resetToDefault": "بازگشت به پیش‌فرض",
-      "resetToDefaultSuccess": "قوانین اشتراک به پیش‌فرض بازنشانی شد"
+      "resetToDefaultSuccess": "قوانین اشتراک به پیش‌فرض بازنشانی شد",
+      "saveFailed": "ذخیرهٔ تنظیمات اشتراک ناموفق بود"
     },
     "hwid": {
       "title": "شناسه سخت‌افزار",
@@ -897,7 +924,9 @@
     "validityDays": "مدت حساب (روز؛ صفر = نامحدود)",
     "expiry": "انقضا",
     "createdBy": "ایجادکننده",
-    "parentBlocked": "به‌دلیل مسدودشدن ادمین بالادست مسدود است"
+    "parentBlocked": "به‌دلیل مسدودشدن ادمین بالادست مسدود است",
+    "missingId": "شناسهٔ ادمین یافت نشد",
+    "selectedAdmins": "{{count}} ادمین انتخاب شده"
   },
   "apiKeys": {
     "title": "کلیدهای API",
@@ -1125,7 +1154,9 @@
         "title": "استفاده از پلن بعدی",
         "description": "اجازه پیکربندی پلن بعدی برای اعمال خودکار."
       }
-    }
+    },
+    "duplicateFailed": "کپی نقش ناموفق بود",
+    "duplicateSuccess": "نقش با موفقیت کپی شد"
   },
   "setup": {
     "createOwner": "ایجاد مالک",
@@ -1285,7 +1316,10 @@
     "noSearchResults": "هیچ قالب کلاینتی با جستجوی شما مطابقت ندارد.",
     "default": "پیش‌فرض",
     "system": "سیستم",
-    "defaultSystem": "پیش‌فرض سیستم"
+    "defaultSystem": "پیش‌فرض سیستم",
+    "contentRequired": "محتوا الزامی است",
+    "invalidJson": "JSON نامعتبر است",
+    "modalDescription": "قالب کلاینت را ایجاد یا ویرایش کنید و محتوای آن را تنظیم کنید."
   },
   "core.configuration": "پیکربندی",
   "core.generalErrorMessage": "مشکلی پیش آمده، لطفا پیکربندی را بررسی کنید",
@@ -1492,7 +1526,8 @@
       "hKeepAlivePeriod": "دوره نگهداری اتصال",
       "downloadSettings": "تنظیمات دانلود",
       "downloadSettingsInfo": "انتخاب هاست برای تنظیمات دانلود",
-      "selectDownloadSettings": "انتخاب هاست تنظیمات دانلود"
+      "selectDownloadSettings": "انتخاب هاست تنظیمات دانلود",
+      "defaultMode": "استفاده از پیش‌فرض"
     },
     "grpc": {
       "multiMode": "حالت چندگانه",
@@ -1532,7 +1567,8 @@
       "addHeader": "افزودن هدر",
       "removeHeader": "حذف هدر",
       "requestHeaders": "هدرهای درخواست",
-      "responseHeaders": "هدرهای پاسخ"
+      "responseHeaders": "هدرهای پاسخ",
+      "defaultHeader": "پیش‌فرض اینباند"
     },
     "websocket": {
       "heartbeatPeriod": "دوره ضربان قلب"
@@ -1877,7 +1913,16 @@
     },
     "addressIpHelp": "وارد کردن IP سرور کافی است؛ دامنه، Host و SNI اختیاری‌اند مگر اینکه حالت امنیتی انتخاب‌شده به آن‌ها نیاز داشته باشد.",
     "multiplier": "ضریب هاست",
-    "multiplierInfo": "این ضریب فقط برای همین هاست ذخیره می‌شود. مقدار پیش‌فرض ۱ است."
+    "multiplierInfo": "این ضریب فقط برای همین هاست ذخیره می‌شود. مقدار پیش‌فرض ۱ است.",
+    "cipherSuites": "مجموعه‌رمزها",
+    "cipherSuitesPlaceholder": "مثلاً TLS_AES_128_GCM_SHA256:TLS_CHACHA20_POLY1305_SHA256",
+    "nextPlanAddRemainingTraffic": "افزودن ترافیک باقی‌مانده",
+    "nextPlanDataLimit": "حجم (گیگابایت)",
+    "nextPlanExpire": "انقضا (روز)",
+    "nextPlanTemplateId": "شناسهٔ قالب",
+    "nextPlanTitle": "پلن بعدی",
+    "wildcard": "برای تولید رشتهٔ تصادفی از * استفاده کنید (برای دامنه‌های وایلدکارت)",
+    "multiHost": "برای تنظیم چند آدرس، آن‌ها را با , جدا کنید. هر بار یک آدرس تصادفی انتخاب می‌شود."
   },
   "inbound": "ورودی",
   "inbounds": "ورودی‌ها",
@@ -2184,7 +2229,8 @@
     "priorityUpdateError": "به روزرسانی هاست‌ها با شکست مواجه شد",
     "noHosts": "هیچ هاستی پیکربندی نشده",
     "noHostsDescription": "با ایجاد اولین پیکربندی هاست شروع کنید.",
-    "noSearchResults": "هیچ هاستی با معیارهای جستجوی شما مطابقت ندارد. لطفاً عبارات جستجوی خود را تغییر دهید."
+    "noSearchResults": "هیچ هاستی با معیارهای جستجوی شما مطابقت ندارد. لطفاً عبارات جستجوی خود را تغییر دهید.",
+    "noFilteredResults": "نودی یافت نشد"
   },
   "usersTable.sortByExpire": "مرتب‌سازی بر اساس زمان انقضا",
   "group": {
@@ -2323,7 +2369,8 @@
       "protocols": "پروتکل",
       "viewIPs": "مشاهده IP ‌ها",
       "userNotFound": "کاربر '{{username}}' یافت نشد یا آنلاین نیست",
-      "errorLoadingIPs": "خطا در بارگذاری آدرس‌های IP کاربر"
+      "errorLoadingIPs": "خطا در بارگذاری آدرس‌های IP کاربر",
+      "showingFirst": "نمایش {{count}} مورد اول"
     },
     "defaultTimeout": "مهلت پیش‌فرض",
     "internalTimeout": "مهلت اینترنال",
@@ -2651,7 +2698,8 @@
     "styleProTemplate": "PRO TEMPLATE",
     "styleProTemplateDescription": "ساده و حرفه‌ای با پس‌زمینه متحرک آرام و دو ترکیب رنگ.",
     "styleVipTemplate": "VIP TEMPLATE",
-    "styleVipTemplateDescription": "تم اختصاصی پرمیوم با پس‌زمینه زنده شبکه، کارت‌های اوپال و لودینگ ویژه."
+    "styleVipTemplateDescription": "تم اختصاصی پرمیوم با پس‌زمینه زنده شبکه، کارت‌های اوپال و لودینگ ویژه.",
+    "toggle": "تغییر پوسته"
   },
   "coreConfigModal": {
     "addConfig": "افزودن پیکربندی هسته",
@@ -2750,7 +2798,13 @@
     "shadowsocksPasswordGenerationFailed": "تولید رمز عبور ناموفق بود",
     "discardChangesTitle": "لغو تغییرات؟",
     "discardChangesDescription": "اگر این ویرایشگر را ببندید، تغییرات ذخیره‌نشدهٔ پیکربندی هسته از بین خواهد رفت.",
-    "scanRealityTarget": "اسکن هدف"
+    "scanRealityTarget": "اسکن هدف",
+    "generatingKeyPair": "در حال تولید جفت‌کلید...",
+    "generatingShortId": "در حال تولید Short ID...",
+    "genericError": "خطایی رخ داد",
+    "nameRequired": "نام هسته الزامی است",
+    "wireguardKeyPairGenerated": "جفت‌کلید WireGuard ساخته شد",
+    "wireguardKeyPairGenerationFailed": "ساخت جفت‌کلید WireGuard ناموفق بود"
   },
   "coreEditor": {
     "nameRequired": "نام الزامی است",
@@ -2873,7 +2927,10 @@
       "streamSettingsJson": "تنظیمات استریم (JSON)",
       "curvePreferencesPlaceholder": "انتخاب منحنی‌های TLS (ECDHE)",
       "curvePreferencesHint": "فقط نام‌های منحنی مستندشدهٔ Xray قابل افزودن‌اند. مقادیر نامعتبر از JSON بالا نشان داده می‌شوند و می‌توان حذفشان کرد.",
-      "selectAlpnProtocols": "انتخاب پروتکل‌های ALPN"
+      "selectAlpnProtocols": "انتخاب پروتکل‌های ALPN",
+      "privateKey": "کلید خصوصی",
+      "realityTarget": "مقصد REALITY",
+      "shortIds": "شناسه‌های کوتاه"
     },
     "transportFields": {
       "acceptproxyprotocol": "پذیرش پروتکل PROXY",
@@ -3146,18 +3203,6 @@
       "securityAdvanced": {
         "title": "جزئیات امنیت"
       },
-      "tlsFallbacks": {
-        "title": "پشتیبان‌های TLS",
-        "hint": "برای VLESS یا Trojan با TCP و TLS. هر قانون به dest نیاز دارد؛ SNI، ALPN و مسیر اختیاری‌اند.",
-        "rowLabel": "قانون {{index}}",
-        "remove": "حذف قانون",
-        "name": "SNI (نام)",
-        "alpn": "ALPN",
-        "path": "مسیر",
-        "dest": "مقصد (dest)",
-        "xver0": "خاموش (0)",
-        "addRow": "افزودن قانون fallback"
-      },
       "ech": {
         "sectionTitle": "ECH (Client Hello رمزنگاری‌شده)",
         "sectionHint": "کلیدهای سرور ECH، فهرست پیکربندی و رفتار force-query را تنظیم کنید. تولید، مطابق گزینهٔ استفاده، مادهٔ کلید را پر می‌کند.",
@@ -3357,7 +3402,8 @@
         "mldsa65VerifyInvalid": "Verify مربوط به ML-DSA-65 باید کلید عمومی Base64 URL-safe به‌طول ۱۹۵۲ بایت باشد.",
         "mldsa65VerifyRequiresSeed": "Verify مربوط به ML-DSA-65 به seed هم‌خوان در سرور نیاز دارد. جفت را تولید کنید یا Verify را پاک کنید.",
         "mldsa65SeedReusesPrivateKey": "Seed مربوط به ML-DSA-65 نباید با کلید خصوصی REALITY یکی باشد.",
-        "mldsa65PairMismatch": "Verify مربوط به ML-DSA-65 با seed هم‌خوان نیست. جفت جدید تولید کنید یا مقادیر هم‌خوان وارد کنید."
+        "mldsa65PairMismatch": "Verify مربوط به ML-DSA-65 با seed هم‌خوان نیست. جفت جدید تولید کنید یا مقادیر هم‌خوان وارد کنید.",
+        "realityXverRange": "مقدار xver در REALITY باید عدد صحیح نامنفی باشد."
       },
       "discardDraftTitle": "ورودی جدید را دور بیندازید؟",
       "discardDraftDescription": "این ورودی هنوز در فهرست نیست. بستن بدون افزودن، تغییرات را دور می‌اندازد.",
@@ -3366,7 +3412,40 @@
       "discardEditDescription": "اگر اکنون ببندید، تغییرات شما روی این ورودی از بین می‌رود.",
       "finishCurrentTitle": "ابتدا ورودی فعلی را تمام کنید",
       "finishCurrentDescription": "آن را به فهرست اضافه کنید، یا دیالوگ را ببندید و پیش‌نویس را دور بیندازید، قبل از شروع ورودی دیگر.",
-      "keepAtLeastOne": "حداقل یک اینباند لازم است."
+      "keepAtLeastOne": "حداقل یک اینباند لازم است.",
+      "fallbacks": {
+        "pathMustStartSlash": "مسیر باید با / شروع شود.",
+        "title": "فال‌بک‌ها",
+        "hint": "برای اینباندهای VLESS یا Trojan با TCP. Xray ترافیک منطبق را به dest (پورت، host:port یا مسیر سوکت یونیکس) هدایت می‌کند.",
+        "rowLabel": "قانون {{index}}",
+        "remove": "حذف قانون",
+        "name": "SNI (نام)",
+        "alpn": "ALPN",
+        "path": "مسیر",
+        "dest": "مقصد (dest)",
+        "xver0": "خاموش (0)",
+        "addRow": "افزودن قانون فال‌بک"
+      },
+      "http": {
+        "addAccount": "افزودن حساب",
+        "allowTransparent": "اجازهٔ حالت شفاف",
+        "noAccounts": "هنوز حسابی وجود ندارد.",
+        "password": "گذرواژه",
+        "passwordEnabled": "گذرواژه",
+        "removeAccount": "حذف حساب",
+        "username": "نام کاربری"
+      },
+      "mixed": {
+        "addAccount": "افزودن حساب",
+        "ip": "IP",
+        "noAccounts": "هنوز حسابی وجود ندارد.",
+        "password": "گذرواژه",
+        "passwordEnabled": "گذرواژه",
+        "removeAccount": "حذف حساب",
+        "udpEnabled": "فعال‌سازی UDP",
+        "username": "نام کاربری"
+      },
+      "randomPort": "ساخت پورت تصادفی"
     },
     "outbound": {
       "add": "افزودن خروجی",
@@ -3411,7 +3490,15 @@
         "finalRulesTitle": "قوانین نهایی",
         "finalRulesHint": "در مرحله نهایی Freedom اعمال می‌شود. IP: هر خط یک CIDR یا برچسب geoip.",
         "addRule": "افزودن قانون",
-        "removeRule": "حذف قانون"
+        "removeRule": "حذف قانون",
+        "noisePacketHint": "محتوای بسته: rand:min-max، str:متن یا hex:بایت‌ها.",
+        "noiseRowLabel": "نویز {{index}}",
+        "ruleAction": "عملیات",
+        "ruleBlockDelay": "تأخیر مسدودسازی (میلی‌ثانیه)",
+        "ruleIpList": "IP / CIDR / geoip",
+        "ruleNetwork": "شبکه",
+        "rulePort": "پورت",
+        "ruleRowLabel": "قانون {{index}}"
       },
       "blackhole": {
         "responseType": "پاسخ",
@@ -3551,8 +3638,12 @@
         "methodRequired": "روش رمزنگاری الزامی است.",
         "wireguardSecretRequired": "کلید خصوصی وایرگارد الزامی است.",
         "inboundTagRequired": "برچسب ورودی برای loopback الزامی است.",
-        "requiredFieldsTitle": "فیلدهای الزامی خالی هستند"
-      }
+        "requiredFieldsTitle": "فیلدهای الزامی خالی هستند",
+        "reverseTagRequired": "تگ خروجی معکوس الزامی است."
+      },
+      "reverseHint": "یک تگ پراکسی معکوس برای این خروجی تنظیم کنید.",
+      "reverseSection": "پراکسی معکوس",
+      "formatJson": "قالب‌بندی"
     },
     "routing": {
       "outbound": "خروجی",
@@ -3595,7 +3686,8 @@
         "deduplicationHint": "بازه زمانی برای نادیده‌گرفتن رویدادهای تکراری. برای غیرفعال‌سازی خالی بگذارید.",
         "headers": "هدرها",
         "headersEmpty": "هدری وجود ندارد. برای افزودن روی + کلیک کنید."
-      }
+      },
+      "discardEditTitle": "تغییرات لغو شود؟"
     },
     "balancer": {
       "add": "افزودن متعادل‌کننده",
@@ -3645,6 +3737,9 @@
         "timeout": "مهلت زمانی",
         "sampling": "نمونه‌برداری",
         "httpMethod": "روش HTTP"
+      },
+      "validation": {
+        "selectorMinOne": "«{{label}}» باید حداقل یک مورد داشته باشد"
       }
     },
     "dns": {
@@ -3737,7 +3832,20 @@
       "addFromList": "افزودن از فهرست…",
       "clearAll": "پاک‌کردن همه",
       "allSelected": "همه انتخاب شدند",
-      "selectedTags": "انتخاب‌شده ({{count}})"
+      "selectedTags": "انتخاب‌شده ({{count}})",
+      "addCustomTag": "افزودن «{{tag}}»",
+      "addCustomTagShort": "افزودن تگ",
+      "allMatchingAdded": "همهٔ تگ‌های منطبق قبلاً انتخاب شده‌اند.",
+      "apply": "اعمال",
+      "customPlaceholder": "مثلاً proxy-1",
+      "customTag": "تگ سفارشی",
+      "customValueActive": "مقدار سفارشی فعال است",
+      "noMatches": "تگ منطبقی یافت نشد.",
+      "noProfileTags": "تگی از پروفایل وجود ندارد. یک تگ سفارشی در پایین اضافه کنید.",
+      "removeTag": "حذف {{tag}}",
+      "searchOrAdd": "جستجوی تگ یا تایپ برای افزودن…",
+      "searchTags": "جستجو یا تایپ تگ…",
+      "useSearchAsTag": "استفاده از «{{tag}}»"
     },
     "bulkRemove": {
       "title": "حذف موارد انتخاب‌شده",
@@ -3777,6 +3885,33 @@
       "other": "سایر",
       "sniLabel": "SNI",
       "sniDiscovered": "کشف‌شده از IP"
+    },
+    "validation": {
+      "duplicateTagProfile": "تگ «{{tag}}» قبلاً در این پروفایل استفاده شده است."
+    },
+    "validationBlockedAction": "قبل از تغییر پروفایل، خطاهای اعتبارسنجی را برطرف کنید.",
+    "validationMore": "…و {{rest}} مورد دیگر",
+    "minRowsBlocked": "با این کار تعداد زیادی مورد حذف می‌شود.",
+    "providers": {
+      "warp": "خروجی رایگان Cloudflare، ثبت‌نام خودکار",
+      "nord": "حساب NordVPN شما با NordLynx",
+      "psiphon": "کلاینت سایفون روی خود نود",
+      "add": "افزودن {{name}}",
+      "tag": "تگ",
+      "inbounds": "اینباندهایی که به این خروجی بروند",
+      "noInbounds": "این هسته هنوز اینباند تگ‌دار ندارد.",
+      "token": "اکسس توکن NordVPN",
+      "tokenHint": "فقط یک بار برای گرفتن کلید استفاده می‌شود و ذخیره نمی‌شود.",
+      "country": "کشور",
+      "fastest": "پیشنهادی",
+      "psiphonHint": "نود را با گزینه‌ی ‎--psiphon-config نصب کنید؛ اینجا چیزی لازم نیست وارد کنید.",
+      "tagTaken": "خروجی با این تگ از قبل وجود دارد.",
+      "added": "خروجی اضافه شد. برای اعمال، هسته را ذخیره کنید.",
+      "failed": "افزودن خروجی انجام نشد",
+      "submit": "افزودن خروجی",
+      "noNode": "هیچ نود متصلی از این هسته استفاده نمی‌کند.",
+      "pingFailed": "پینگ انجام نشد",
+      "noResult": "نتیجه‌ای نیست. اول هسته را ذخیره کنید."
     }
   },
   "settings.cores.title": "هسته‌ها",
@@ -3825,7 +3960,9 @@
     "formHasErrors": "لطفاً خطاهای فرم را قبل از ارسال برطرف کنید",
     "formInvalid": "فرم نامعتبر است. لطفاً تمام فیلدهای الزامی را بررسی کنید.",
     "missingFields": "لطفاً فیلدهای الزامی زیر را پر کنید: {{fields}}",
-    "invalidUuid": "قالب UUID نامعتبر است"
+    "invalidUuid": "قالب UUID نامعتبر است",
+    "invalid": "{{field}} نامعتبر است",
+    "invalidField": "مقدار نامعتبر برای {{field}}"
   },
   "fields": {
     "username": "نام کاربری",
@@ -3897,7 +4034,15 @@
     "proxySettings": {
       "allGenerated": "همه اطلاعات پروکسی دوباره ساخته شد"
     },
-    "templatePermissionRequired": "انتخاب قالب نیازمند دسترسی انتخاب قالب کاربر برای این نقش است."
+    "templatePermissionRequired": "انتخاب قالب نیازمند دسترسی انتخاب قالب کاربر برای این نقش است.",
+    "autoDeleteInDays": "حذف خودکار پس از (روز)",
+    "dataLimitResetStrategy": "استراتژی بازنشانی حجم",
+    "expire": "تاریخ انقضا",
+    "groups": "گروه‌ها",
+    "nextPlan": "پلن بعدی",
+    "onHoldTimeout": "مهلت حالت انتظار",
+    "status": "وضعیت",
+    "username": "نام کاربری"
   },
   "userSettings": {
     "subscriptionUrlCopied": "لینک اشتراک در کلیپ‌بورد کپی شد"
@@ -4024,7 +4169,8 @@
     "activeNextPlanTitle": "فعال‌سازی پلن بعدی کاربر",
     "activeNextPlanPrompt": "آیا مطمئن هستید که می‌خواهید پلن بعدی را برای «{{name}}» فعال کنید؟",
     "activeNextPlanSubmit": "فعال‌سازی پلن بعدی",
-    "downloadStarted": "دانلود شروع شد"
+    "downloadStarted": "دانلود شروع شد",
+    "selectCustomRange": "انتخاب بازهٔ سفارشی"
   },
   "setOwnerModal": {
     "title": "تعیین مالک",
@@ -4458,7 +4604,10 @@
     "realBytesHelp": "سقف بر اساس حجم واقعی آپلود و دانلود محاسبه می‌شود؛ ضریب صورتحساب روی سقف واقعی اثر ندارد.",
     "usageCoefficient": "ضریب مصرف کاربران (صورتحساب)",
     "coefficientHelp": "سقف بر اساس حجم واقعی آپلود و دانلود محاسبه می‌شود؛ ضریب صورتحساب روی سقف واقعی اثر ندارد.",
-    "quotaRebaseNotice": "سقف Inbound فقط بر اساس بایت واقعی آپلود و دانلود محاسبه می‌شود. اگر این ورودی پیش از این به‌روزرسانی مصرف داشته، یک‌بار مصرف آن را صفر کنید تا مبنای محاسبه واقعی از نو شروع شود؛ مقدار قبلی ممکن است شامل ضریب صورتحساب باشد."
+    "quotaRebaseNotice": "سقف Inbound فقط بر اساس بایت واقعی آپلود و دانلود محاسبه می‌شود. اگر این ورودی پیش از این به‌روزرسانی مصرف داشته، یک‌بار مصرف آن را صفر کنید تا مبنای محاسبه واقعی از نو شروع شود؛ مقدار قبلی ممکن است شامل ضریب صورتحساب باشد.",
+    "coefficientInheritHelp": "تا زمانی که جایگزینی اینباند فعال نشود، از ضریب نود استفاده می‌شود.",
+    "coefficientOverrideHelp": "این اینباند به‌جای ضریب نود از ضریب خودش استفاده می‌کند.",
+    "overrideNodeCoefficient": "جایگزینی ضریب نود"
   },
   "idontpanel": {
     "title": "گره‌ها (Nodes)",
@@ -4490,10 +4639,97 @@
   "permissionDenied": "دسترسی مجاز نیست",
   "pasarguardPro": {
     "mtproto": "پروکسی MTProto تلگرام",
-    "loadError": "بارگذاری اطلاعات ناموفق بود"
+    "loadError": "بارگذاری اطلاعات ناموفق بود",
+    "noNodes": "هنوز نودی پیکربندی نشده است.",
+    "permissionRequired": "نقش ادمین شما اجازهٔ مدیریت سرویس‌های هستهٔ نود را ندارد."
   },
   "sidebar": {
     "expand": "باز کردن منو",
     "collapse": "بستن منو"
-  }
+  },
+  "release080": {
+    "restoreStepUpload": "آپلود",
+    "restoreStepRestore": "ریستور",
+    "restoreStepDone": "پایان",
+    "restoreDrop": "فایل بکاپ را اینجا رها کنید",
+    "restoreDropHint": "یا برای انتخاب فایل لمس کنید (ZIP)",
+    "restoreChange": "برای تغییر فایل لمس کنید",
+    "restoreZipOnly": "فقط فایل ZIP قابل قبول است.",
+    "navStatistics": "آمار",
+    "restoreTitle": "ریستور بکاپ",
+    "restoreDescription": "فایل بکاپ با فرمت ZIP را آپلود کنید؛ بکاپ‌های ITP-Migrator و ITP-Backup هر دو پشتیبانی می‌شوند. قبل از ریستور، یک بکاپ ایمنی از وضعیت فعلی ساخته می‌شود.",
+    "restoreSelectFile": "انتخاب فایل بکاپ",
+    "restoreConfirmLabel": "برای تأیید، کلمه‌ی RESTORE را در کادر زیر تایپ کنید",
+    "restoreButton": "شروع ریستور",
+    "restoreUploading": "در حال آپلود و بررسی فایل…",
+    "restoreStarted": "ریستور شروع شد. پنل ممکن است چند لحظه قطع شود.",
+    "restoreRunning": "ریستور در حال انجام است…",
+    "restoreDone": "ریستور با موفقیت انجام شد.",
+    "restoreFailed": "ریستور ناموفق بود.",
+    "restoreWarning": "این عملیات تنظیمات، داده‌ها و دیتابیس فعلی را با محتوای بکاپ جایگزین می‌کند.",
+    "hostHealth": "سلامت هاست‌ها",
+    "hostHealthDescription": "بررسی دستی ICMP، TCP و TLS برای هاست‌های ثبت‌شده؛ هر تست حداکثر ۱۰ ثانیه زمان دارد.",
+    "checkAll": "بررسی همه هاست‌ها",
+    "checking": "در حال بررسی…",
+    "lastChecked": "آخرین بررسی",
+    "pressCheck": "برای شروع بررسی، دکمه بررسی همه هاست‌ها را بزنید.",
+    "packetLoss": "Packet Loss",
+    "systemHealth": "سلامت سیستم",
+    "systemHealthDescription": "نمای کلی و سبک از سلامت API، دیتابیس و پردازش پنل.",
+    "failed": "انجام عملیات ناموفق بود",
+    "status": {
+      "ok": "سالم",
+      "timeout": "پایان مهلت",
+      "error": "خطا",
+      "down": "قطع",
+      "unknown": "نامشخص",
+      "unavailable": "در دسترس نیست",
+      "invalid": "نامعتبر",
+      "checked": "بررسی شد"
+    },
+    "checks": {
+      "database": "پایگاه داده",
+      "process": "پردازش پنل",
+      "api": "رابط برنامه‌نویسی"
+    },
+    "allocatedTraffic": "حجم تخصیص‌یافته",
+    "createdUsers": "کاربر",
+    "auditLog": "گزارش رویدادها",
+    "auditLogDescription": "پنج رویداد مدیریتی آخر ثبت‌شده برای حساب شما.",
+    "noAuditEvents": "هنوز رویدادی ثبت نشده است.",
+    "backupRestore": "بکاپ و ریستور",
+    "backupDescription": "ساخت بکاپ پنل با موتور آرشیو ITP-Backup و دریافت فایل در مرورگر.",
+    "createBackup": "ساخت و دانلود بکاپ",
+    "backupDownloadStarted": "دانلود بکاپ شروع شد.",
+    "backupFailed": "ساخت بکاپ ناموفق بود.",
+    "restoreNotReady": "ریستور تا تکمیل اعتبارسنجی فایل و محافظت بازگشت فعال نمی‌شود."
+  },
+  "errors": {
+    "failedToLoad": "بارگذاری اطلاعات ناموفق بود"
+  },
+  "clearFilters": "پاک کردن فیلترها",
+  "copyPrepareRetry": "پیکربندی در حال آماده‌سازی است. برای کپی دوباره بزنید.",
+  "discard": "لغو تغییرات",
+  "discardDesc": "تغییرات ذخیره‌نشده دارید. بدون ذخیره خارج می‌شوید؟",
+  "discardTitle": "تغییرات لغو شود؟",
+  "downloadSuccess": "پیکربندی در تب جدید باز شد",
+  "dragToReorder": "برای جابه‌جایی بکشید",
+  "exitFullscreen": "خروج از تمام‌صفحه",
+  "fullscreen": "تمام‌صفحه",
+  "justNow": "همین الان",
+  "language": {
+    "title": "زبان"
+  },
+  "noSearchResults": "نتیجه‌ای برای جستجوی شما یافت نشد.",
+  "nodeStatus": {
+    "connection": "اتصال",
+    "title": "وضعیت"
+  },
+  "select": "انتخاب",
+  "submitting": "در حال ارسال...",
+  "userTemplateModal": {
+    "description": "تنظیمات قالب کاربر را پیکربندی کنید."
+  },
+  "onlineUsers": "کاربران آنلاین",
+  "totalUsers": "کل کاربران"
 }

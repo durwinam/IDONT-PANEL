@@ -20,6 +20,7 @@ import { VlessAdvancedGenerationModal } from '@/features/core-editor/components/
 import { isBooleanParityField, isJsonRawMessageField, transportParityFieldLabel, XrayParityFormControl } from '@/features/core-editor/components/shared/xray-parity-form-control'
 import { XrayStreamFinalmaskInboundAccordion } from '@/features/core-editor/components/shared/xray-stream-finalmask-editor'
 import { pruneSockoptObject, XrayStreamSockoptInboundAccordion } from '@/features/core-editor/components/shared/xray-stream-sockopt-editor'
+import { InboundCoefficientField } from '@/features/core-editor/components/xray/inbound-coefficient-field'
 import { InboundFallbacksEditor } from '@/features/core-editor/components/xray/inbound-fallbacks-editor'
 import { MasqueSettingsFields } from '@/features/core-editor/components/xray/masque-settings-fields'
 import { RealityScanDialog } from '@/features/core-editor/components/xray/reality-scan-dialog'
@@ -2864,6 +2865,8 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
                   )}
                 />
 
+                <InboundCoefficientField tag={form.watch('tag') ?? ''} />
+
                 <FormField
                   control={form.control}
                   name="listen"
@@ -4854,6 +4857,8 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
                     </FormItem>
                   )}
                 />
+
+                <InboundCoefficientField tag={form.watch('tag') ?? ''} />
                 <FormField
                   control={form.control}
                   name="listen"
@@ -5268,6 +5273,8 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
                     </FormItem>
                   )}
                 />
+
+                <InboundCoefficientField tag={form.watch('tag') ?? ''} />
                 <FormField
                   control={form.control}
                   name="listen"

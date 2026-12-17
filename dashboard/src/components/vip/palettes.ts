@@ -1,5 +1,7 @@
 // id, fa name, en name, background, card, accent A, accent B, accent C
 export const VIP_PALETTES = [
+  ['singularity', 'سیاه‌چاله', 'Singularity', '#030208', '#0d0a18', '#ffb45c', '#8a5cff', '#4de8ff'],
+  ['neon', 'شهر نئون', 'Neon horizon', '#0b0220', '#180a33', '#ff3cac', '#2bd9fe', '#ffe45e'],
   ['aurora', 'شفق قطبی', 'Aurora', '#071421', '#0f2233', '#3ee6b0', '#8b7bff', '#5cc8ff'],
   ['orbit', 'مدار کهکشان', 'Orbit', '#120c26', '#1e1640', '#a78bfa', '#f472b6', '#67e8f9'],
   ['sea', 'دریای آزاد', 'Open sea', '#04181d', '#0b2a31', '#22d3c5', '#ffd27d', '#60a5fa'],
@@ -14,7 +16,7 @@ export const PRO_PALETTES = [
 
 export type VipPaletteId = (typeof VIP_PALETTES)[number][0] | (typeof PRO_PALETTES)[number][0]
 
-export const findPalette = (id: string | null) => [...VIP_PALETTES, ...PRO_PALETTES].find(p => p[0] === id) ?? VIP_PALETTES[0]
+export const findPalette = (id: string | null) => [...VIP_PALETTES, ...PRO_PALETTES].find(p => p[0] === id) ?? VIP_PALETTES[2]
 
 export function hsl(hex: string, maxL = 100) {
   const [r, g, b] = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)

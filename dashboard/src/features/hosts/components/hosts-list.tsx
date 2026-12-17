@@ -194,7 +194,7 @@ export default function HostsList({
       use_sni_as_host: host.use_sni_as_host || false,
       vless_route: host.vless_route || '',
       priority: host.priority || 0,
-      multiplier: typeof host.multiplier === 'number' && Number.isFinite(host.multiplier) ? host.multiplier : 1,
+      multiplier: 1,
       is_disabled: host.is_disabled || false,
       ech_config_list: host.ech?.xray?.config_list || undefined,
       ech_query_strategy: host.ech?.xray?.query_strategy || undefined,

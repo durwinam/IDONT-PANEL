@@ -22,6 +22,7 @@ from app.subscription.config_cache import (
     make_sub_config_key,
     put_sub_config,
 )
+from app.subscription.factor import host_factor, load_factors, tag_remark
 from app.utils.helpers import has_markup_unsafe_chars, has_oversized_format_spec
 from app.utils.system import readable_size
 
@@ -535,6 +536,7 @@ async def process_inbounds_and_tags(
             return None
         return xray_template_overrides.get(template_id)
 
+    factor_inbounds, factor_hosts = await load_factors()
     for host_data in hosts:
         if host_data.network in XRAY_ONLY_NETWORKS and not isinstance(conf, XrayConfiguration):
             # Links, sing-box, Clash and Outline cannot carry these transports.
@@ -548,6 +550,9 @@ async def process_inbounds_and_tags(
 
         # Format remark and address with user variables
         remark = _format_dynamic_value(inbound_copy.remark, format_variables)
+        remark = tag_remark(
+            remark, host_factor(factor_inbounds, factor_hosts, inbound_copy.inbound_tag, host_data.id)
+        )
         formatted_address = _format_dynamic_value(inbound_copy.address, format_variables)
         if has_markup_unsafe_chars(formatted_address):
             # Never valid, and links print the address unencoded; covers hosts saved before

@@ -18,13 +18,7 @@ services:
     network_mode: host
     volumes:
       - /var/lib/idontpanel:/var/lib/pasarguard
-      # Named IDONT-NODE instances are updated through their root-owned,
-      # instance-scoped helper on the Panel host (never by Node API port).
-      - /opt:/host-opt:ro
-      - /usr/local/sbin:/host-sbin:ro
-      - /etc/sudoers.d:/host-sudoers:ro
-      - /etc:/host-etc:ro
-      - /usr/bin/sudo:/usr/bin/sudo:ro
+      - ./:/opt/idontpanel
     healthcheck:
       test: ["CMD", "/code/healthcheck.sh"]
       interval: 15s

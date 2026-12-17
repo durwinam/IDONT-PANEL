@@ -107,7 +107,7 @@ export default function HostsPage() {
       // Convert HostFormValues to CreateHost type
       const hostData: CreateHost = {
         ...hostFields,
-        multiplier: formData.multiplier ?? 1,
+        multiplier: 1,
         priority,
         alpn: formData.alpn as ProxyHostALPN[] | undefined,
         fingerprint: formData.fingerprint as ProxyHostFingerprint | undefined,

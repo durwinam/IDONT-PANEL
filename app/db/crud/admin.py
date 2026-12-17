@@ -363,8 +363,6 @@ async def get_admin_by_telegram_id(
     stmt = select(Admin).where(Admin.telegram_id == telegram_id).order_by(Admin.id.asc()).limit(2)
     if load_role:
         stmt = stmt.options(selectinload(Admin.role), selectinload(Admin.created_by_admin))
-    if include_owner:
-        stmt = stmt.options(selectinload(Admin.created_by_admin))
     admins = (await db.execute(stmt)).scalars().all()
     if len(admins) > 1:
         logger.error(

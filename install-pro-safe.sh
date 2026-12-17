@@ -500,6 +500,22 @@ port_is_listening(){
     ss -H -ltn 2>/dev/null | awk -v suffix=":${port}" '$4 ~ (suffix "$") {found=1} END {exit found ? 0 : 1}'
   elif command -v lsof >/dev/null 2>&1; then
     lsof -nP -iTCP:"$port" -sTCP:LISTEN >/dev/null 2>&1
+  elif command -v python3 >/dev/null 2>&1; then
+    python3 - "$port" <<'PYPORT'
+import socket, sys
+port = int(sys.argv[1])
+for fam, addr in ((socket.AF_INET, "0.0.0.0"), (socket.AF_INET6, "::")):
+    try:
+        s = socket.socket(fam, socket.SOCK_STREAM)
+        s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        s.bind((addr, port))
+    except OSError as e:
+        if fam == socket.AF_INET6 and e.errno in (97, 99): continue  # no IPv6
+        sys.exit(0)  # busy
+    finally:
+        s.close()
+sys.exit(1)
+PYPORT
   else
     return 1
   fi
@@ -518,6 +534,7 @@ inspect_port_owner(){
     elif command -v lsof >/dev/null 2>&1; then
       pid="$(lsof -t -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null | head -n1 || true)"
     fi
+    [[ -n "$pid" ]] || pid="$(port_pids "$port" | head -n1 || true)"
     [[ -n "$pid" ]] || return 0
     name="$(cat "/proc/$pid/comm" 2>/dev/null || echo '?')"
     # Host-network containers have no published port; find them through cgroups.
@@ -540,21 +557,52 @@ inspect_port_owner(){
   fi
 }
 
+# Collects every PID listening on a TCP port.
+port_pids(){
+  local port="$1"
+  { ss -H -ltnp "sport = :${port}" 2>/dev/null | grep -o 'pid=[0-9]*' | cut -d= -f2
+    lsof -t -nP -iTCP:"$port" -sTCP:LISTEN 2>/dev/null
+    fuser "${port}/tcp" 2>/dev/null | tr -s ' ' '\n'
+    command -v python3 >/dev/null 2>&1 && python3 - "$port" <<'PYPID'
+import os, sys
+port = int(sys.argv[1]); inodes = set()
+for f in ("/proc/net/tcp", "/proc/net/tcp6"):
+    try: lines = open(f).read().splitlines()[1:]
+    except OSError: continue
+    for l in lines:
+        c = l.split()
+        if c[3] == "0A" and int(c[1].rsplit(":", 1)[1], 16) == port: inodes.add(c[9])
+for pid in filter(str.isdigit, os.listdir("/proc")):
+    try:
+        for fd in os.listdir(f"/proc/{pid}/fd"):
+            t = os.readlink(f"/proc/{pid}/fd/{fd}")
+            if t.startswith("socket:[") and t[8:-1] in inodes: print(pid); break
+    except OSError: pass
+PYPID
+  } | grep -E '^[0-9]+$' | sort -un || true
+}
+
 # Stops the owner without deleting any files, volumes or databases.
 stop_port_owner(){
-  local port="$1" _
+  local port="$1" _ pid sock
   case "$OWNER_KIND" in
     container)
       docker update --restart=no "$OWNER_ID" >/dev/null 2>&1 || true
-      docker stop "$OWNER_ID" >/dev/null || return 1 ;;
-    service) systemctl disable --now "$OWNER_ID" || return 1 ;;
-    process) kill "$OWNER_ID" || return 1 ;;
-    *) return 1 ;;
+      docker stop -t 10 "$OWNER_ID" >/dev/null 2>&1 || docker kill "$OWNER_ID" >/dev/null 2>&1 || true ;;
+    service)
+      sock="${OWNER_ID%.service}.socket"
+      systemctl stop "$sock" >/dev/null 2>&1 || true
+      systemctl disable --now "$OWNER_ID" >/dev/null 2>&1 || systemctl stop "$OWNER_ID" >/dev/null 2>&1 || true ;;
+    process)
+      for pid in $(port_pids "$port"); do kill "$pid" >/dev/null 2>&1 || true; done ;;
   esac
-  for _ in 1 2 3 4 5 6 7 8 9 10; do
-    port_is_listening "$port" || return 0
-    sleep 1
+  for _ in 1 2 3 4 5 6; do port_is_listening "$port" || return 0; sleep 1; done
+  # Last resort: force-kill whatever still holds the port (never PID 1, sshd or dockerd).
+  for pid in $(port_pids "$port"); do
+    case "$(cat "/proc/$pid/comm" 2>/dev/null)" in sshd*|dockerd|containerd*|systemd) continue ;; esac
+    [[ "$pid" != 1 ]] && kill -9 "$pid" >/dev/null 2>&1 || true
   done
+  for _ in 1 2 3 4 5; do port_is_listening "$port" || return 0; sleep 1; done
   return 1
 }
 
@@ -563,44 +611,67 @@ panel_port_is_usable(){
   local candidate="$1" reserved
   [[ "$candidate" =~ ^[1-9][0-9]{0,4}$ ]] && (( candidate <= 65535 )) || { warn "Invalid port: $candidate"; return 1; }
   for reserved in "$SUBSCRIPTION_PORT" "${CHECK_PORTS[@]:1}"; do
-    [[ "$candidate" != "$reserved" ]] || { warn "Port $candidate is reserved by this installation."; return 1; }
+    [[ -z "$reserved" || "$candidate" != "$reserved" ]] || { warn "Port $candidate is reserved by this installation."; return 1; }
   done
   ! port_is_listening "$candidate" || { warn "Port $candidate is also in use."; return 1; }
 }
 
-# $2 is "panel" when the user may pick another port instead.
-resolve_busy_port(){
-  local port="$1" role="$2" choice new_port confirm
-  local message="TCP port $port is already listening. Free it or select another Panel port before installation."
-  [[ -t 0 && "$ASSUME_YES" != true ]] || fail "$message"
-  while port_is_listening "$port"; do
-    inspect_port_owner "$port"
-    warn "Port $port is in use by: $OWNER_LABEL"
-    echo "  1) Stop it and use port $port (files and data are NOT deleted)"
-    [[ "$role" != panel ]] || echo "  2) Install the Panel on another port"
-    echo "  0) Cancel installation"
-    read -r -p "Choice [0]: " choice || choice=0
-    case "${choice:-0}" in
-      1)
-        if [[ "$OWNER_KIND" == unknown || "$OWNER_KIND" == protected ]]; then
-          warn "This owner cannot be stopped automatically."; continue
-        fi
-        read -r -p "Stop $OWNER_LABEL ? Type yes: " confirm || confirm=""
-        [[ "$confirm" == yes ]] || continue
-        stop_port_owner "$port" || warn "Port $port is still busy." ;;
-      2)
-        [[ "$role" == panel ]] || { warn "Invalid choice."; continue; }
-        read -r -p "New Panel port: " new_port || fail "Installation cancelled"
-        if panel_port_is_usable "$new_port"; then
-          PANEL_PORT="$new_port"; PANEL_PORT_SET=true
-          log "Panel will be installed on port $PANEL_PORT."
-          return 0
-        fi ;;
-      0) fail "Installation cancelled" ;;
-      *) warn "Invalid choice." ;;
-    esac
+# Picks the next free port above the busy one (Panel port fallback only).
+pick_free_panel_port(){
+  local c="$1"
+  for ((c=c+1; c<=65535; c++)); do
+    panel_port_is_usable "$c" 2>/dev/null && { echo "$c"; return 0; }
   done
-  log "Port $port is free."
+  return 1
+}
+
+# Frees a busy port automatically: stops the owner (no data is deleted).
+# Set IDONT_AUTO_FREE_PORTS=false to get the old interactive behaviour.
+# $2 is "panel" when a different Panel port may be used if the owner is protected.
+resolve_busy_port(){
+  local port="$1" role="$2" attempt choice new_port confirm
+  local interactive=false
+  [[ "${IDONT_AUTO_FREE_PORTS:-true}" == false && -t 0 && "$ASSUME_YES" != true ]] && interactive=true
+  if [[ "$interactive" == true ]]; then
+    while port_is_listening "$port"; do
+      inspect_port_owner "$port"
+      warn "Port $port is in use by: $OWNER_LABEL"
+      echo "  1) Stop it and use port $port"; [[ "$role" != panel ]] || echo "  2) Use another Panel port"; echo "  0) Cancel"
+      read -r -p "Choice [0]: " choice || choice=0
+      case "${choice:-0}" in
+        1) [[ "$OWNER_KIND" != unknown && "$OWNER_KIND" != protected ]] || { warn "Cannot stop this owner."; continue; }
+           read -r -p "Stop $OWNER_LABEL ? Type yes: " confirm || confirm=""
+           [[ "$confirm" == yes ]] && { stop_port_owner "$port" || warn "Port $port is still busy."; } ;;
+        2) [[ "$role" == panel ]] || { warn "Invalid choice."; continue; }
+           read -r -p "New Panel port: " new_port || fail "Installation cancelled"
+           if panel_port_is_usable "$new_port"; then PANEL_PORT="$new_port"; PANEL_PORT_SET=true; return 0; fi ;;
+        *) fail "Installation cancelled" ;;
+      esac
+    done
+    log "Port $port is free."; return 0
+  fi
+  for attempt in 1 2 3; do
+    port_is_listening "$port" || { log "Port $port is free."; return 0; }
+    inspect_port_owner "$port"
+    warn "Port $port is in use by: $OWNER_LABEL - freeing it automatically (attempt $attempt)."
+    if [[ "$OWNER_KIND" == unknown ]]; then
+      # Owner not identifiable (e.g. no permission info): try killing by port.
+      OWNER_KIND=process
+    fi
+    if [[ "$OWNER_KIND" == protected ]]; then
+      break
+    fi
+    stop_port_owner "$port" && { log "Port $port was freed."; return 0; }
+  done
+  port_is_listening "$port" || { log "Port $port is free."; return 0; }
+  if [[ "$role" == panel ]]; then
+    new_port="$(pick_free_panel_port "$port")" || fail "Port $port could not be freed and no free alternative port was found."
+    warn "Port $port could not be freed; installing the Panel on free port $new_port instead."
+    PANEL_PORT="$new_port"; PANEL_PORT_SET=true
+    CHECK_PORTS[0]="$new_port"
+    return 0
+  fi
+  fail "Port $port is held by $OWNER_LABEL and could not be freed automatically."
 }
 
 if [[ "$EXISTING_INSTALL" != true ]]; then
@@ -610,9 +681,10 @@ if [[ "$EXISTING_INSTALL" != true ]]; then
     postgresql|timescaledb) CHECK_PORTS+=(5432 6432 8010) ;;
   esac
   if [[ "$SSL_MODE" == domain || "$SSL_MODE" == ip ]]; then CHECK_PORTS+=("$SSL_HTTP_PORT"); fi
+  [[ -z "$SUBSCRIPTION_PORT" ]] || CHECK_PORTS+=("$SUBSCRIPTION_PORT")
   for port in "${CHECK_PORTS[@]}"; do
     if port_is_listening "$port"; then
-      role=other; [[ "$port" != "${CHECK_PORTS[0]}" ]] || role=panel
+      role=other; [[ "$port" != "$PANEL_PORT" ]] || role=panel
       resolve_busy_port "$port" "$role"
     fi
   done
@@ -819,6 +891,7 @@ services:
     network_mode: host
     volumes:
       - ${DATA_DIR}:/var/lib/pasarguard
+      - ${APP_DIR}:/opt/idontpanel
     healthcheck:
       test: ["CMD-SHELL", "curl -kfsS https://127.0.0.1:${PANEL_PORT}/health >/dev/null || curl -fsS http://127.0.0.1:${PANEL_PORT}/health >/dev/null"]
       interval: 15s

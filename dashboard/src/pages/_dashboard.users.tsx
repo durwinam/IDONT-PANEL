@@ -3,17 +3,22 @@ import { Separator } from '@/components/ui/separator'
 import { type UseEditFormValues, type UseFormValues, getDefaultUserForm } from '@/features/users/forms/user-form'
 import UsersTable from '@/features/users/components/users-table'
 import UsersStatistics from '@/features/users/components/users-statistics'
-import { Plus } from 'lucide-react'
+import { Download, Plus } from 'lucide-react'
 import UserModal from '@/features/users/dialogs/user-modal.lazy'
 import { useAdmin } from '@/hooks/use-admin'
 import { hasPermission } from '@/utils/rbac'
 import { useCallback, useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { useCommandCreate } from '@/hooks/use-command-create'
+import { isOwner } from '@/utils/rbac'
+import { Button } from '@/components/ui/button'
+import { $fetch } from '@/service/http'
+import { toast } from 'sonner'
 
 const Users = () => {
   const { admin } = useAdmin()
   const canCreateUsers = hasPermission(admin, 'users', 'create')
+  const canExport = isOwner(admin)
   const [isUserModalOpen, setUserModalOpen] = useState(false)
   const userForm = useForm<UseFormValues | UseEditFormValues>({
     defaultValues: getDefaultUserForm,
@@ -37,6 +42,34 @@ const Users = () => {
           buttonText={canCreateUsers ? 'createUser' : undefined}
           onButtonClick={canCreateUsers ? handleCreateUser : undefined}
         />
+        {canExport && (
+          <div className="flex flex-wrap gap-2 px-4 py-2">
+            <Button variant="outline" size="sm" onClick={async () => {
+              const selected = window.prompt('Admin ID to filter (leave empty for all users):')
+              if (selected === null) return
+              if (selected.trim() && !/^\\d+$/.test(selected.trim())) {
+                toast.error('Admin ID must be numeric')
+                return
+              }
+              try {
+                const query = selected.trim() ? `?admin_id=${encodeURIComponent(selected.trim())}` : ''
+                const blob = await $fetch<Blob>(`/api/users/export.csv${query}`, { responseType: 'blob' })
+                const url = URL.createObjectURL(blob)
+                const link = document.createElement('a')
+                link.href = url
+                link.download = 'idont-users.csv'
+                document.body.appendChild(link)
+                link.click()
+                link.remove()
+                URL.revokeObjectURL(url)
+              } catch (error: any) {
+                toast.error(error?.data?.detail || error?.message || 'CSV export failed')
+              }
+            }}>
+              <Download className="mr-2 h-4 w-4" />Export CSV
+            </Button>
+          </div>
+        )}
         <Separator />
       </div>
 

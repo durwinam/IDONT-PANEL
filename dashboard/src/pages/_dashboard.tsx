@@ -8,6 +8,7 @@ import { VersionUpdateBanner } from '@/components/layout/version-update-banner'
 import { getCurrentAdmin } from '@/service/api'
 import { isAuthenticationError } from '@/utils/error-utils'
 import { Outlet } from 'react-router'
+import { CoefficientNotice } from '@/components/layout/coefficient-notice'
 import { CommandPalette } from '@/components/layout/command-palette'
 
 export const clientLoader = async (): Promise<any> => {
@@ -29,6 +30,7 @@ export default function DashboardLayout() {
       <RouteGuard>
         <TopLoadingBar />
         <CommandPalette />
+        <CoefficientNotice />
         <div className="flex w-full flex-col lg:flex-row">
           <AppSidebar />
           <SidebarInset className="dashboard-scroll scroll-smooth">

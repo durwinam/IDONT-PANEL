@@ -69,4 +69,14 @@ COPY cli_wrapper.sh /usr/bin/pasarguard-cli
 COPY tui_wrapper.sh /usr/bin/pasarguard-tui
 COPY healthcheck.sh /code/healthcheck.sh
 RUN chmod +x /usr/bin/pasarguard-cli /usr/bin/pasarguard-tui /code/healthcheck.sh /code/start.sh
+# Tools for the in-panel backup and host checks. pg_dump must be at least as
+# new as the server (PostgreSQL 17), so it comes from the official PGDG repo.
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends ca-certificates postgresql-common iputils-ping mariadb-client \
+    && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+    && apt-get install -y --no-install-recommends postgresql-client-17 \
+    && rm -rf /var/lib/apt/lists/*
+ENV IDONT_PANEL_APP_DIR=/opt/idontpanel \
+    IDONT_PANEL_DATA_DIR=/var/lib/pasarguard \
+    IDONT_PANEL_BACKUP_DIR=/var/lib/pasarguard/backups
 ENTRYPOINT ["/code/start.sh"]

@@ -43,6 +43,8 @@ const SETTINGS_SUDO_TABS: TabDef[] = [
   { id: 'network', labelKey: 'settings.network.title', icon: Network, url: '/settings/network' },
   { id: 'notifications', labelKey: 'settings.notifications.title', icon: Bell, url: '/settings/notifications' },
   { id: 'subscriptions', labelKey: 'settings.subscriptions.title', icon: ListTodo, url: '/settings/subscriptions' },
+  { id: 'backup', labelKey: 'release080.backupRestore', icon: Database, url: '/settings/backup' },
+  { id: 'audit', labelKey: 'release080.auditLog', icon: Database, url: '/settings/audit-log' },
   { id: 'telegram', labelKey: 'settings.telegram.title', icon: Send, url: '/settings/telegram' },
   { id: 'webhook', labelKey: 'settings.webhook.title', icon: Webhook, url: '/settings/webhook' },
   { id: 'cleanup', labelKey: 'settings.cleanup.title', icon: Database, url: '/settings/cleanup' },

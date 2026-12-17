@@ -13,7 +13,7 @@ function createStore(key: string, list: readonly (readonly string[])[]) {
     } catch {
       /* storage blocked: keep the default palette */
     }
-    return (current = (list.find(p => p[0] === saved) ?? list[0])[0])
+    return (current = (list.find(p => p[0] === saved) ?? list.find(p => p[0] === 'aurora') ?? list[0])[0])
   }
   const set = (id: VipPaletteId) => {
     current = id
