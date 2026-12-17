@@ -20,7 +20,7 @@ if [[ "${IDONTPANEL_USE_GITHUB:-1}" != "0" && "${IDONTPANEL_GITHUB_SYNCED:-0}" !
       if [[ -n "$GITHUB_SOURCE" && -s "$GITHUB_SOURCE/install.sh" && -s "$GITHUB_SOURCE/update.sh" && -s "$GITHUB_SOURCE/Dockerfile" && -s "$GITHUB_SOURCE/uv.lock" && -s "$GITHUB_SOURCE/dashboard/package.json" && -s "$GITHUB_SOURCE/app/version.py" && -s "$GITHUB_SOURCE/app/models/__init__.py" && -s "$GITHUB_SOURCE/app/models/stats.py" && -s "$GITHUB_SOURCE/app/models/admin.py" ]]; then
         LOCAL_VER="$(tr -d '\r\n' < "$(dirname -- "${BASH_SOURCE[0]}")/IDONT_PANEL_VERSION" 2>/dev/null || true)"
         REMOTE_VER="$(tr -d '\r\n' < "$GITHUB_SOURCE/IDONT_PANEL_VERSION")"
-        if [[ -n "$LOCAL_VER" && "$(printf '%s\n%s\n' "$LOCAL_VER" "$REMOTE_VER" | sort -V | tail -n1)" == "$LOCAL_VER" ]]; then
+        if [[ -n "$LOCAL_VER" && "$LOCAL_VER" != "$REMOTE_VER" && "$(printf '%s\n%s\n' "$LOCAL_VER" "$REMOTE_VER" | sort -V | tail -n1)" == "$LOCAL_VER" ]]; then
           echo "[IDONT PANEL] GitHub ($REMOTE_VER) is not newer than this source ($LOCAL_VER); using the local source."
           export IDONTPANEL_GITHUB_SYNCED=1
           exec bash "${BASH_SOURCE[0]}" "$@"
@@ -85,7 +85,7 @@ if [[ "${IDONT_PANEL_BACKGROUND_WORKER:-0}" != 1 ]]; then
   # the real exit status after the updater (including rollback) has finished.
   export IDONT_UPDATE_STATUS="$STATUS_FILE"
   nohup setsid bash -c '
-    export IDONT_PANEL_BACKGROUND_WORKER=1 IDONTPANEL_LOCAL_SOURCE=1
+    export IDONT_PANEL_BACKGROUND_WORKER=1
     export APP_DIR="$1"
     shift
     bash "$@"
@@ -139,6 +139,40 @@ if [[ "$APP_DIR_WAS_EXPLICIT" != true ]] && { [[ ! -s "$APP_DIR/docker-compose.y
 fi
 APP_DIR="$(realpath -m -- "$APP_DIR")"
 [[ "$APP_DIR" = /* && "$APP_DIR" != *[[:space:]]* ]] || fail "APP_DIR must be an absolute path without whitespace."
+
+# Recover missing deployment metadata/build files from the canonical repository.
+# Never synthesize .env: it contains installation-specific secrets and database settings.
+provision_repo_file(){
+  local rel="$1" dest="$APP_DIR/$1" tmp=""
+  [[ -s "$dest" ]] && return 0
+  mkdir -p -- "$(dirname -- "$dest")"
+  if [[ -s "$SCRIPT_DIR/$rel" ]]; then
+    install -m 0644 "$SCRIPT_DIR/$rel" "$dest"
+    log "Restored missing $rel from the verified release source."
+    return 0
+  fi
+  command -v curl >/dev/null 2>&1 || fail "Missing $rel and curl is unavailable; cannot recover it from GitHub."
+  tmp="$(mktemp)"
+  if ! curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 60 \
+      "https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/$rel" -o "$tmp" || [[ ! -s "$tmp" ]]; then
+    rm -f -- "$tmp"
+    fail "Missing $rel and GitHub recovery failed. No deployment files were changed."
+  fi
+  case "$rel" in
+    docker-compose.yml)
+      grep -q '^services:' "$tmp" && grep -q 'pasarguard:' "$tmp" || { rm -f "$tmp"; fail "Downloaded Compose file failed validation."; }
+      ;;
+    Dockerfile|Dockerfile.prebuilt)
+      grep -q '^FROM ' "$tmp" || { rm -f "$tmp"; fail "Downloaded $rel failed validation."; }
+      ;;
+  esac
+  install -m 0644 "$tmp" "$dest"
+  rm -f -- "$tmp"
+  log "Restored missing $rel from IDONT-PANEL GitHub main."
+}
+provision_repo_file docker-compose.yml
+provision_repo_file Dockerfile
+provision_repo_file Dockerfile.prebuilt
 [[ -s "$SCRIPT_DIR/Dockerfile" && -s "$SCRIPT_DIR/Dockerfile.prebuilt" && -s "$SCRIPT_DIR/IDONT_PANEL_VERSION" && -s "$SCRIPT_DIR/app/version.py" \
   && -s "$SCRIPT_DIR/app/models/__init__.py" && -s "$SCRIPT_DIR/app/models/stats.py" \
   && -s "$SCRIPT_DIR/app/models/admin.py" ]] || fail "Release source is incomplete (models package files are required)."
