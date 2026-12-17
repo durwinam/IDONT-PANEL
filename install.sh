@@ -6,10 +6,21 @@ ORIGINAL_ARGS=("$@")
 # GitHub synchronization is optional for normal install/update and is always
 # skipped for Clean Install (which must use the exact bundled ZIP source).
 readonly IDONT_GITHUB_REPO="https://github.com/durwinam/IDONT-PANEL"
-readonly IDONT_GITHUB_ARCHIVE="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
+IDONT_GITHUB_ARCHIVE="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
+_idont_latest_release_archive() {
+  # Resolve the newest published GitHub Release tag (no API rate limits); fall back to main.
+  local base="https://github.com/durwinam/IDONT-PANEL" url tag
+  url="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 10 --max-time 30 "$base/releases/latest" 2>/dev/null || true)"
+  tag="${url##*/}"
+  if [[ "$url" == */releases/tag/* && -n "$tag" ]]; then
+    echo "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/tags/$tag"
+  else
+    echo "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
+  fi
+}
 _sync_panel_source_from_github() {
   [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" == "1" ]] && return 0
-  [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" ]] || return 0   # GitHub is opt-in; the ZIP is self-contained
+  [[ "${IDONTPANEL_USE_GITHUB:-1}" == "0" ]] && return 0   # GitHub is the default source; set IDONTPANEL_USE_GITHUB=0 to force the local ZIP
   [[ "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]] && { echo "[IDONT PANEL] Using the extracted ZIP source; GitHub is not required."; return 0; }
   local arg
   for arg in "${ORIGINAL_ARGS[@]}"; do
@@ -25,6 +36,7 @@ _sync_panel_source_from_github() {
   local tmp archive candidate
   tmp="$(mktemp -d /tmp/idontpanel-github-source.XXXXXX)"
   archive="$tmp/source.tar.gz"
+  IDONT_GITHUB_ARCHIVE="$(_idont_latest_release_archive)"
   echo "[IDONT PANEL] Checking the latest source on ${IDONT_GITHUB_REPO} (main)..."
   if ! curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$IDONT_GITHUB_ARCHIVE" -o "$archive"; then
     rm -rf -- "$tmp"

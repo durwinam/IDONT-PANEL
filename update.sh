@@ -5,12 +5,14 @@ set -Eeuo pipefail
 # Prefer the latest complete source snapshot from the canonical IDONT-PANEL
 # repository. The repository must contain IDONT_PANEL_VERSION, Dockerfiles,
 # uv.lock, dashboard sources and both installer scripts before it is trusted.
-# GitHub is OPT-IN (IDONTPANEL_USE_GITHUB=1). By default this extracted ZIP is
-# the update source, so no GitHub access is needed.
+# GitHub (latest Release tag) is the default update source; set
+# IDONTPANEL_USE_GITHUB=0 to update from this extracted ZIP instead.
 for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_LOCAL_SOURCE=1; done
-if [[ "${IDONTPANEL_USE_GITHUB:-0}" == "1" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
+if [[ "${IDONTPANEL_USE_GITHUB:-1}" != "0" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
   REPO_URL="https://github.com/durwinam/IDONT-PANEL"
   ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
+  _rel="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 10 --max-time 30 "$REPO_URL/releases/latest" 2>/dev/null || true)"
+  [[ "$_rel" == */releases/tag/* ]] && ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/tags/${_rel##*/}"
   if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
     GITHUB_TMP="$(mktemp -d /tmp/idontpanel-github-update.XXXXXX)"
     if curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$ARCHIVE_URL" -o "$GITHUB_TMP/source.tar.gz" && tar -xzf "$GITHUB_TMP/source.tar.gz" -C "$GITHUB_TMP"; then
