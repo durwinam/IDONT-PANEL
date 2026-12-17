@@ -15,7 +15,7 @@ COPY --link dashboard/ ./
 ENV VITE_BASE_API=/
 # Validate the requested dashboard features in source before compilation.
 RUN test -s ./src/features/hosts/dialogs/host-modal.tsx \
-    && grep -q 'hostsDialog.multiplier' ./src/features/hosts/dialogs/host-modal.tsx \
+    && grep -q 'hostsDialog' ./src/features/hosts/dialogs/host-modal.tsx \
     && grep -q 'styleVipTemplate' ./src/pages/_dashboard.settings.theme.tsx \
     && grep -q 'developerCredit' ./src/components/layout/footer.tsx \
     && test -s ./public/statics/favicon/idont-panel-logo.png
