@@ -18,10 +18,10 @@ interface UseVersionCheckOptions {
   enabled?: boolean
 }
 
-const VERSION_URL = 'https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/IDONT_PANEL_VERSION'
+const RELEASE_API_URL = 'https://api.github.com/repos/durwinam/IDONT-PANEL/releases/latest'
 const REPO_URL = 'https://github.com/durwinam/IDONT-PANEL'
-const CACHE_KEY = 'idont_panel_release'
-const CACHE_DURATION = 10 * 60 * 1000
+const CACHE_KEY = 'idont_panel_release_v2'
+const CACHE_DURATION = 10 * 60 * 1000 // only a published GitHub Release (tag) counts as an update
 
 function compareVersions(current: string, latest: string): number {
   const currentParts = current.replace(/^v/, '').split('.').map(Number)
@@ -62,18 +62,19 @@ async function fetchLatestRelease(): Promise<{ version: string; url: string } | 
   }
 
   try {
-    const response = await fetch(VERSION_URL, { referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store' })
+    const response = await fetch(RELEASE_API_URL, { referrerPolicy: 'no-referrer', credentials: 'omit', cache: 'no-store', headers: { Accept: 'application/vnd.github+json' } })
 
     if (!response.ok) {
       return cached ? { version: cached.version, url: cached.url } : null
     }
 
-    const text = (await response.text()).trim().replace(/^v/, '')
-    const version = /^\d+\.\d+\.\d+$/.test(text) ? text : ''
-    const url = REPO_URL
+    const release = (await response.json()) as { tag_name?: string; html_url?: string; draft?: boolean; prerelease?: boolean }
+    const tag = String(release.tag_name ?? '').trim().replace(/^v/i, '')
+    const version = !release.draft && /^\d+\.\d+\.\d+/.test(tag) ? tag.match(/^\d+\.\d+\.\d+/)![0] : ''
+    const url = release.html_url || REPO_URL
 
     if (version) setCache(version, url)
-    return { version, url }
+    return version ? { version, url } : null
   } catch {
     return cached ? { version: cached.version, url: cached.url } : null
   }
