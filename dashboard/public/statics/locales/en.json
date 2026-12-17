@@ -4508,6 +4508,7 @@
   "version": {
     "title": "Version",
     "newVersionAvailable": "New version available!",
+    "newVersionShort": "Version {{version}} is out",
     "currentVersion": "Current",
     "latestVersion": "Latest",
     "clickToUpdate": "A new version is available for download",

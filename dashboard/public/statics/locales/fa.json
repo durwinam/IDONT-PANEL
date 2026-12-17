@@ -4521,6 +4521,7 @@
   "version": {
     "title": "نسخه",
     "newVersionAvailable": "نسخه جدید موجود است!",
+    "newVersionShort": "نسخه {{version}} منتشر شد",
     "currentVersion": "نسخه فعلی",
     "latestVersion": "آخرین نسخه",
     "clickToUpdate": "نسخه جدید برای دانلود موجود است",
