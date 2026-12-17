@@ -8,8 +8,13 @@ ORIGINAL_ARGS=("$@")
 readonly IDONT_GITHUB_REPO="https://github.com/durwinam/IDONT-PANEL"
 IDONT_GITHUB_ARCHIVE="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
 _idont_latest_release_archive() {
-  # Resolve the newest published GitHub Release tag (no API rate limits); fall back to main.
-  local base="https://github.com/durwinam/IDONT-PANEL" url tag
+  # Updates always use the current main branch so fixes are not trapped behind an older Release tag.
+  # Fresh installs may still use the latest published Release, falling back to main.
+  local mode="${1:-install}" base="https://github.com/durwinam/IDONT-PANEL" url tag
+  if [[ "$mode" == "update" ]]; then
+    echo "https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
+    return 0
+  fi
   url="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 10 --max-time 30 "$base/releases/latest" 2>/dev/null || true)"
   tag="${url##*/}"
   if [[ "$url" == */releases/tag/* && -n "$tag" ]]; then
@@ -41,8 +46,12 @@ _sync_panel_source_from_github() {
   local tmp archive candidate
   tmp="$(mktemp -d /tmp/idontpanel-github-source.XXXXXX)"
   archive="$tmp/source.tar.gz"
-  IDONT_GITHUB_ARCHIVE="$(_idont_latest_release_archive)"
-  echo "[IDONT PANEL] Checking the latest source on ${IDONT_GITHUB_REPO} (main)..."
+  IDONT_GITHUB_ARCHIVE="$(_idont_latest_release_archive "${1:-install}")"
+  if [[ "${1:-install}" == "update" ]]; then
+    echo "[IDONT PANEL] Update source pinned to the current GitHub main branch: ${IDONT_GITHUB_REPO}"
+  else
+    echo "[IDONT PANEL] Checking the latest source on ${IDONT_GITHUB_REPO} (Release, fallback main)..."
+  fi
   if ! curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$IDONT_GITHUB_ARCHIVE" -o "$archive"; then
     rm -rf -- "$tmp"
     if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" || "${1:-install}" == "update" ]]; then echo "[IDONT PANEL] GitHub source check failed; refusing to update from a possibly outdated local source. Nothing was changed." >&2; return 1; fi
