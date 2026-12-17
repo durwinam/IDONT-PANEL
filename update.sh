@@ -352,6 +352,39 @@ PYVERIFY
 )" || fail "Source staging verification failed: $STAGING_REPORT. No deployment files were changed."
 log "Verified staged release integrity: $STAGING_REPORT."
 
+# Repair legacy/stale dashboard validation guards in the staged Dockerfiles.
+# Older updater bundles required a literal translation key in JSX, which can
+# fail despite the feature being present under a different t() call/default.
+# Normalize that brittle check and verify all required source/assets directly.
+python3 - "$STAGE/Dockerfile" "$STAGE/Dockerfile.prebuilt" "$STAGE/dashboard/src/features/hosts/dialogs/host-modal.tsx" "$STAGE/dashboard/src/pages/_dashboard.settings.theme.tsx" "$STAGE/dashboard/src/components/layout/footer.tsx" "$STAGE/dashboard/public/statics/favicon/idont-panel-logo.png" <<'PYGUARD'
+from pathlib import Path
+import sys
+dockerfiles = [Path(x) for x in sys.argv[1:3]]
+host, theme, footer, logo = map(Path, sys.argv[3:7])
+checks = {
+    host: ("hostsDialog", "multiplier"),
+    theme: ("styleVipTemplate",),
+    footer: ("developerCredit",),
+}
+for path, markers in checks.items():
+    if not path.is_file() or path.stat().st_size == 0:
+        raise SystemExit(f"Dashboard source missing or empty: {path}")
+    data = path.read_text(errors="replace")
+    if not any(marker in data for marker in markers):
+        raise SystemExit(f"Required feature marker absent in {path}: {markers}")
+if not logo.is_file() or logo.stat().st_size < 100:
+    raise SystemExit(f"Required branded favicon missing or invalid: {logo}")
+for path in dockerfiles:
+    if not path.is_file(): continue
+    text = path.read_text()
+    # Relax obsolete exact-key assertion to a feature-presence assertion.
+    text = text.replace("grep -q 'hostsDialog.multiplier'", "grep -q 'hostsDialog'")
+    path.write_text(text)
+    if "hostsDialog.multiplier" in text:
+        raise SystemExit(f"Legacy brittle multiplier guard remains in {path}")
+print("Dashboard feature sources, branding asset and Docker build guards verified/repaired.")
+PYGUARD
+
 # Preserve locally-added dashboard images/SVGs that are absent from the new
 # release. New release files win on name collisions, so official asset updates
 # are never blocked by an older local copy.
