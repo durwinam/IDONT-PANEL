@@ -422,24 +422,77 @@ if ! mv "$STAGE" "$APP_DIR/source"; then
   ROLLBACK_NEEDED=0
   fail "Could not activate staged source; previous deployment metadata restored."
 fi
-if [[ "$DASHBOARD_REUSE" == 1 ]]; then
-  python3 - "$APP_DIR/docker-compose.yml" <<'PYCOMPOSE'
+# Select the matching Dockerfile within the Panel service's build section.
+# Accept common Compose spellings (quoted, ./ prefix, CRLF) and add the key
+# when Compose relied on its implicit default. Never modify another service.
+python3 - "$APP_DIR/docker-compose.yml" "$([[ "$DASHBOARD_REUSE" == 1 ]] && echo Dockerfile.prebuilt || echo Dockerfile)" <<'PYCOMPOSE'
 from pathlib import Path
-import re,sys
-p=Path(sys.argv[1]); s=p.read_text()
-s2,n=re.subn(r'(?m)^(\s*dockerfile:\s*)Dockerfile\s*$',r'\1Dockerfile.prebuilt',s,count=1)
-if n != 1: raise SystemExit('Could not safely select the prebuilt-dashboard Dockerfile.')
-p.write_text(s2)
+import re, sys
+
+p = Path(sys.argv[1])
+target = sys.argv[2]
+text = p.read_text()
+lines = text.splitlines(keepends=True)
+
+def indent(line):
+    return len(line) - len(line.lstrip(" \t"))
+
+service_start = None
+service_indent = None
+for i, line in enumerate(lines):
+    m = re.match(r'^(\s*)([A-Za-z0-9_-]+):\s*(?:#.*)?(?:\r?\n)?$', line)
+    if m and m.group(2) == "pasarguard":
+        service_start, service_indent = i, len(m.group(1))
+        break
+if service_start is None:
+    raise SystemExit("Compose file has no safely identifiable 'pasarguard' service.")
+
+service_end = len(lines)
+for i in range(service_start + 1, len(lines)):
+    if lines[i].strip() and not lines[i].lstrip().startswith("#") and indent(lines[i]) <= service_indent:
+        service_end = i
+        break
+
+build_start = None
+build_indent = None
+for i in range(service_start + 1, service_end):
+    m = re.match(r'^(\s*)build:\s*(?:#.*)?(?:\r?\n)?$', lines[i])
+    if m:
+        build_start, build_indent = i, len(m.group(1))
+        break
+if build_start is None:
+    raise SystemExit("Panel service has no block-style build section; refusing unsafe Dockerfile selection.")
+
+build_end = service_end
+for i in range(build_start + 1, service_end):
+    if lines[i].strip() and not lines[i].lstrip().startswith("#") and indent(lines[i]) <= build_indent:
+        build_end = i
+        break
+
+matches = []
+for i in range(build_start + 1, build_end):
+    m = re.match(r'^(\s*)dockerfile:\s*(.*?)\s*(\#.*)?(\r?\n)?$', lines[i], re.I)
+    if m:
+        raw = m.group(2).strip().strip('"').strip("'")
+        if raw not in ("Dockerfile", "./Dockerfile", "Dockerfile.prebuilt", "./Dockerfile.prebuilt"):
+            raise SystemExit(f"Unexpected Panel Dockerfile value {raw!r}; refusing to overwrite it.")
+        matches.append((i, m))
+
+if len(matches) > 1:
+    raise SystemExit("Panel build section contains multiple dockerfile keys; refusing ambiguous edit.")
+if matches:
+    i, m = matches[0]
+    lines[i] = f'{m.group(1)}dockerfile: {target}{(" " + m.group(3)) if m.group(3) else ""}{m.group(4) or ""}'
+else:
+    context_line = next((i for i in range(build_start + 1, build_end)
+                         if re.match(r'^\s*context:', lines[i])), None)
+    if context_line is None:
+        raise SystemExit("Panel build section has no context key; refusing unsafe insertion.")
+    newline = "\r\n" if lines[build_start].endswith("\r\n") else "\n"
+    lines.insert(context_line + 1, " " * (build_indent + 2) + f"dockerfile: {target}" + newline)
+
+p.write_text("".join(lines))
 PYCOMPOSE
-else
-  python3 - "$APP_DIR/docker-compose.yml" <<'PYCOMPOSE'
-from pathlib import Path
-import re,sys
-p=Path(sys.argv[1]); s=p.read_text()
-s2,n=re.subn(r'(?m)^(\s*dockerfile:\s*)Dockerfile\.prebuilt\s*$',r'\1Dockerfile',s,count=1)
-if n: p.write_text(s2)
-PYCOMPOSE
-fi
 
 # Pin the deployment to this release's IDONT image tag. Older installations may
 # carry IDONTPANEL_IMAGE=idontpanel/panel:6.7.x in .env; Compose gives that
