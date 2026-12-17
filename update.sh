@@ -7,8 +7,8 @@ set -Eeuo pipefail
 # uv.lock, dashboard sources and both installer scripts before it is trusted.
 # GitHub (latest Release tag) is the default update source; set
 # IDONTPANEL_USE_GITHUB=0 to update from this extracted ZIP instead.
-for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_LOCAL_SOURCE=1; done
-if [[ "${IDONTPANEL_USE_GITHUB:-1}" != "0" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" && "${IDONTPANEL_LOCAL_SOURCE:-0}" != "1" ]]; then
+for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_USE_GITHUB=0; done
+if [[ "${IDONTPANEL_USE_GITHUB:-1}" != "0" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" ]]; then
   REPO_URL="https://github.com/durwinam/IDONT-PANEL"
   ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
   _rel="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 10 --max-time 30 "$REPO_URL/releases/latest" 2>/dev/null || true)"
