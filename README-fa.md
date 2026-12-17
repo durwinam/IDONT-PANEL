@@ -1,9 +1,11 @@
+<p align="center"><img src="docs/banner.svg" alt="IDONT PANEL" width="100%"></p>
+
 <p align="center">
-  <img src="dashboard/public/statics/favicon/idont-panel-logo.png" alt="لوگوی IDONT PANEL" width="148">
+  <img src="dashboard/public/statics/favicon/idont-panel-logo.png" alt="IDONT PANEL logo" width="120">
 </p>
 
 <h1 align="center">🚀 IDONT PANEL</h1>
-<p align="center"><strong>مدیریت حرفه‌ای زیرساخت پروکسی، کاربران و نودها</strong></p>
+<p align="center"><strong>یک پنل برای کاربران، نودها و همه‌ی مسیرهای خروجی</strong></p>
 <p align="center">
   <a href="./README.md">🇬🇧 English</a> ·
   <a href="./README-fa.md">🇮🇷 فارسی</a> ·
@@ -12,56 +14,61 @@
 </p>
 <p align="center">
   <a href="https://github.com/durwinam/IDONT-PANEL"><img src="https://img.shields.io/badge/GitHub-IDONT--PANEL-181717?style=flat-square&logo=github" alt="GitHub"></a>
-  <img src="https://img.shields.io/badge/Version-0.6.8-2563eb?style=flat-square" alt="نسخه 0.6.8">
-  <img src="https://img.shields.io/badge/License-see%20LICENSE-lightgrey?style=flat-square" alt="مجوز">
-  <a href="https://t.me/idontProjectGP"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram" alt="تلگرام"></a>
+  <img src="https://img.shields.io/badge/Panel-0.8.0-2563eb?style=flat-square" alt="Panel 0.8.0">
+  <img src="https://img.shields.io/badge/Node-0.4.0-059669?style=flat-square" alt="Node 0.4.0">
+  <img src="https://img.shields.io/badge/License-see%20LICENSE-lightgrey?style=flat-square" alt="License">
+  <a href="https://t.me/idontProjectGP"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram" alt="Telegram"></a>
 </p>
 
 ---
 
-## 📖 معرفی
+<div dir="rtl">
 
-**IDONT PANEL** یک پنل تحت وب برای مدیریت کاربران پروکسی، اینباندها، نودها و ارائه اشتراک است. پروژه از بک‌اند Python، داشبورد React، مهاجرت‌های دیتابیس، رابط خط فرمان و نصب‌کننده اختصاصی تشکیل شده است. پروژه **IDONT NODE** به‌صورت جداگانه منتشر و نصب می‌شود.
+**IDONT PANEL** یک پنل تحت وب برای مدیریت کاربران پروکسی، اینباندها، نودها و سابسکریپشن است. [IDONT NODE](https://github.com/durwinam/IDONT-NODE) جداگانه نصب می‌شود.
 
-## ✨ قابلیت‌های کلیدی
+## ✨ قابلیت‌ها
 
-- **مدیریت چندنودی (Multi-Node):** مدیریت نودهای متصل و منابع آن‌ها از طریق یک پنل مرکزی.
-- **آمار اینباند و ترافیک:** مشاهده مصرف هر Inbound، محاسبه Upload و Download و پشتیبانی از ضریب محاسبه ترافیک.
-- **مدیریت کاربران و اشتراک‌ها:** مدیریت کاربران، حجم، تاریخ انقضا، لینک اشتراک و QR Code.
-- **مدیریت چند ادمین و RBAC:** تعریف نقش‌ها، سطح دسترسی و محدوده گروه‌های مجاز هر ادمین.
-- **هاست‌های من (My Hosts):** مالک پنل می‌تواند هاست اختصاصی ادمین‌ها را مدیریت کند و قابلیت My Hosts را برای هر ادمین جداگانه فعال یا غیرفعال کند.
-- **مدیریت Telegram MTProto:** مدیریت چند کلاینت MTProto با لینک و QR اختصاصی، فعال/غیرفعال‌سازی، حجم، انقضا و آمار ترافیک.
-- **مدیریت پروفایل‌های WARP:** مدیریت پروفایل‌های WARP از طریق یکپارچگی پنل و نود.
-- **قالب VIP TEMPLATE:** تم Graphite & Coral در کنار سایر گزینه‌های ظاهری.
-- **ابزارهای عملیاتی:** CLI، بررسی سلامت سرویس، استقرار Docker Compose و فرایندهای نصب و به‌روزرسانی دارای کنترل‌های پشتیبان‌گیری.
-- **چندزبانه:** داشبورد با زبان‌های فارسی، انگلیسی، روسی و چینی.
+### 🌍 خروجی با یک کلیک
 
-قابلیت‌های در دسترس هر نصب به نودهای متصل، تنظیمات فعال و پروتکل‌های پیکربندی‌شده بستگی دارد.
+| خروجی | شما چه می‌کنید | پنل چه می‌کند |
+|---|---|---|
+| ☁️ **WARP** | اینباندها را انتخاب می‌کنید | حساب ثبت و کلیدها خودکار پر می‌شوند |
+| 🛡️ **NordVPN** | توکن می‌دهید و کشور را انتخاب می‌کنید | خروجی NordLynx (وایرگارد) ساخته می‌شود و توکن ذخیره نمی‌شود |
+| 📡 **سایفون** | اینباندها را انتخاب می‌کنید | ترافیک به سایفون روی نود می‌رود (نود 0.4.0) |
 
-## 🚀 راهنمای نصب از مخزن GitHub
+مسیر: **هسته‌ها ← خروجی**. خروجی و قانون روتینگ با هم ساخته می‌شوند؛ برای اعمال، هسته را ذخیره کنید.
 
-دستورات زیر سورس پنل را مستقیماً از مخزن خودمان یعنی `durwinam/IDONT-PANEL` دریافت می‌کنند و نصب‌کننده، پنل را از همان سورس می‌سازد.
+### ⚡ پینگ لحظه‌ای خروجی
+روی **Ping** هر ردیف یا **Test all** بزنید تا نود همان لحظه تست کند.
 
-> نکته فنی: برای بخش‌های مشترک فرایند نصب، اسکریپت از نسخه مشخص و Pin‌شده کتابخانه‌ها و قالب‌های Docker Compose پروژه اصلی PasarGuard نیز استفاده می‌کند؛ اما سورس اصلی پنل از مخزن IDONT PANEL دریافت می‌شود.
+### 🖥️ نودها و ترافیک
+- مدیریت چند نود از یک پنل، با پروفایل WARP جدا برای هر نود.
+- مصرف هر اینباند، آمار آپلود و دانلود و ضریب مصرف.
 
-### دریافت آخرین سورس شاخه main
+### 👥 کاربران و ادمین‌ها
+- حجم، تاریخ انقضا، لینک سابسکریپشن، کد QR و HWID.
+- سطح دسترسی، محدوده‌ی گروه، ساب‌اپراتور و **هاست‌های من** برای هر ادمین.
+- ورود با Passkey و کلید API.
 
-این بلوک را در ترمینال سرور لینوکسی اجرا کنید:
+### ✈️ پروکسی تلگرام (MTProto)
+چند کلاینت، هرکدام با لینک و QR، وضعیت، حجم و انقضای خودش.
+
+### 🎨 ظاهر و نگهداری
+تم **VIP TEMPLATE**، داشبورد چهارزبانه، ابزار بکاپ، بررسی سلامت، CLI و Docker Compose.
+
+> قابلیت‌های در دسترس به نودها، تنظیمات و پروتکل‌های شما بستگی دارد.
+
+## 📦 نصب
+
+روی سرور لینوکس پشتیبانی‌شده اجرا کنید:
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
-نصب‌کننده سورس را بررسی می‌کند، پیش‌نیازها را آماده می‌کند، دیتابیس انتخابی را پیکربندی می‌کند و پنل را با Docker Compose راه‌اندازی می‌کند.
+مسیر برنامه `/opt/idontpanel`، داده‌ها `/var/lib/idontpanel` و پورت پیش‌فرض `8000` است. نصب‌کننده از اجزای پین‌شده‌ی پروژه‌ی اسکریپت PasarGuard هم استفاده می‌کند.
 
-مسیرهای پیش‌فرض:
-- سورس و فایل‌های برنامه: `/opt/idontpanel`
-- داده‌های پایدار: `/var/lib/idontpanel`
-- پورت پیش‌فرض پنل: `8000`
-
-### انتخاب دیتابیس
-
-هرکدام از دستورهای زیر را پس از دریافت و استخراج سورس، از داخل پوشه پروژه اجرا کنید:
+<details><summary><b>🗄️ انتخاب دیتابیس</b></summary>
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
@@ -70,99 +77,99 @@ sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANE
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
+</details>
 
-برای نصب‌هایی که داده‌های آماری زمان‌محور ترافیک ذخیره می‌کنند، می‌توان از **TimescaleDB** استفاده کرد. SQLite نیز برای نصب‌های سبک در دسترس است.
-
-### تنظیم SSL، پورت و مسیر نصب
+<details><summary><b>🔒 گواهی SSL، پورت و مسیرها</b></summary>
 
 ```bash
-# پیکربندی تعاملی SSL
+# تنظیم تعاملی SSL
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
-
-# دریافت گواهی برای دامنه
+# گواهی برای دامنه
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
-
-# دریافت گواهی برای IP
+# گواهی برای آی‌پی
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
-
-# غیرفعال‌کردن SSL؛ مناسب تست کنترل‌شده یا استفاده پشت Reverse Proxy
+# بدون SSL (تست یا ریورس‌پروکسی)
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
-
-# تعیین پورت پنل و پورت TCP دوم برای اشتراک
+# پورت پنل و سابسکریپشن (متفاوت باشند)
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
-
-# تعیین مسیر برنامه و داده‌ها
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
+# مسیر دلخواه
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb \
   --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
 ```
+</details>
 
-دامنه و IP نمونه را با مقادیر واقعی سرور خود جایگزین کنید. پورت دوم اشتراک باید با پورت اصلی پنل متفاوت باشد.
+<details><summary><b>⚠️ نصب تمیز (داده‌ها پاک می‌شوند)</b></summary>
 
-### ⚠️ نصب پاک (Clean Install) — مخرب
-
-گزینه `--clean-install` برای نصب کاملاً تازه است و پس از تأیید نصب‌کننده، اطلاعات نصب قبلی پنل از جمله فایل `.env`، دیتابیس و فایل‌های پایدار پنل را حذف می‌کند. این کار ممکن است کاربران، تنظیمات و گواهی‌های ذخیره‌شده در داده‌های پنل را برای همیشه از بین ببرد.
-
-**قبل از اجرای این دستور، از دیتابیس، فایل `.env`، کلید رمزنگاری و مسیر داده‌ها نسخه پشتیبان تهیه و صحت آن را بررسی کنید.**
+دیتابیس، `.env` و فایل‌های پنل شامل کاربران و گواهی‌ها حذف می‌شوند. اول بکاپ بگیرید. این دستور برای آپدیت نیست.
 
 ```bash
 sudo bash install.sh --local-source --clean-install --database timescaledb
 ```
+</details>
 
-این دستور برای به‌روزرسانی معمولی نیست.
+## 🔑 ساخت اولین مالک (تمپ کی)
 
-## 🔄 به‌روزرسانی پنل
-
-پس از نصب، از دستور مدیریتی نصب‌شده استفاده کنید:
-
-```bash
-sudo idontpanel status
-sudo idontpanel update
-sudo idontpanel logs
-sudo idontpanel restart
-sudo idontpanel cli generate-temp-key
-```
-
-به‌روزرسانی‌کننده شاخه `main` مخزن را برای یافتن سورس کامل بررسی می‌کند و در صورت در دسترس بودن از آن استفاده می‌کند؛ در غیر این صورت امکان استفاده از سورس بسته فعلی وجود دارد. فرایند آپدیت شامل بررسی‌های اولیه و سازوکارهای بازگشت در صورت شکست است.
-
-پیش از به‌روزرسانی از دیتابیس، فایل `.env`، کلید رمزنگاری و داده‌های پایدار نسخه پشتیبان قابل‌بازیابی تهیه کنید. سرویس‌های **IDONT NODE** جداگانه مدیریت می‌شوند و با آپدیت پنل تغییر نمی‌کنند.
-
-## 👑 ساخت حساب Owner
-
-برای تولید کلید موقت یک‌بارمصرف دستور زیر را اجرا کنید:
+**۱.** روی سرور کلید بسازید:
 
 ```bash
 sudo idontpanel cli generate-temp-key
 ```
 
-در صفحه ورود داشبورد، کلید را وارد کنید و فرایند ساخت حساب Owner را ادامه دهید. این کلید محرمانه است و نباید منتشر شود.
+**۲.** مقدار `Temp key` را کپی کنید. فقط **یک بار** قابل استفاده است و **۵ دقیقه** اعتبار دارد.
 
-## 🌐 دسترسی به داشبورد
+**۳.** آدرس `https://YOUR_DOMAIN:8000/dashboard/` را باز کنید، در صفحه‌ی ورود وارد بخش تنظیم مالک شوید و کلید را بچسبانید.
 
-پس از تنظیم دامنه و SSL:
+**۴.** گزینه‌ی ساخت را انتخاب کنید و نام کاربری و رمز بدهید.
 
-```text
-https://YOUR_DOMAIN:8000/dashboard/
-```
+با همین نوع کلید می‌توانید **رمز مالک را ریست کنید**، **یک ادمین را مالک کنید** یا **مالک را حذف کنید**. آن را به کسی ندهید.
 
-برای دسترسی آزمایشی از طریق SSH:
+هنوز دامنه ندارید؟ تونل SSH بزنید و `http://localhost:8000/dashboard/` را باز کنید:
 
 ```bash
 ssh -L 8000:localhost:8000 user@SERVER_IP
 ```
 
-سپس آدرس `http://localhost:8000/dashboard/` را باز کنید. با بسته‌شدن نشست SSH تونل نیز قطع می‌شود.
+## 🔄 آپدیت
 
-## 📁 ساختار مخزن
+**۱.** از دیتابیس، `.env`، کلید رمزنگاری و پوشه‌ی داده بکاپ بگیرید.
 
-در ریشه مخزن، سورس کامل پنل قرار دارد؛ از جمله `install.sh`، `update.sh`، Dockerfileها، فایل `uv.lock`، پوشه‌های `app/` و `dashboard/`، مهاجرت‌های دیتابیس، تست‌ها و اسکریپت‌های کمکی. سورس **IDONT NODE** در مخزن جداگانه نگهداری می‌شود.
+**۲.** پنل را آپدیت کنید:
 
-## 💬 پشتیبانی و مشارکت
+```bash
+sudo idontpanel update
+```
 
-- **مخزن و انتشارها:** [github.com/durwinam/IDONT-PANEL](https://github.com/durwinam/IDONT-PANEL)
-- **گروه تلگرام:** [t.me/idontProjectGP](https://t.me/idontProjectGP)
+**۳.** وضعیت را بررسی کنید:
 
-هنگام گزارش مشکل، نسخه پنل، لاگ مرتبط و مراحل بازتولید خطا را ارسال کنید. رمز عبور، توکن API، کلید خصوصی، فایل `.env` یا بکاپ بدون حذف اطلاعات محرمانه را منتشر نکنید.
+```bash
+sudo idontpanel status
+sudo idontpanel logs
+sudo idontpanel restart
+```
+
+آپدیتر در صورت امکان از سورس کامل شاخه‌ی `main` و در غیر این صورت از سورس همراه استفاده می‌کند، همراه با بررسی اولیه و محافظت بازگشت.
+
+**نود:** آپدیت پنل به نودها دست نمی‌زند. روی سرور هر نود (به جای `itp-node` نام نود خودتان):
+
+```bash
+sudo update itp-node
+```
+
+**سایفون روی نود** (فقط x86_64؛ فایل کانفیگ سایفون را خودتان تهیه می‌کنید). از داخل پوشه‌ی سورس نود:
+
+```bash
+sudo bash install.sh --psiphon-config /path/psiphon.json --psiphon-country DE
+```
+
+## 💬 پشتیبانی
+
+- **سورس و نسخه‌ها:** [github.com/durwinam/IDONT-PANEL](https://github.com/durwinam/IDONT-PANEL)
+- **تلگرام:** [t.me/idontProjectGP](https://t.me/idontProjectGP)
+
+هنگام گزارش مشکل نسخه، لاگ و مراحل بازتولید را بفرستید. رمز، توکن، کلید، فایل `.env` یا بکاپ منتشر نکنید.
+
+</div>
 
 ---
 
-<p align="center"><strong>ساخته‌شده با دقت توسط Durwinam · IDONT PROJECT</strong></p>
+<p align="center"><strong>Built with care by Durwinam · IDONT PROJECT</strong></p>

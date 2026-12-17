@@ -1,9 +1,11 @@
+<p align="center"><img src="docs/banner.svg" alt="IDONT PANEL" width="100%"></p>
+
 <p align="center">
-  <img src="dashboard/public/statics/favicon/idont-panel-logo.png" alt="IDONT PANEL logo" width="148">
+  <img src="dashboard/public/statics/favicon/idont-panel-logo.png" alt="IDONT PANEL logo" width="120">
 </p>
 
 <h1 align="center">🚀 IDONT PANEL</h1>
-<p align="center"><strong>Professional proxy infrastructure and multi-node management</strong></p>
+<p align="center"><strong>One panel for your users, nodes and every exit route</strong></p>
 <p align="center">
   <a href="./README.md">🇬🇧 English</a> ·
   <a href="./README-fa.md">🇮🇷 فارسی</a> ·
@@ -12,48 +14,61 @@
 </p>
 <p align="center">
   <a href="https://github.com/durwinam/IDONT-PANEL"><img src="https://img.shields.io/badge/GitHub-IDONT--PANEL-181717?style=flat-square&logo=github" alt="GitHub"></a>
-  <img src="https://img.shields.io/badge/Version-0.6.8-2563eb?style=flat-square" alt="Version 0.6.8">
+  <img src="https://img.shields.io/badge/Panel-0.8.0-2563eb?style=flat-square" alt="Panel 0.8.0">
+  <img src="https://img.shields.io/badge/Node-0.4.0-059669?style=flat-square" alt="Node 0.4.0">
   <img src="https://img.shields.io/badge/License-see%20LICENSE-lightgrey?style=flat-square" alt="License">
   <a href="https://t.me/idontProjectGP"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram" alt="Telegram"></a>
 </p>
 
 ---
 
-## Overview
+**IDONT PANEL** is a web control panel for proxy users, inbounds, nodes and subscriptions: Python backend, React dashboard, CLI and a dedicated installer in one repository. [IDONT NODE](https://github.com/durwinam/IDONT-NODE) is installed separately.
 
-**IDONT PANEL** is a web-based control panel for managing proxy users, inbounds, nodes and subscription delivery. It combines a Python backend, a React dashboard, database migrations, a command-line interface and a dedicated installer in one source repository. IDONT NODE is distributed and installed separately.
+[Features](#-features) · [Install](#-installation) · [First owner](#-first-owner-account-temp-key) · [Update](#-update) · [Support](#-support)
 
-## Highlights
+## ✨ Features
 
-- **Multi-node operations:** manage connected nodes from one Panel and work with node-level resources.
-- **Inbound and traffic visibility:** inspect inbound usage and traffic statistics, including upload/download accounting and configurable billing multipliers.
-- **User and subscription management:** manage users, quotas, expiry dates, subscription links and QR codes.
-- **Multi-admin access control:** role-based permissions (RBAC), allowed-group scoping and localized administration.
-- **My Hosts:** the Owner can assign personal hosts to administrators; the per-admin setting controls whether the My Hosts feature is available.
-- **Telegram MTProto tools:** manage multiple MTProto clients with individual links/QR codes, status, quota, expiry and traffic controls.
-- **WARP profile management:** manage configured WARP profiles through the Panel/Node integration.
-- **VIP TEMPLATE:** a Graphite & Coral visual theme, alongside the other available appearance options.
-- **Operational tooling:** CLI commands, health checks, Docker Compose deployment, backup-aware installation/update flows and four dashboard locales.
+### 🌍 One-click exits
 
-The exact capabilities available in a deployment depend on its connected nodes, enabled settings and configured protocols.
+| Exit | What you do | What happens |
+|---|---|---|
+| ☁️ **WARP** | Pick the inbounds | An account is registered and the keys are filled in |
+| 🛡️ **NordVPN** | Paste an access token, pick a country | A NordLynx (WireGuard) outbound is built; the token is not stored |
+| 📡 **Psiphon** | Pick the inbounds | Traffic goes to the Psiphon client on the node (Node 0.4.0) |
 
-## Installation
+Find them under **Cores → Outbounds**. The outbound and its routing rule are created together; save the core to apply.
 
-The commands below retrieve the **Panel source archive from this repository** (`durwinam/IDONT-PANEL`). The installer then builds the Panel from that source. The installer also uses pinned shared installation components and Compose templates from the upstream PasarGuard scripts project; these are supporting installer dependencies, not the Panel source repository.
+### ⚡ Live outbound ping
+Press **Ping** on any outbound row, or **Test all**. The node measures it on the spot.
 
-### Install the latest `main` branch
+### 🖥️ Nodes and traffic
+- Manage many nodes from one panel, with per-node WARP profiles.
+- Inbound usage, upload/download statistics and billing multipliers.
 
-Run this block on a supported Linux server with internet access:
+### 👥 Users and admins
+- Quotas, expiry dates, subscription links, QR codes and HWID tracking.
+- Role-based access, group scoping, sub-operators and **My Hosts** per admin.
+- Passkey login and API keys.
+
+### ✈️ Telegram MTProto
+Multiple clients, each with its own link/QR, status, quota and expiry.
+
+### 🎨 Look and operations
+The **VIP TEMPLATE** (Graphite & Coral) theme, four dashboard languages, backup tools, health checks, CLI and Docker Compose deployment.
+
+> What is available depends on your nodes, settings and protocols.
+
+## 📦 Installation
+
+Run on a supported Linux server with internet access:
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
-The installer presents its setup choices, validates the source and dependencies, configures the selected database and deploys the Panel with Docker Compose. The default installation paths are `/opt/idontpanel` for the application and `/var/lib/idontpanel` for persistent data. The Panel listens on port `8000` by default unless another port is selected.
+The installer builds the Panel from this repository (it also uses pinned components from the PasarGuard scripts project). Defaults: app in `/opt/idontpanel`, data in `/var/lib/idontpanel`, port `8000`.
 
-### Choose a database
-
-Use one of the supported database engines:
+<details><summary><b>🗄️ Choose a database</b></summary>
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
@@ -62,96 +77,100 @@ sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANE
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
+</details>
 
-For the GitHub download workflow, first download and extract the repository archive as shown above, then run the selected command from the extracted source directory. **TimescaleDB** can be selected for deployments that store time-series traffic data; SQLite is also available for lightweight setups.
-
-### SSL, ports and paths
-
-The installer supports these options:
+<details><summary><b>🔒 SSL, ports and paths</b></summary>
 
 ```bash
-# Let the installer configure SSL interactively
+# Configure SSL interactively
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
-
-# Use a domain for the certificate
+# Certificate for a domain
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
-
-# Use an IP address for the certificate
+# Certificate for an IP
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
-
-# Disable SSL (for controlled testing or a reverse-proxy setup)
+# No SSL (testing or reverse proxy)
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
-
-# Set the Panel port and an additional subscription TCP port
+# Panel and subscription ports (must differ)
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
-
-# Override application and persistent-data locations
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
+# Custom locations
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb \
   --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
 ```
+</details>
 
-Replace example domains and IP addresses with your own values. The subscription port must be different from the primary Panel port.
+<details><summary><b>⚠️ Clean installation (destroys data)</b></summary>
 
-### Clean installation — destructive
-
-`--clean-install` is for a deliberate fresh deployment. It removes the existing Panel installation data, including its environment file, database and persistent Panel files, after the installer's confirmation flow. **It can permanently delete users, settings and certificates stored in Panel data.** Back up and verify your data before using it.
+Deletes the database, `.env` and Panel files, including users and certificates. Back up first. This is not an update.
 
 ```bash
 sudo bash install.sh --local-source --clean-install --database timescaledb
 ```
+</details>
 
-Do not use this command as a routine update.
+## 🔑 First owner account (temp key)
 
-## Update an existing installation
-
-After installation, use the installed management command:
-
-```bash
-sudo idontpanel status
-sudo idontpanel update
-sudo idontpanel logs
-sudo idontpanel restart
-sudo idontpanel cli generate-temp-key
-```
-
-The updater checks the repository's `main` branch for a complete source tree and uses it when available; otherwise it can fall back to the bundled source. The update flow includes preflight checks and rollback protections. Keep a verified backup of the database, `.env`, encryption key and persistent data before updating. IDONT NODE is managed separately and is not updated by the Panel updater.
-
-## First owner account
-
-Generate a one-time setup key:
+**1.** On the server, create a key:
 
 ```bash
 sudo idontpanel cli generate-temp-key
 ```
 
-Open the Panel dashboard, enter the one-time key and follow the owner-account setup flow. Treat the key as a secret and do not publish it.
+**2.** Copy the `Temp key` it prints. It works **once** and expires after **5 minutes**.
 
-## Accessing the dashboard
+**3.** Open `https://YOUR_DOMAIN:8000/dashboard/`, choose the owner setup on the login page and paste the key.
 
-With a domain and SSL configured, open:
+**4.** Pick **Create**, enter a username and password, done.
 
-```text
-https://YOUR_DOMAIN:8000/dashboard/
-```
+The same kind of key also lets you **reset the owner password**, **make an existing admin the owner** or **delete the owner**. Never share it.
 
-For temporary SSH-only access, forward the Panel port:
+No domain yet? Tunnel over SSH and open `http://localhost:8000/dashboard/`:
 
 ```bash
 ssh -L 8000:localhost:8000 user@SERVER_IP
 ```
 
-Then open `http://localhost:8000/dashboard/`. This tunnel is available only while the SSH session remains active.
+## 🔄 Update
 
-## Repository layout
+**1.** Back up the database, `.env`, encryption key and data folder.
 
-The repository root contains the complete Panel source required by the installer and updater, including `install.sh`, `update.sh`, Dockerfiles, `uv.lock`, `app/`, `dashboard/`, migrations, tests and supporting scripts. The separate IDONT NODE project is not bundled into this Panel repository.
+**2.** Update the Panel:
 
-## Support and contributions
+```bash
+sudo idontpanel update
+```
 
-- **Source code and releases:** [github.com/durwinam/IDONT-PANEL](https://github.com/durwinam/IDONT-PANEL)
-- **Telegram community:** [t.me/idontProjectGP](https://t.me/idontProjectGP)
+**3.** Check it:
 
-Please include the Panel version, relevant logs and a clear reproduction path when reporting a problem. Never post passwords, API tokens, private keys, `.env` files or unredacted backups.
+```bash
+sudo idontpanel status
+sudo idontpanel logs
+sudo idontpanel restart
+```
+
+The updater uses the complete source from the `main` branch when available, otherwise the bundled source, with preflight checks and rollback protection.
+
+**Node:** the Panel updater does not touch nodes. On each node server (replace `itp-node` with your instance name):
+
+```bash
+sudo update itp-node
+```
+
+**Psiphon on a node** (x86_64; you supply the Psiphon JSON config). From the node source folder:
+
+```bash
+sudo bash install.sh --psiphon-config /path/psiphon.json --psiphon-country DE
+```
+
+## 🗂️ Repository
+
+`install.sh`, `update.sh`, Dockerfiles, `uv.lock`, `app/`, `dashboard/`, migrations, tests and scripts. IDONT NODE is not bundled.
+
+## 💬 Support
+
+- **Source and releases:** [github.com/durwinam/IDONT-PANEL](https://github.com/durwinam/IDONT-PANEL)
+- **Telegram:** [t.me/idontProjectGP](https://t.me/idontProjectGP)
+
+Include the version, relevant logs and steps to reproduce. Never post passwords, tokens, keys, `.env` files or backups.
 
 ---
 
