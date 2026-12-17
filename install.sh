@@ -21,7 +21,12 @@ _idont_latest_release_archive() {
 _sync_panel_source_from_github() {
   [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" == "1" ]] && return 0
   [[ "${IDONTPANEL_USE_GITHUB:-1}" == "0" ]] && return 0   # GitHub is the default source; set IDONTPANEL_USE_GITHUB=0 to force the local ZIP
-  [[ "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]] && { echo "[IDONT PANEL] Using the extracted ZIP source; GitHub is not required."; return 0; }
+  # A stale local-source environment flag must never silently disable the normal updater.
+  # Explicit --local-source remains available, but plain "update" always checks GitHub.
+  if [[ "${1:-install}" != "update" && "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]]; then
+    echo "[IDONT PANEL] Using the extracted ZIP source; GitHub is not required."
+    return 0
+  fi
   local arg
   for arg in "${ORIGINAL_ARGS[@]}"; do
     if [[ "$arg" == "--local-source" ]]; then export IDONTPANEL_LOCAL_SOURCE=1; return 0; fi
@@ -40,7 +45,7 @@ _sync_panel_source_from_github() {
   echo "[IDONT PANEL] Checking the latest source on ${IDONT_GITHUB_REPO} (main)..."
   if ! curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$IDONT_GITHUB_ARCHIVE" -o "$archive"; then
     rm -rf -- "$tmp"
-    if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" ]]; then echo "[IDONT PANEL] GitHub source check failed; refusing to use a potentially outdated local source." >&2; return 1; fi
+    if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" || "${1:-install}" == "update" ]]; then echo "[IDONT PANEL] GitHub source check failed; refusing to update from a possibly outdated local source. Nothing was changed." >&2; return 1; fi
     echo "[IDONT PANEL] GitHub is unavailable; continuing with the extracted source package. Set IDONTPANEL_REQUIRE_GITHUB=1 to require GitHub." >&2
     return 0
   fi
@@ -52,7 +57,7 @@ _sync_panel_source_from_github() {
   candidate="$(find "$tmp" -mindepth 1 -maxdepth 2 -type f -name IDONT_PANEL_VERSION -printf '%h\n' | head -n1)"
   if [[ -z "$candidate" || ! -s "$candidate/install.sh" || ! -s "$candidate/update.sh" || ! -s "$candidate/Dockerfile" || ! -s "$candidate/uv.lock" || ! -s "$candidate/dashboard/package.json" || ! -s "$candidate/app/version.py" || ! -s "$candidate/app/models/__init__.py" || ! -s "$candidate/app/models/stats.py" || ! -s "$candidate/app/models/admin.py" ]]; then
     rm -rf -- "$tmp"
-    if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" ]]; then echo "[IDONT PANEL] ${IDONT_GITHUB_REPO} does not yet contain a complete Panel source tree. Publish the full source before using GitHub-only installation." >&2; return 1; fi
+    if [[ "${IDONTPANEL_REQUIRE_GITHUB:-0}" == "1" || "${1:-install}" == "update" ]]; then echo "[IDONT PANEL] ${IDONT_GITHUB_REPO} does not yet contain a complete Panel source tree. Update cancelled; publish the complete source first." >&2; return 1; fi
     echo "[IDONT PANEL] GitHub repository does not yet contain a complete Panel source tree; using the extracted ZIP source. Publish the full source to enable automatic GitHub updates." >&2
     return 0
   fi
