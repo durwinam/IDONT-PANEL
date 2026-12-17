@@ -20,7 +20,7 @@ _idont_latest_release_archive() {
 }
 _sync_panel_source_from_github() {
   [[ "${IDONTPANEL_GITHUB_SYNCED:-0}" == "1" ]] && return 0
-  [[ "${IDONTPANEL_USE_GITHUB:-1}" == "0" ]] && return 0   # GitHub is the default source; set IDONTPANEL_USE_GITHUB=0 to force the local ZIP
+  if [[ "${1:-install}" != "update" && "${IDONTPANEL_USE_GITHUB:-1}" == "0" ]]; then return 0; fi # Plain update always uses GitHub; local install can opt out.
   # A stale local-source environment flag must never silently disable the normal updater.
   # Explicit --local-source remains available, but plain "update" always checks GitHub.
   if [[ "${1:-install}" != "update" && "${IDONTPANEL_LOCAL_SOURCE:-0}" == "1" ]]; then
@@ -36,8 +36,8 @@ _sync_panel_source_from_github() {
     fi
   done
   case "${1:-install}" in install|update|'') ;; *) return 0 ;; esac
-  command -v curl >/dev/null 2>&1 || { echo "[IDONT PANEL] curl unavailable; using the extracted source package."; return 0; }
-  command -v tar >/dev/null 2>&1 || { echo "[IDONT PANEL] tar unavailable; using the extracted source package."; return 0; }
+  command -v curl >/dev/null 2>&1 || { if [[ "${1:-install}" == "update" ]]; then echo "[IDONT PANEL] curl is required to fetch the latest update; nothing was changed." >&2; return 1; fi; echo "[IDONT PANEL] curl unavailable; using the extracted source package."; return 0; }
+  command -v tar >/dev/null 2>&1 || { if [[ "${1:-install}" == "update" ]]; then echo "[IDONT PANEL] tar is required to verify the latest update source; nothing was changed." >&2; return 1; fi; echo "[IDONT PANEL] tar unavailable; using the extracted source package."; return 0; }
   local tmp archive candidate
   tmp="$(mktemp -d /tmp/idontpanel-github-source.XXXXXX)"
   archive="$tmp/source.tar.gz"
