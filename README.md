@@ -14,7 +14,7 @@
 </p>
 <p align="center">
   <a href="https://github.com/durwinam/IDONT-PANEL"><img src="https://img.shields.io/badge/GitHub-IDONT--PANEL-181717?style=flat-square&logo=github" alt="GitHub"></a>
-  <img src="https://img.shields.io/badge/Panel-0.8.1-2563eb?style=flat-square" alt="Panel 0.8.1">
+  <img src="https://img.shields.io/badge/Panel-0.8.0-2563eb?style=flat-square" alt="Panel 0.8.0">
   <img src="https://img.shields.io/badge/Node-0.4.0-059669?style=flat-square" alt="Node 0.4.0">
   <img src="https://img.shields.io/badge/License-see%20LICENSE-lightgrey?style=flat-square" alt="License">
   <a href="https://t.me/idontProjectGP"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram" alt="Telegram"></a>
@@ -60,24 +60,42 @@ The **VIP TEMPLATE** (Graphite & Coral) theme, four dashboard languages, backup 
 
 ## 📦 Installation
 
-Run on a supported Linux server with internet access:
-
-```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
-```
+Run on a supported Linux server with internet access.
 
 The installer builds the Panel from this repository (it also uses pinned components from the PasarGuard scripts project). Defaults: app in `/opt/idontpanel`, data in `/var/lib/idontpanel`, port `8000`.
 
-<details><summary><b>🗄️ Choose a database</b></summary>
+### 🗄️ Install with your database (pick one)
+
+**TimescaleDB** ⭐ Recommended
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
+```
+
+**PostgreSQL**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+```
+
+**MySQL**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+```
+
+**MariaDB**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+```
+
+**SQLite**
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
-</details>
+
 
 <details><summary><b>🔒 SSL, ports and paths</b></summary>
 
