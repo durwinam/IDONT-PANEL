@@ -60,24 +60,42 @@
 
 ## 📦 نصب
 
-روی سرور لینوکس پشتیبانی‌شده اجرا کنید:
-
-```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
-```
+دستورها را روی سرور لینوکس پشتیبانی‌شده اجرا کنید.
 
 مسیر برنامه `/opt/idontpanel`، داده‌ها `/var/lib/idontpanel` و پورت پیش‌فرض `8000` است. نصب‌کننده از اجزای پین‌شده‌ی پروژه‌ی اسکریپت PasarGuard هم استفاده می‌کند.
 
-<details><summary><b>🗄️ انتخاب دیتابیس</b></summary>
+### 🗄️ نصب با دیتابیس دلخواه (یکی را انتخاب کنید)
+
+**TimescaleDB** ⭐ پیشنهادی
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
+```
+
+**PostgreSQL**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+```
+
+**MySQL**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+```
+
+**MariaDB**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+```
+
+**SQLite**
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
-</details>
+
 
 <details><summary><b>🔒 گواهی SSL، پورت و مسیرها</b></summary>
 

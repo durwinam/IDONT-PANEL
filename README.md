@@ -60,24 +60,42 @@ The **VIP TEMPLATE** (Graphite & Coral) theme, four dashboard languages, backup 
 
 ## 📦 Installation
 
-Run on a supported Linux server with internet access:
-
-```bash
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
-```
+Run on a supported Linux server with internet access.
 
 The installer builds the Panel from this repository (it also uses pinned components from the PasarGuard scripts project). Defaults: app in `/opt/idontpanel`, data in `/var/lib/idontpanel`, port `8000`.
 
-<details><summary><b>🗄️ Choose a database</b></summary>
+### 🗄️ Install with your database (pick one)
+
+**TimescaleDB** ⭐ Recommended
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
+```
+
+**PostgreSQL**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
+```
+
+**MySQL**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
+```
+
+**MariaDB**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+```
+
+**SQLite**
 
 ```bash
 sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
-sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
-</details>
+
 
 <details><summary><b>🔒 SSL, ports and paths</b></summary>
 
