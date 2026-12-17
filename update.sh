@@ -586,8 +586,12 @@ log "Source activation complete. Compose build context: $APP_DIR/source"
 log "Dashboard rebuild mode: $([[ "$DASHBOARD_REUSE" == 1 ]] && echo reuse-prebuilt || echo full-build)"
 log "Building the IDONT PANEL image with persistent BuildKit caches..."
 if ! DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 "${COMPOSE[@]}" build --progress=auto pasarguard; then
-  restore_source_and_compose; ROLLBACK_NEEDED=0
-  fail "Panel build failed. Existing running Panel was not restarted; previous source restored."
+  log "Build failed on the cached path. Repair checks passed; retrying once with a clean Docker build cache..."
+  if ! DOCKER_BUILDKIT=1 COMPOSE_DOCKER_CLI_BUILD=1 "${COMPOSE[@]}" build --no-cache --progress=plain pasarguard; then
+    restore_source_and_compose; ROLLBACK_NEEDED=0
+    fail "Panel build failed even after a clean no-cache retry. Existing running Panel was not restarted; previous source restored."
+  fi
+  log "Clean no-cache build retry succeeded."
 fi
 
 log "IDONT PANEL image build succeeded. Ensuring the Panel listens on all interfaces (0.0.0.0)..."
