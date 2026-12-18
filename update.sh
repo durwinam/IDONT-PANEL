@@ -649,6 +649,14 @@ else: s=s.rstrip()+"\n\n"+line+"\n"
 p.write_text(s)
 PYENV
 [[ ! -x "$APP_DIR/source/scripts/idont-tune.sh" ]] || bash "$APP_DIR/source/scripts/idont-tune.sh" "$APP_DIR" "${COMPOSE_PROJECT_NAME:-}" || true
+# Compose may have been safely repaired from the canonical Panel-only file during staging.
+# Re-detect database service against the FINAL Compose file before trying to restart it;
+# never issue compose commands for a service that is no longer defined.
+FINAL_COMPOSE_SERVICES="$("${COMPOSE[@]}" config --services 2>/dev/null || true)"
+if [[ -n "${DB_SERVICE:-}" ]] && ! grep -Fxq "$DB_SERVICE" <<<"$FINAL_COMPOSE_SERVICES"; then
+  log "Database service '$DB_SERVICE' is not present in the final Compose configuration; skipping its Compose restart instead of aborting the Panel update."
+  DB_SERVICE=""
+fi
 if [[ -n "${DB_SERVICE:-}" ]]; then
   log "Restarting the Panel database service ($DB_SERVICE) after source/image update..."
   if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build "$DB_SERVICE"; then
