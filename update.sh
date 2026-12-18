@@ -11,8 +11,8 @@ for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_USE_GITH
 if [[ "${IDONTPANEL_USE_GITHUB:-1}" != "0" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" ]]; then
   REPO_URL="https://github.com/durwinam/IDONT-PANEL"
   ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
-  _rel="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 10 --max-time 30 "$REPO_URL/releases/latest" 2>/dev/null || true)"
-  [[ "$_rel" == */releases/tag/* ]] && ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/tags/${_rel##*/}"
+  # Always use main for updater fixes. Release archives can lag behind hotfixes
+  # to the updater itself and keep reinstalling the same broken script.
   if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
     GITHUB_TMP="$(mktemp -d /tmp/idontpanel-github-update.XXXXXX)"
     if curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$ARCHIVE_URL" -o "$GITHUB_TMP/source.tar.gz" && tar -xzf "$GITHUB_TMP/source.tar.gz" -C "$GITHUB_TMP"; then
