@@ -687,29 +687,42 @@ if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; the
 fi
 
 healthy=0
-for _ in $(seq 1 60); do
-  cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
-  if [[ -n "$cid" ]]; then
-    state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
-    [[ "$state" == healthy || "$state" == running ]] && healthy=1 && break
-    [[ "$state" == exited || "$state" == dead || "$state" == unhealthy ]] && break
-  fi
-  sleep 2
-done
-cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
 runtime_version=""
-if [[ "$healthy" == 1 && -n "$cid" ]]; then
-  runtime_version="$(docker exec "$cid" python -c 'from app.version import __version__; print(__version__)' 2>/dev/null || true)"
-  [[ "$runtime_version" == "$TARGET_VERSION" ]] || healthy=0
-  docker exec "$cid" sh -lc 'test -s /code/dashboard/build/index.html && test -s /code/dashboard/build/statics/favicon/idont-panel-logo.png && test -s /code/dashboard/build/statics/locales/fa.json && test -s /code/dashboard/build/statics/locales/en.json && test -s /code/dashboard/build/statics/locales/zh.json && test -s /code/dashboard/build/statics/locales/ru.json' >/dev/null 2>&1 || healthy=0
-fi
+for attempt in $(seq 1 3); do
+  log "Panel startup verification attempt $attempt/3..."
+  for _ in $(seq 1 45); do
+    cid="$("${COMPOSE[@]}" ps -aq pasarguard 2>/dev/null || true)"
+    if [[ -n "$cid" ]]; then
+      state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+      if [[ "$state" == healthy || "$state" == running ]]; then
+        runtime_version="$(docker exec "$cid" python -c 'from app.version import __version__; print(__version__)' 2>/dev/null || true)"
+        if [[ "$runtime_version" == "$TARGET_VERSION" ]] && docker exec "$cid" sh -lc 'test -s /code/dashboard/build/index.html && test -s /code/dashboard/build/statics/favicon/idont-panel-logo.png && test -s /code/dashboard/build/statics/locales/fa.json && test -s /code/dashboard/build/statics/locales/en.json && test -s /code/dashboard/build/statics/locales/zh.json && test -s /code/dashboard/build/statics/locales/ru.json' >/dev/null 2>&1; then
+          healthy=1; break
+        fi
+      fi
+      if [[ "$state" == exited || "$state" == dead || "$state" == unhealthy ]]; then
+        log "Panel container state is $state; recent startup log follows:"
+        "${COMPOSE[@]}" logs --no-color --tail=100 pasarguard >&2 || true
+        break
+      fi
+    fi
+    sleep 2
+  done
+  [[ "$healthy" == 1 ]] && break
+  if [[ "$attempt" -lt 3 ]]; then
+    log "Panel startup failed; waiting for DB/PgBouncer and retrying container startup..."
+    sleep 8
+    "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+  fi
+done
 if [[ "$healthy" != 1 ]]; then
-  log "New Panel did not pass startup verification; restoring previous image and source..."
+  log "Panel did not become healthy after 3 startup attempts. Full recent logs:"
+  "${COMPOSE[@]}" logs --no-color --tail=200 pasarguard >&2 || true
   docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
   restore_source_and_compose
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
   ROLLBACK_NEEDED=0
-  fail "Update verification failed. Previous Panel image/source restored; inspect: docker compose -p $COMPOSE_PROJECT_NAME -f $APP_DIR/docker-compose.yml logs --tail=150 pasarguard"
+  fail "Update verification failed after retries. Previous Panel image/source rollback attempted. Diagnose the startup log above."
 fi
 
 install -m 0644 "$APP_DIR/source/IDONT_PANEL_VERSION" "$APP_DIR/IDONT_PANEL_VERSION"
