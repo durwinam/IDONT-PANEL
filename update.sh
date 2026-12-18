@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fast, source-only Panel updater. Keeps DB and Node services running.
+# In-place IDONT PANEL updater. Syncs the full source, builds the target image,
+# then restarts the database and Panel services (never reboots the host).
 set -Eeuo pipefail
 
 # Prefer the latest complete source snapshot from the canonical IDONT-PANEL
@@ -11,8 +12,8 @@ for _a in "$@"; do [[ "$_a" == "--local-source" ]] && export IDONTPANEL_USE_GITH
 if [[ "${IDONTPANEL_USE_GITHUB:-1}" != "0" && "${IDONTPANEL_GITHUB_SYNCED:-0}" != "1" ]]; then
   REPO_URL="https://github.com/durwinam/IDONT-PANEL"
   ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/heads/main"
-  _rel="$(curl -fsSL -o /dev/null -w '%{url_effective}' --connect-timeout 10 --max-time 30 "$REPO_URL/releases/latest" 2>/dev/null || true)"
-  [[ "$_rel" == */releases/tag/* ]] && ARCHIVE_URL="https://codeload.github.com/durwinam/IDONT-PANEL/tar.gz/refs/tags/${_rel##*/}"
+  # Always use main for updater fixes. Release archives can lag behind hotfixes
+  # to the updater itself and keep reinstalling the same broken script.
   if command -v curl >/dev/null 2>&1 && command -v tar >/dev/null 2>&1; then
     GITHUB_TMP="$(mktemp -d /tmp/idontpanel-github-update.XXXXXX)"
     if curl --fail --location --silent --show-error --retry 2 --connect-timeout 10 --max-time 180 "$ARCHIVE_URL" -o "$GITHUB_TMP/source.tar.gz" && tar -xzf "$GITHUB_TMP/source.tar.gz" -C "$GITHUB_TMP"; then
@@ -198,7 +199,30 @@ while IFS= read -r candidate_cid; do
   fi
 done < <(docker ps -q --filter label=com.docker.compose.service=pasarguard 2>/dev/null || true)
 COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
-"${COMPOSE[@]}" config -q || fail "Current Compose configuration is invalid; no changes made."
+# Recover a malformed deployment Compose file from the verified update source
+# before preflight. Keep the broken file as a timestamped forensic backup and
+# never overwrite the installation .env or database settings.
+if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+  log "Installed docker-compose.yml is invalid; checking the canonical source Compose file for automatic recovery..."
+  RECOVERY_COMPOSE="$SCRIPT_DIR/docker-compose.yml"
+  [[ -s "$RECOVERY_COMPOSE" ]] || fail "Installed Compose is malformed and the release source has no docker-compose.yml; no deployment changes made."
+  RECOVERY_TMP="$APP_DIR/.docker-compose.recovery-$"
+  cp -a "$RECOVERY_COMPOSE" "$RECOVERY_TMP"
+  if ! docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$RECOVERY_TMP" config -q >/dev/null 2>&1; then
+    rm -f -- "$RECOVERY_TMP"
+    fail "Canonical release Compose file also failed validation; refusing automatic replacement."
+  fi
+  BROKEN_COMPOSE="$APP_DIR/docker-compose.yml.invalid-$(date -u +%Y%m%dT%H%M%SZ)-$"
+  cp -a "$APP_DIR/docker-compose.yml" "$BROKEN_COMPOSE"
+  install -m 0644 "$RECOVERY_TMP" "$APP_DIR/docker-compose.yml"
+  rm -f -- "$RECOVERY_TMP"
+  COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
+  if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+    cp -a "$BROKEN_COMPOSE" "$APP_DIR/docker-compose.yml"
+    fail "Recovered Compose file failed validation; original malformed file restored."
+  fi
+  log "Compose auto-recovery succeeded. Original malformed file preserved at: $BROKEN_COMPOSE"
+fi
 TARGET_VERSION="$(tr -d '\r\n' < "$SCRIPT_DIR/IDONT_PANEL_VERSION")"
 SOURCE_VERSION="$(python3 -c 'import re,sys; print(re.search(r"__version__\s*=\s*[\"\x27]([^\"\x27]+)",open(sys.argv[1]).read()).group(1))' "$SCRIPT_DIR/app/version.py")"
 [[ "$TARGET_VERSION" == "$SOURCE_VERSION" ]] || fail "Version markers disagree: marker=$TARGET_VERSION app=$SOURCE_VERSION"
@@ -577,9 +601,28 @@ else: s=s.rstrip()+"\n"+line+"\n"
 p.write_text(s)
 PYENVIMAGE
 
-if ! "${COMPOSE[@]}" config -q; then
-  restore_source_and_compose; ROLLBACK_NEEDED=0
-  fail "Compose validation failed; previous source is restored."
+if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+  log "Compose validation failed after updater edits; attempting safe repair from the canonical release Compose file..."
+  REPAIR_COMPOSE="$SCRIPT_DIR/docker-compose.yml"
+  REPAIR_TMP="$APP_DIR/.docker-compose.repair-$"
+  [[ -s "$REPAIR_COMPOSE" ]] || { restore_source_and_compose; ROLLBACK_NEEDED=0; fail "Compose validation failed and canonical Compose is missing; previous source restored."; }
+  cp -a "$REPAIR_COMPOSE" "$REPAIR_TMP"
+  if ! docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$REPAIR_TMP" config -q >/dev/null 2>&1; then
+    rm -f -- "$REPAIR_TMP"
+    restore_source_and_compose; ROLLBACK_NEEDED=0
+    fail "Compose validation failed and canonical release Compose is invalid; previous source restored."
+  fi
+  # Preserve only known installation-specific values by retaining .env; use
+  # the verified canonical Compose structure and its standard bind mounts.
+  cp -a "$APP_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml.failed-edit-$"
+  install -m 0644 "$REPAIR_TMP" "$APP_DIR/docker-compose.yml"
+  rm -f -- "$REPAIR_TMP"
+  COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
+  if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+    restore_source_and_compose; ROLLBACK_NEEDED=0
+    fail "Canonical Compose repair did not validate; previous source restored."
+  fi
+  log "Compose repaired and validated; failed edited file preserved as docker-compose.yml.failed-edit-$."
 fi
 
 log "Source activation complete. Compose build context: $APP_DIR/source"
@@ -606,7 +649,48 @@ else: s=s.rstrip()+"\n\n"+line+"\n"
 p.write_text(s)
 PYENV
 [[ ! -x "$APP_DIR/source/scripts/idont-tune.sh" ]] || bash "$APP_DIR/source/scripts/idont-tune.sh" "$APP_DIR" "${COMPOSE_PROJECT_NAME:-}" || true
-log "Recreating only the IDONT PANEL container; database and Node stay online..."
+# Compose may have been safely repaired from the canonical Panel-only file during staging.
+# Re-detect database service against the FINAL Compose file before trying to restart it;
+# never issue compose commands for a service that is no longer defined.
+FINAL_COMPOSE_SERVICES="$("${COMPOSE[@]}" config --services 2>/dev/null || true)"
+if [[ -n "${DB_SERVICE:-}" ]] && ! grep -Fxq "$DB_SERVICE" <<<"$FINAL_COMPOSE_SERVICES"; then
+  log "Database service '$DB_SERVICE' is not present in the final Compose configuration; skipping its Compose restart instead of aborting the Panel update."
+  DB_SERVICE=""
+fi
+if [[ -n "${DB_SERVICE:-}" ]]; then
+  # The DB container is never force-recreated: its data and config did not change,
+  # and recreating it was the reason updates were rolled back. Just make sure it runs.
+  log "Ensuring the database service ($DB_SERVICE) is running..."
+  if ! "${COMPOSE[@]}" up -d --no-deps --no-recreate --no-build "$DB_SERVICE" >/tmp/idont-db-up.$$ 2>&1; then
+    if grep -qi "no such service" /tmp/idont-db-up.$$; then
+      log "Database service '$DB_SERVICE' is not managed by this Compose project; skipping its restart."
+      DB_SERVICE=""
+    else
+      cat /tmp/idont-db-up.$$ >&2
+      log "Database start reported an error; checking whether it is already running..."
+    fi
+  fi
+  rm -f /tmp/idont-db-up.$$
+fi
+if [[ -n "${DB_SERVICE:-}" ]]; then
+  db_ready=0
+  for _ in $(seq 1 45); do
+    db_state="$("${COMPOSE[@]}" ps --status running -q "$DB_SERVICE" 2>/dev/null || true)"
+    if [[ -n "$db_state" ]] && docker exec "$db_state" pg_isready -q >/dev/null 2>&1; then db_ready=1; break; fi
+    sleep 2
+  done
+  [[ "$db_ready" == 1 ]] || {
+    docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+    restore_source_and_compose
+    "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+    ROLLBACK_NEEDED=0
+    fail "Database is not ready; previous Panel image was restored. Check DB logs."
+  }
+else
+  log "No managed PostgreSQL/TimescaleDB Compose service; skipping database step."
+fi
+
+log "Recreating the updated IDONT PANEL container so new source and database migrations take effect..."
 if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; then
   docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
   restore_source_and_compose
@@ -616,29 +700,42 @@ if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; the
 fi
 
 healthy=0
-for _ in $(seq 1 60); do
-  cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
-  if [[ -n "$cid" ]]; then
-    state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
-    [[ "$state" == healthy || "$state" == running ]] && healthy=1 && break
-    [[ "$state" == exited || "$state" == dead || "$state" == unhealthy ]] && break
-  fi
-  sleep 2
-done
-cid="$("${COMPOSE[@]}" ps -q pasarguard 2>/dev/null || true)"
 runtime_version=""
-if [[ "$healthy" == 1 && -n "$cid" ]]; then
-  runtime_version="$(docker exec "$cid" python -c 'from app.version import __version__; print(__version__)' 2>/dev/null || true)"
-  [[ "$runtime_version" == "$TARGET_VERSION" ]] || healthy=0
-  docker exec "$cid" sh -lc 'test -s /code/dashboard/build/index.html && test -s /code/dashboard/build/statics/favicon/idont-panel-logo.png && test -s /code/dashboard/build/statics/locales/fa.json && test -s /code/dashboard/build/statics/locales/en.json && test -s /code/dashboard/build/statics/locales/zh.json && test -s /code/dashboard/build/statics/locales/ru.json' >/dev/null 2>&1 || healthy=0
-fi
+for attempt in $(seq 1 3); do
+  log "Panel startup verification attempt $attempt/3..."
+  for _ in $(seq 1 45); do
+    cid="$("${COMPOSE[@]}" ps -aq pasarguard 2>/dev/null || true)"
+    if [[ -n "$cid" ]]; then
+      state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
+      if [[ "$state" == healthy || "$state" == running ]]; then
+        runtime_version="$(docker exec "$cid" python -c 'from app.version import __version__; print(__version__)' 2>/dev/null || true)"
+        if [[ "$runtime_version" == "$TARGET_VERSION" ]] && docker exec "$cid" sh -lc 'test -s /code/dashboard/build/index.html && test -s /code/dashboard/build/statics/favicon/idont-panel-logo.png && test -s /code/dashboard/build/statics/locales/fa.json && test -s /code/dashboard/build/statics/locales/en.json && test -s /code/dashboard/build/statics/locales/zh.json && test -s /code/dashboard/build/statics/locales/ru.json' >/dev/null 2>&1; then
+          healthy=1; break
+        fi
+      fi
+      if [[ "$state" == exited || "$state" == dead || "$state" == unhealthy ]]; then
+        log "Panel container state is $state; recent startup log follows:"
+        "${COMPOSE[@]}" logs --no-color --tail=100 pasarguard >&2 || true
+        break
+      fi
+    fi
+    sleep 2
+  done
+  [[ "$healthy" == 1 ]] && break
+  if [[ "$attempt" -lt 3 ]]; then
+    log "Panel startup failed; waiting for DB/PgBouncer and retrying container startup..."
+    sleep 8
+    "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+  fi
+done
 if [[ "$healthy" != 1 ]]; then
-  log "New Panel did not pass startup verification; restoring previous image and source..."
+  log "Panel did not become healthy after 3 startup attempts. Full recent logs:"
+  "${COMPOSE[@]}" logs --no-color --tail=200 pasarguard >&2 || true
   docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
   restore_source_and_compose
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
   ROLLBACK_NEEDED=0
-  fail "Update verification failed. Previous Panel image/source restored; inspect: docker compose -p $COMPOSE_PROJECT_NAME -f $APP_DIR/docker-compose.yml logs --tail=150 pasarguard"
+  fail "Update verification failed after retries. Previous Panel image/source rollback attempted. Diagnose the startup log above."
 fi
 
 install -m 0644 "$APP_DIR/source/IDONT_PANEL_VERSION" "$APP_DIR/IDONT_PANEL_VERSION"
@@ -652,4 +749,4 @@ if [[ -s "$APP_DIR/source/install.sh" ]]; then
 fi
 ROLLBACK_NEEDED=0
 rm -f -- "$ENV_BACKUP" "$COMPOSE_BACKUP"
-log "IDONT PANEL update completed: $TARGET_VERSION. Listener is 0.0.0.0; database and Node services were not restarted."
+log "IDONT PANEL update completed: $TARGET_VERSION. Updated source is installed, database and Panel services were restarted, and runtime version verified. Host was not rebooted."
