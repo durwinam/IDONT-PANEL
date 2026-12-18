@@ -129,7 +129,7 @@ async def expire_admin_accounts_job():
                 Admin.expiry_disabled.is_(False),
                 Admin.status != AdminStatus.disabled,
             )
-            .with_for_update()
+            .with_for_update(of=Admin)
         )
         expired_admins = list(result.unique().scalars().all())
         for admin in expired_admins:
