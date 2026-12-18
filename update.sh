@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Fast, source-only Panel updater. Keeps DB and Node services running.
+# In-place IDONT PANEL updater. Syncs the full source, builds the target image,
+# then restarts the database and Panel services (never reboots the host).
 set -Eeuo pipefail
 
 # Prefer the latest complete source snapshot from the canonical IDONT-PANEL
@@ -648,7 +649,35 @@ else: s=s.rstrip()+"\n\n"+line+"\n"
 p.write_text(s)
 PYENV
 [[ ! -x "$APP_DIR/source/scripts/idont-tune.sh" ]] || bash "$APP_DIR/source/scripts/idont-tune.sh" "$APP_DIR" "${COMPOSE_PROJECT_NAME:-}" || true
-log "Recreating only the IDONT PANEL container; database and Node stay online..."
+if [[ -n "${DB_SERVICE:-}" ]]; then
+  log "Restarting the Panel database service ($DB_SERVICE) after source/image update..."
+  if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build "$DB_SERVICE"; then
+    docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+    restore_source_and_compose
+    "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+    ROLLBACK_NEEDED=0
+    fail "Database service restart failed; previous Panel image was restored. Check database logs before retrying."
+  fi
+  db_ready=0
+  for _ in $(seq 1 45); do
+    db_state="$("${COMPOSE[@]}" ps --status running -q "$DB_SERVICE" 2>/dev/null || true)"
+    if [[ -n "$db_state" ]]; then
+      if docker exec "$db_state" pg_isready -q >/dev/null 2>&1; then db_ready=1; break; fi
+    fi
+    sleep 2
+  done
+  [[ "$db_ready" == 1 ]] || {
+    docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+    restore_source_and_compose
+    "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+    ROLLBACK_NEEDED=0
+    fail "Database did not become ready after restart; previous Panel image was restored. Check DB logs."
+  }
+else
+  log "No PostgreSQL/TimescaleDB Compose service detected; skipping database container restart."
+fi
+
+log "Recreating the updated IDONT PANEL container so new source and database migrations take effect..."
 if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; then
   docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
   restore_source_and_compose
@@ -694,4 +723,4 @@ if [[ -s "$APP_DIR/source/install.sh" ]]; then
 fi
 ROLLBACK_NEEDED=0
 rm -f -- "$ENV_BACKUP" "$COMPOSE_BACKUP"
-log "IDONT PANEL update completed: $TARGET_VERSION. Listener is 0.0.0.0; database and Node services were not restarted."
+log "IDONT PANEL update completed: $TARGET_VERSION. Updated source is installed, database and Panel services were restarted, and runtime version verified. Host was not rebooted."
