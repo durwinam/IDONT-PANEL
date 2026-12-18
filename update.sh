@@ -484,25 +484,96 @@ else
   log "No previous dashboard source fingerprint is available; using a full dashboard build."
 fi
 
-# Validate the canonical build context and switch source atomically. The old
-# running container continues serving from its immutable image during BuildKit.
+# Normalize the Panel build context before switching source. The old running
+# container continues serving from its immutable image during BuildKit. Keep
+# this scoped to the Panel service: rewriting the first context in the file can
+# hit another build service and leave the Panel building from APP_DIR root,
+# whose legacy runtime copy may still contain the previous release.
+normalize_panel_build_context(){
 python3 - "$APP_DIR/docker-compose.yml" "$APP_DIR" <<'PY'
 from pathlib import Path
-import re,sys
-p=Path(sys.argv[1]); app=Path(sys.argv[2]).resolve(); source=(app/'source').resolve()
-s=p.read_text(); pat=re.compile(r'(?m)^(\s*context:\s*)([^#\r\n]+?)(\s*(?:#.*)?)$')
-matches=list(pat.finditer(s))
-if not matches: raise SystemExit('Cannot identify Panel build context safely.')
-m=next((x for x in matches if x.group(2).strip() in ('.','./source','source') or Path(x.group(2).strip().strip('"\'')).is_absolute()),None)
-if not m: raise SystemExit('Cannot identify Panel build context safely.')
-raw=m.group(2).strip().strip('"\'')
-if raw.startswith('${APP_DIR}/'): raw=str(app/raw[len('${APP_DIR}/'):])
-elif raw.startswith('$APP_DIR/'): raw=str(app/raw[len('$APP_DIR/'):])
-resolved=(app/raw).resolve() if not Path(raw).is_absolute() else Path(raw).resolve()
-if resolved not in (app,source): raise SystemExit('Unexpected build context; refusing update.')
-s=s[:m.start()]+m.group(1)+'./source'+m.group(3)+s[m.end():]
-p.write_text(s)
+import re, sys
+
+p = Path(sys.argv[1])
+app = Path(sys.argv[2]).resolve()
+source = (app / "source").resolve()
+with p.open("r", newline="") as fh:
+    lines = fh.read().splitlines(keepends=True)
+
+
+def indent(line):
+    return len(line) - len(line.lstrip(" \t"))
+
+
+service_start = None
+service_indent = None
+for i, line in enumerate(lines):
+    m = re.match(r'^(\s*)([A-Za-z0-9_-]+):\s*(?:#.*)?(?:\r?\n)?$', line)
+    if m and m.group(2) == "pasarguard":
+        service_start, service_indent = i, len(m.group(1))
+        break
+if service_start is None:
+    raise SystemExit("Compose file has no safely identifiable 'pasarguard' service.")
+
+service_end = len(lines)
+for i in range(service_start + 1, len(lines)):
+    if lines[i].strip() and not lines[i].lstrip().startswith("#") and indent(lines[i]) <= service_indent:
+        service_end = i
+        break
+
+build_start = None
+build_indent = None
+for i in range(service_start + 1, service_end):
+    m = re.match(r'^(\s*)build:\s*(?:#.*)?(?:\r?\n)?$', lines[i])
+    if m:
+        build_start, build_indent = i, len(m.group(1))
+        break
+if build_start is None:
+    raise SystemExit("Panel service has no block-style build section; refusing unsafe build-context edit.")
+
+build_end = service_end
+for i in range(build_start + 1, service_end):
+    if lines[i].strip() and not lines[i].lstrip().startswith("#") and indent(lines[i]) <= build_indent:
+        build_end = i
+        break
+
+context_index = None
+for i in range(build_start + 1, build_end):
+    if re.match(r'^\s*context:', lines[i]):
+        if context_index is not None:
+            raise SystemExit("Panel build section contains multiple context keys; refusing ambiguous edit.")
+        context_index = i
+if context_index is None:
+    raise SystemExit("Panel build section has no context key; refusing unsafe insertion.")
+
+raw = lines[context_index]
+body = raw.rstrip("\r\n")
+newline = raw[len(body):]
+m = re.match(r'^(\s*)context:\s*([^#]*?)\s*(#.*)?$', body)
+if not m:
+    raise SystemExit("Cannot parse the Panel build context line safely.")
+value = m.group(2).strip().strip('"').strip("'")
+if not value:
+    raise SystemExit("Panel build context is empty; refusing update.")
+expanded = value
+for token in ("${APP_DIR}", "$APP_DIR"):
+    if expanded == token:
+        expanded = str(app)
+    elif expanded.startswith(token + "/"):
+        expanded = str(app) + expanded[len(token):]
+if "$" in expanded:
+    raise SystemExit(f"Unsupported variable in Panel build context {value!r}; refusing update.")
+context_path = Path(expanded)
+resolved = (app / context_path).resolve() if not context_path.is_absolute() else context_path.resolve()
+if resolved not in (app, source):
+    raise SystemExit(f"Unexpected Panel build context {value!r}; refusing update.")
+comment = f" {m.group(3)}" if m.group(3) else ""
+lines[context_index] = f"{m.group(1)}context: ./source{comment}{newline}"
+with p.open("w", newline="") as fh:
+    fh.write("".join(lines))
 PY
+}
+normalize_panel_build_context
 
 
 # In-panel backup AND restore read/write .env and the Compose file through this mount,
@@ -698,6 +769,36 @@ if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
   fi
   log "Compose repaired and validated; failed edited file preserved as docker-compose.yml.failed-edit-$."
 fi
+
+# The canonical repair file uses the repository root as its build context. When
+# copied into APP_DIR that becomes the legacy runtime copy, so re-normalize the
+# Panel service after any repair; otherwise a repaired Compose file would build
+# the old release even though the new source is already active.
+normalize_panel_build_context
+
+# Fail closed if the final Compose model would build anything except the newly
+# activated source tree. This catches future Compose rewrites that bypass the
+# normalizer instead of silently deploying the stale legacy APP_DIR copy.
+if ! BUILD_CONTEXT="$("${COMPOSE[@]}" config --format json | python3 -c '
+import json, sys
+from pathlib import Path
+app = Path(sys.argv[1]).resolve()
+build = json.load(sys.stdin).get("services", {}).get("pasarguard", {}).get("build")
+if not isinstance(build, dict):
+    raise SystemExit(2)
+raw = build.get("context")
+if not isinstance(raw, str) or not raw:
+    raise SystemExit(3)
+path = Path(raw)
+print((app / path).resolve() if not path.is_absolute() else path.resolve())
+' "$APP_DIR")"; then
+  fail "Could not verify the final Panel build context; update cancelled before building."
+fi
+SOURCE_CONTEXT="$(cd "$APP_DIR/source" && pwd -P)"
+if [[ "$BUILD_CONTEXT" != "$SOURCE_CONTEXT" ]]; then
+  fail "Panel build context resolves to $BUILD_CONTEXT instead of $SOURCE_CONTEXT; refusing to build stale legacy source. Fix docker-compose.yml build.context and re-run."
+fi
+log "Verified Panel build context: $BUILD_CONTEXT"
 
 log "Source activation complete. Compose build context: $APP_DIR/source"
 log "Dashboard rebuild mode: $([[ "$DASHBOARD_REUSE" == 1 ]] && echo reuse-prebuilt || echo full-build)"
