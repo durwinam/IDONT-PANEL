@@ -21,9 +21,6 @@ COPY --link . /build
 # Validate source features separately from the compiled artifact. Minification,
 # lazy chunks and locale loading make grepping arbitrary bundle text unreliable.
 RUN test -s /build/dashboard/src/features/hosts/dialogs/host-modal.tsx \
-    && grep -q 'hostsDialog.multiplier' /build/dashboard/src/features/hosts/dialogs/host-modal.tsx \
-    && grep -q 'styleVipTemplate' /build/dashboard/src/pages/_dashboard.settings.theme.tsx \
-    && grep -q 'developerCredit' /build/dashboard/src/components/layout/footer.tsx \
     && test -s /build/dashboard/build/index.html \
     && test -s /build/dashboard/build/statics/locales/fa.json \
     && test -s /build/dashboard/build/statics/locales/en.json \

@@ -1,226 +1,195 @@
+<p align="center"><img src="docs/banner.svg" alt="IDONT PANEL" width="100%"></p>
+
 <p align="center">
-  <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer">
-    <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/PasarGuard-white-logo.png">
-      <img width="160" height="160" src="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/PasarGuard-black-logo.png">
-    </picture>
-  </a>
+  <img src="dashboard/public/statics/favicon/idont-panel-logo.png" alt="IDONT PANEL logo" width="120">
 </p>
 
-<h1 align="center">🛡️ PasarGuard</h1>
-
+<h1 align="center">🚀 IDONT PANEL</h1>
+<p align="center"><strong>Одна панель для пользователей, нод и всех маршрутов выхода</strong></p>
 <p align="center">
-    <strong>Унифицированное решение для управления прокси, устойчивое к цензуре</strong>
+  <a href="./README.md">🇬🇧 English</a> ·
+  <a href="./README-fa.md">🇮🇷 فارسی</a> ·
+  <a href="./README-zh-cn.md">🇨🇳 简体中文</a> ·
+  <a href="./README-ru.md">🇷🇺 Русский</a>
+</p>
+<p align="center">
+  <a href="https://github.com/durwinam/IDONT-PANEL"><img src="https://img.shields.io/badge/GitHub-IDONT--PANEL-181717?style=flat-square&logo=github" alt="GitHub"></a>
+  <img src="https://img.shields.io/badge/Panel-0.8.2-2563eb?style=flat-square" alt="Panel 0.8.2">
+  <img src="https://img.shields.io/badge/Node-0.4.0-059669?style=flat-square" alt="Node 0.4.0">
+  <img src="https://img.shields.io/badge/License-see%20LICENSE-lightgrey?style=flat-square" alt="License">
+  <a href="https://t.me/idontProjectGP"><img src="https://img.shields.io/badge/Telegram-Community-26A5E4?style=flat-square&logo=telegram" alt="Telegram"></a>
 </p>
 
 ---
 
-<br/>
-<p align="center">
-    <a href="#">
-        <img src="https://img.shields.io/github/actions/workflow/status/PasarGuard/panel/build.yml?style=flat-square" />
-    </a>
-    <a href="https://hub.docker.com/r/PasarGuard/panel" target="_blank">
-        <img src="https://img.shields.io/docker/pulls/PasarGuard/panel?style=flat-square&logo=docker" />
-    </a>
-    <a href="#">
-        <img src="https://img.shields.io/github/license/PasarGuard/panel?style=flat-square" />
-    </a>
-    <a href="https://t.me/Pasar_Guard" target="_blank">
-        <img src="https://img.shields.io/badge/telegram-group-blue?style=flat-square&logo=telegram" />
-    </a>
-    <a href="#">
-        <img src="https://img.shields.io/badge/twitter-commiunity-blue?style=flat-square&logo=twitter" />
-    </a>
-    <a href="#">
-        <img src="https://img.shields.io/github/stars/PasarGuard/panel?style=social" />
-    </a>
-</p>
+**IDONT PANEL** — веб-панель управления прокси-пользователями, инбаундами, нодами и подписками: бэкенд на Python, дашборд на React, CLI и собственный установщик в одном репозитории. [IDONT NODE](https://github.com/durwinam/IDONT-NODE) устанавливается отдельно.
 
-<p align="center">
- <a href="./README.md">
- 🇺🇸 English
- </a>
- /
- <a href="./README-fa.md">
- 🇮🇷 فارسی
- </a>
-  /
-  <a href="./README-zh-cn.md">
- 🇨🇳 简体中文
- </a>
-   /
-  <a href="./README-ru.md">
- 🇷🇺 Русский
- </a>
-</p>
+[Возможности](#-возможности) · [Установка](#-установка) · [Первый владелец](#-первая-учётная-запись-владельца-временный-ключ) · [Обновление](#-обновление) · [Поддержка](#-поддержка)
 
-<p align="center">
-  <a href="https://github.com/PasarGuard/panel" target="_blank" rel="noopener noreferrer" >
-    <img src="https://github.com/PasarGuard/PasarGuard.github.io/raw/main/public/logos/screenshot.png" alt="PasarGuard скриншоты" width="600" height="auto">
-  </a>
-</p>
+## ✨ Возможности
 
-## 📋 Содержание
+### 🌍 Выходы в один клик
 
-> **Быстрая навигация** - Перейдите к любому разделу ниже
+| Выход | Что делаете вы | Что происходит |
+|---|---|---|
+| ☁️ **WARP** | Выберите инбаунды | Аккаунт регистрируется, ключи заполняются автоматически |
+| 🛡️ **NordVPN** | Вставьте токен доступа, выберите страну | Создаётся аутбаунд NordLynx (WireGuard); токен не сохраняется |
+| 📡 **Psiphon** | Выберите инбаунды | Трафик идёт в клиент Psiphon на ноде (Node 0.4.0) |
 
--   [📖 Обзор](#-обзор)
-    -   [🤔 Зачем использовать PasarGuard?](#-зачем-использовать-pasarguard)
-        -   [✨ Функции](#-функции)
--   [🚀 Руководство по установке](#-руководство-по-установке)
--   [📚 Документация](#-документация)
--   [💖 Пожертвования](#-пожертвования)
+Находятся в разделе **Cores → Outbounds**. Аутбаунд и его правило маршрутизации создаются вместе; сохраните ядро, чтобы применить изменения.
 
----
+### ⚡ Живой пинг аутбаундов
+Нажмите **Ping** в строке любого аутбаунда или **Test all**. Нода измеряет задержку на месте.
 
-# 📖 Обзор
+### 🖥️ Ноды и трафик
+- Управление множеством нод из одной панели, с отдельными профилями WARP для каждой ноды.
+- Использование инбаундов, статистика загрузки/отдачи и множители тарификации.
 
-> **Что такое PasarGuard?**
+### 👥 Пользователи и администраторы
+- Квоты, сроки действия, ссылки подписки, QR-коды и учёт HWID.
+- Ролевой доступ, ограничение по группам, суб-операторы и **My Hosts** для каждого администратора.
+- Вход по passkey и API-ключи.
 
-PasarGuard — это мощный инструмент управления прокси-серверами, который предлагает интуитивно понятный и эффективный интерфейс для работы с сотнями прокси-аккаунтов. Построенный на Python и React.js, он сочетает производительность, масштабируемость и простоту использования для упрощения управления прокси в больших масштабах. Он поддерживает и [Xray-core](https://github.com/XTLS/Xray-core), и [WireGuard](https://www.wireguard.com/) для максимальной производительности.
+### ✈️ Telegram MTProto
+Несколько клиентов, у каждого своя ссылка/QR, статус, квота и срок действия.
 
----
+### 🎨 Внешний вид и эксплуатация
+Тема **VIP TEMPLATE** (Graphite & Coral), четыре языка дашборда, инструменты резервного копирования, проверки состояния, CLI и развёртывание через Docker Compose.
 
-## 🤔 Зачем использовать PasarGuard?
+> Доступные функции зависят от ваших нод, настроек и протоколов.
 
-> **Простой, Мощный, Надежный**
+## 📦 Установка
 
-PasarGuard — это удобный, многофункциональный и надежный инструмент управления прокси-серверами. Он позволяет создавать и управлять несколькими прокси для ваших пользователей без необходимости сложной настройки. С помощью встроенного веб-интерфейса вы можете легко отслеживать активность, изменять настройки и контролировать ограничения доступа пользователей — все из одного удобного панели управления.
+Запускайте на поддерживаемом Linux-сервере с доступом в интернет.
 
----
+Установщик собирает панель из этого репозитория (также используются зафиксированные компоненты из проекта скриптов PasarGuard). По умолчанию: приложение в `/opt/idontpanel`, данные в `/var/lib/idontpanel`, порт `8000`.
 
-### ✨ Функции
+### 🗄️ Установка с вашей базой данных (выберите одну)
 
-<div align="left">
-
-**🌐 Веб-интерфейс и API**
-- Встроенная панель управления **Web UI**
-- Полностью функциональный бэкенд **REST API**
-- Поддержка **Multi-Node** для распределения инфраструктуры
-
-**🔐 Протоколы и безопасность**
-- Поддержка **Vmess**, **VLESS**, **Trojan**, **Shadowsocks**, **WireGuard** и **Hysteria2**
-- Поддержка **TLS** и **REALITY**
-- **Мультипротокол** для одного пользователя
-
-**👥 Управление пользователями**
-- **Мультипользователь** на одном inbound
-- **Мультиinbound** на **одном порту** (поддержка fallbacks)
-- Ограничения по **трафику** и **сроку действия**
-- **Периодические** ограничения трафика (ежедневно, еженедельно и т.д.)
-- Ограничения **HWID/устройств** для контроля доступа по оборудованию
-
-**🔗 Подписки и обмен**
-- **Ссылка подписки** совместимая с **V2ray**, **Clash** и **ClashMeta**
-- Автоматический генератор **ссылок для обмена** и **QR-кодов**
-- Мониторинг системы и **статистика трафика**
-
-**🛠️ Инструменты и настройка**
-- Настраиваемая конфигурация xray
-- Встроенный **Telegram Bot**
-- **Интерфейс командной строки (CLI)**
-- Поддержка **многоязычности**
-- Поддержка **множественных администраторов** с **RBAC** для детальных прав и ограниченных областей доступа
-
-</div>
-
----
-
-# 🚀 Руководство по установке
-
-PasarGuardPro использует тот же установочный процесс, что и официальный PasarGuard. `install.sh` загружает закреплённую версию официального установщика и его библиотек, сохраняя исходные интерактивные вопросы, проверки зависимостей, мастер SSL, развёртывание Docker Compose и необязательный шаг установки Node. Адаптер Pro меняет только имя продукта, отдельные каталоги, локальную сборку Pro-образа, ключ шифрования и изоляцию данных.
+**TimescaleDB** ⭐ Рекомендуется
 
 ```bash
-sudo bash install.sh
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb
 ```
 
-SQLite остаётся базой данных по умолчанию. Другие базы выбираются официальным параметром:
+**PostgreSQL**
 
 ```bash
-sudo bash install.sh --database mysql
-sudo bash install.sh --database mariadb
-sudo bash install.sh --database postgresql
-sudo bash install.sh --database timescaledb
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database postgresql
 ```
 
-Мастер SSL поддерживает `--ssl`, `--no-ssl`, `--ssl-domain panel.example.com` и `--ssl-http-port PORT`. Образ Panel собирается локально из `Dockerfile` и lockfile Dashboard в этом ZIP. Каталог данных хоста — `/var/lib/pasarguardpro`; внутри контейнера сохраняется путь `/var/lib/pasarguard` для совместимости приложения.
-
-Команды управления:
+**MySQL**
 
 ```bash
-sudo pasarguardpro status
-sudo pasarguardpro logs
-sudo pasarguardpro restart
-sudo pasarguardpro cli generate-temp-key
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mysql
 ```
 
-Существующие установки Pro и старые Release-based структуры переводятся в безопасный режим обновления/миграции, а не перезаписываются как новая установка. Команда оригинального `/usr/local/bin/pasarguard` остаётся нетронутой.
+**MariaDB**
 
-### 📋 После установки:
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database mariadb
+```
 
-**Конфигурация:** `/opt/pasarguardpro/.env`  
-**Данные:** `/var/lib/pasarguardpro`  
-**Панель:** `https://YOUR_DOMAIN:8000/dashboard/`
+**SQLite**
+
+```bash
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database sqlite
+```
+
+
+<details><summary><b>🔒 SSL, порты и пути</b></summary>
+
+```bash
+# Интерактивная настройка SSL
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl
+# Сертификат для домена
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-domain panel.example.com
+# Сертификат для IP
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --ssl-ip 203.0.113.10
+# Без SSL (тест или reverse proxy)
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --no-ssl
+# Порты панели и подписки (должны различаться)
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb --port 8000 --subscription-port 2096
+# Свои пути
+sudo bash -c "$(curl -fsSL https://raw.githubusercontent.com/durwinam/IDONT-PANEL/main/install.sh)" @ install --database timescaledb \
+  --app-dir /opt/idontpanel --data-dir /var/lib/idontpanel
+```
+</details>
+
+<details><summary><b>⚠️ Чистая установка (удаляет данные)</b></summary>
+
+Удаляет базу данных, `.env` и файлы панели, включая пользователей и сертификаты. Сначала сделайте резервную копию. Это не обновление.
+
+```bash
+sudo bash install.sh --local-source --clean-install --database timescaledb
+```
+</details>
+
+## 🔑 Первая учётная запись владельца (временный ключ)
+
+**1.** На сервере создайте ключ:
+
+```bash
+sudo idontpanel cli generate-temp-key
+```
+
+**2.** Скопируйте выведенный `Temp key`. Он работает **один раз** и истекает через **5 минут**.
+
+**3.** Откройте `https://YOUR_DOMAIN:8000/dashboard/`, на странице входа выберите настройку владельца и вставьте ключ.
+
+**4.** Нажмите **Create**, введите имя пользователя и пароль — готово.
+
+Такой же ключ позволяет **сбросить пароль владельца**, **назначить существующего администратора владельцем** или **удалить владельца**. Никому его не передавайте.
+
+Нет домена? Пробросьте туннель по SSH и откройте `http://localhost:8000/dashboard/`:
+
+```bash
+ssh -L 8000:localhost:8000 user@SERVER_IP
+```
+
+## 🔄 Обновление
+
+**1.** Сделайте резервную копию базы данных, `.env`, ключа шифрования и папки данных.
+
+**2.** Обновите панель:
+
+```bash
+sudo idontpanel update
+```
+
+**3.** Проверьте:
+
+```bash
+sudo idontpanel status
+sudo idontpanel logs
+sudo idontpanel restart
+```
+
+Обновлятор использует полный исходный код из ветки `main`, если он доступен, иначе — встроенный исходный код; выполняются предварительные проверки и предусмотрен откат.
+
+**Нода:** обновлятор панели не затрагивает ноды. На каждом сервере ноды (замените `itp-node` на имя вашего экземпляра):
+
+```bash
+sudo update itp-node
+```
+
+**Psiphon на ноде** (x86_64; JSON-конфиг Psiphon предоставляете вы). Из папки исходного кода ноды:
+
+```bash
+sudo bash install.sh --psiphon-config /path/psiphon.json --psiphon-country DE
+```
+
+## 🗂️ Репозиторий
+
+`install.sh`, `update.sh`, Dockerfile, `uv.lock`, `app/`, `dashboard/`, миграции, тесты и скрипты. IDONT NODE не входит в состав.
+
+## 💬 Поддержка
+
+- **Исходный код и релизы:** [github.com/durwinam/IDONT-PANEL](https://github.com/durwinam/IDONT-PANEL)
+- **Telegram:** [t.me/idontProjectGP](https://t.me/idontProjectGP)
+
+Укажите версию, соответствующие логи и шаги воспроизведения. Никогда не публикуйте пароли, токены, ключи, файлы `.env` и резервные копии.
 
 ---
 
-```bash
-ssh -L 8000:localhost:8000 user@serverip
-```
-
-Затем доступ: `http://localhost:8000/dashboard/`
-
-> ⚠️ **Только для тестирования** - Вы потеряете доступ при закрытии SSH-терминала.
-
-### 🔧 Следующие шаги:
-
-```bash
-# Сгенерировать одноразовый временный ключ для настройки owner-аккаунта
-pasarguard cli generate-temp-key
-
-# Используйте ключ на странице входа в панель, чтобы создать owner-аккаунт
-
-# Получить справку
-pasarguard --help
-```
-
----
-
-# 📚 Документация
-
-<div align="left">
-
-**📖 Официальная документация** - Полные руководства доступны на:
-
-🇺🇸 **[English](https://PasarGuard.github.io/PasarGuard)**
-
-🇮🇷 **[فارسی](https://PasarGuard.github.io/PasarGuard)**
-
-🇷🇺 **[Русский](https://PasarGuard.github.io/PasarGuard)**
-
-</div>
-
-> **Участие:** Помогите улучшить документацию на [GitHub](https://github.com/PasarGuard/PasarGuard.github.io)
-
----
-
-# 💖 Пожертвования
-
-<div align="left">
-
-> **Поддержка разработки PasarGuard**
-
-Если PasarGuard помогает вам, рассмотрите возможность поддержки его разработки:
-
-[![Donate](https://img.shields.io/badge/Donate-Support%20Us-green?style=for-the-badge)](http://donate.pasarguard.org)
-
-**Спасибо за вашу поддержку!** 💖
-
-</div>
-
----
-
-<p align="center">
-  Made with ❤️ for Internet freedom
-</p>
+<p align="center"><strong>Сделано с заботой — Durwinam · IDONT PROJECT</strong></p>
