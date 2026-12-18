@@ -273,7 +273,15 @@ if [[ "$DB_URL" == postgresql* ]]; then
   log "Verified database backup saved: $DB_DUMP"
   # Never deploy a source older than the live database schema (this is what made
   # the Panel crash-loop with "Can't locate revision" after a stale GitHub source).
-  DB_REVS="$("${COMPOSE[@]}" exec -T "$DB_SERVICE" psql -U "$DB_USER" -d "$DB_NAME" -tAc 'select version_num from alembic_version' 2>/dev/null | tr -d '\r' || true)"
+  # Fail closed: the live schema version must be verified before any code is
+  # deployed. Deploying a source older than the database leaves the Panel in a
+  # permanent "Can't locate revision" crash loop, and a rollback cannot undo it
+  # because the database stays migrated.
+  if ! DB_REVS="$("${COMPOSE[@]}" exec -T "$DB_SERVICE" psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" -tAc 'select version_num from alembic_version' 2>/dev/null | tr -d '\r')"; then
+    fail "Could not read the live Alembic revision from the '$DB_SERVICE' database service; refusing to update before the schema version is verified. Nothing was changed. Confirm the database service is reachable, then re-run the update."
+  fi
+  DB_REVS="$(printf '%s\n' "$DB_REVS" | sed '/^[[:space:]]*$/d')"
+  [[ -n "$DB_REVS" ]] || fail "The live database has no recorded Alembic revision (alembic_version is empty or unreadable); refusing to update because the database schema version cannot be verified. Nothing was changed. Check the database settings in $APP_DIR/.env, then re-run the update."
   for _rev in $DB_REVS; do
     grep -rqs "revision = [\"']$_rev[\"']" "$SCRIPT_DIR/app/db/migrations/versions" || fail "Database is at migration $_rev, which this source ($(cat "$SCRIPT_DIR/IDONT_PANEL_VERSION")) does not contain: the source is OLDER than your database (GitHub main is probably stale). Nothing was changed. Run the update from the newest ZIP: bash update.sh --local-source"
   done
@@ -607,6 +615,66 @@ else: s=s.rstrip()+"\n"+line+"\n"
 p.write_text(s)
 PYENVIMAGE
 
+# Normalize the Panel service image tag. Some installations pin a literal image
+# name (for example "image: idont/panel:0.6.5") instead of ${IDONTPANEL_IMAGE}.
+# In that case the .env pin above is ignored, so the updater would build the new
+# image, recreate the container against the old tag, and silently keep running
+# the previous version. Rewrite literal tags to the target image and leave
+# env-substituted values untouched, since .env already pins those.
+python3 - "$APP_DIR/docker-compose.yml" "$IMAGE_NAME" <<'PYIMAGE'
+from pathlib import Path
+import re, sys
+
+p = Path(sys.argv[1])
+target = sys.argv[2]
+with p.open("r", newline="") as fh:
+    lines = fh.read().splitlines(keepends=True)
+
+
+def indent(line):
+    return len(line) - len(line.lstrip(" \t"))
+
+
+service_start = None
+service_indent = None
+for i, line in enumerate(lines):
+    m = re.match(r'^(\s*)([A-Za-z0-9_-]+):\s*(?:#.*)?(?:\r?\n)?$', line)
+    if m and m.group(2) == "pasarguard":
+        service_start, service_indent = i, len(m.group(1))
+        break
+if service_start is None:
+    raise SystemExit("Compose file has no safely identifiable 'pasarguard' service.")
+
+service_end = len(lines)
+for i in range(service_start + 1, len(lines)):
+    if lines[i].strip() and not lines[i].lstrip().startswith("#") and indent(lines[i]) <= service_indent:
+        service_end = i
+        break
+
+image_index = None
+for i in range(service_start + 1, service_end):
+    if re.match(r'^\s*image:', lines[i]):
+        image_index = i
+        break
+
+if image_index is None:
+    newline = "\r\n" if lines[service_start].endswith("\r\n") else "\n"
+    lines.insert(service_start + 1, " " * (service_indent + 2) + f"image: {target}" + newline)
+else:
+    raw = lines[image_index]
+    body = raw.rstrip("\r\n")
+    newline = raw[len(body):]
+    m = re.match(r'^(\s*)image:\s*([^#]*?)\s*(#.*)?$', body)
+    if not m:
+        raise SystemExit("Cannot parse the Panel service image line safely.")
+    value = m.group(2).strip().strip('"').strip("'")
+    if "$" not in value and value != target:
+        comment = f" {m.group(3)}" if m.group(3) else ""
+        lines[image_index] = f"{m.group(1)}image: {target}{comment}{newline}"
+with p.open("w", newline="") as fh:
+    fh.write("".join(lines))
+PYIMAGE
+
 if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
   log "Compose validation failed after updater edits; attempting safe repair from the canonical release Compose file..."
   REPAIR_COMPOSE="$SCRIPT_DIR/docker-compose.yml"
@@ -686,7 +754,7 @@ if [[ -n "${DB_SERVICE:-}" ]]; then
     sleep 2
   done
   [[ "$db_ready" == 1 ]] || {
-    docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+    docker tag "$OLD_IMAGE_ID" "$OLD_IMAGE_NAME" || true
     restore_source_and_compose
     "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
     ROLLBACK_NEEDED=0
@@ -698,7 +766,7 @@ fi
 
 log "Recreating the updated IDONT PANEL container so new source and database migrations take effect..."
 if ! "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard; then
-  docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+  docker tag "$OLD_IMAGE_ID" "$OLD_IMAGE_NAME" || true
   restore_source_and_compose
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
   ROLLBACK_NEEDED=0
@@ -736,8 +804,12 @@ for attempt in $(seq 1 3); do
 done
 if [[ "$healthy" != 1 ]]; then
   log "Panel did not become healthy after 3 startup attempts. Full recent logs:"
-  "${COMPOSE[@]}" logs --no-color --tail=200 pasarguard >&2 || true
-  docker tag "$OLD_IMAGE_ID" "$IMAGE_NAME" || true
+  RECENT_LOGS="$("${COMPOSE[@]}" logs --no-color --tail=200 pasarguard 2>&1 || true)"
+  printf '%s\n' "$RECENT_LOGS" >&2
+  if grep -q "Can't locate revision" <<<"$RECENT_LOGS"; then
+    log "The startup log shows an Alembic revision mismatch: the deployed code is older than the database schema. Restoring the previous source cannot fix this, because the database keeps its migrated version. Re-run the update from the newest GitHub source so the code matches the database."
+  fi
+  docker tag "$OLD_IMAGE_ID" "$OLD_IMAGE_NAME" || true
   restore_source_and_compose
   "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
   ROLLBACK_NEEDED=0
