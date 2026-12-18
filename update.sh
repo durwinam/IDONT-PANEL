@@ -271,6 +271,12 @@ if [[ "$DB_URL" == postgresql* ]]; then
   head -c 5 "$DB_DUMP" | grep -q '^PGDMP$' || fail "Database dump format validation failed; update cancelled. Backup directory: $BACKUP_DIR"
   sha256sum "$DB_DUMP" > "$BACKUP_DIR/SHA256SUMS"
   log "Verified database backup saved: $DB_DUMP"
+  # Never deploy a source older than the live database schema (this is what made
+  # the Panel crash-loop with "Can't locate revision" after a stale GitHub source).
+  DB_REVS="$("${COMPOSE[@]}" exec -T "$DB_SERVICE" psql -U "$DB_USER" -d "$DB_NAME" -tAc 'select version_num from alembic_version' 2>/dev/null | tr -d '\r' || true)"
+  for _rev in $DB_REVS; do
+    grep -rqs "revision = [\"']$_rev[\"']" "$SCRIPT_DIR/app/db/migrations/versions" || fail "Database is at migration $_rev, which this source ($(cat "$SCRIPT_DIR/IDONT_PANEL_VERSION")) does not contain: the source is OLDER than your database (GitHub main is probably stale). Nothing was changed. Run the update from the newest ZIP: bash update.sh --local-source"
+  done
 else
   log "Database engine is not PostgreSQL/TimescaleDB; no PostgreSQL dump was attempted. Existing update rollback protections remain active."
 fi
