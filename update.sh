@@ -198,7 +198,30 @@ while IFS= read -r candidate_cid; do
   fi
 done < <(docker ps -q --filter label=com.docker.compose.service=pasarguard 2>/dev/null || true)
 COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
-"${COMPOSE[@]}" config -q || fail "Current Compose configuration is invalid; no changes made."
+# Recover a malformed deployment Compose file from the verified update source
+# before preflight. Keep the broken file as a timestamped forensic backup and
+# never overwrite the installation .env or database settings.
+if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+  log "Installed docker-compose.yml is invalid; checking the canonical source Compose file for automatic recovery..."
+  RECOVERY_COMPOSE="$SCRIPT_DIR/docker-compose.yml"
+  [[ -s "$RECOVERY_COMPOSE" ]] || fail "Installed Compose is malformed and the release source has no docker-compose.yml; no deployment changes made."
+  RECOVERY_TMP="$APP_DIR/.docker-compose.recovery-$"
+  cp -a "$RECOVERY_COMPOSE" "$RECOVERY_TMP"
+  if ! docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$RECOVERY_TMP" config -q >/dev/null 2>&1; then
+    rm -f -- "$RECOVERY_TMP"
+    fail "Canonical release Compose file also failed validation; refusing automatic replacement."
+  fi
+  BROKEN_COMPOSE="$APP_DIR/docker-compose.yml.invalid-$(date -u +%Y%m%dT%H%M%SZ)-$"
+  cp -a "$APP_DIR/docker-compose.yml" "$BROKEN_COMPOSE"
+  install -m 0644 "$RECOVERY_TMP" "$APP_DIR/docker-compose.yml"
+  rm -f -- "$RECOVERY_TMP"
+  COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
+  if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+    cp -a "$BROKEN_COMPOSE" "$APP_DIR/docker-compose.yml"
+    fail "Recovered Compose file failed validation; original malformed file restored."
+  fi
+  log "Compose auto-recovery succeeded. Original malformed file preserved at: $BROKEN_COMPOSE"
+fi
 TARGET_VERSION="$(tr -d '\r\n' < "$SCRIPT_DIR/IDONT_PANEL_VERSION")"
 SOURCE_VERSION="$(python3 -c 'import re,sys; print(re.search(r"__version__\s*=\s*[\"\x27]([^\"\x27]+)",open(sys.argv[1]).read()).group(1))' "$SCRIPT_DIR/app/version.py")"
 [[ "$TARGET_VERSION" == "$SOURCE_VERSION" ]] || fail "Version markers disagree: marker=$TARGET_VERSION app=$SOURCE_VERSION"
