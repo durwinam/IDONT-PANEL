@@ -1347,6 +1347,9 @@ async def _inbound_usage_coefficients(node_id: int | None) -> dict[str, float]:
     return coefficients
 
 
+_pending_user_exact: dict[int, dict[int, Decimal]] = {}
+
+
 async def get_users_stats(node: PasarGuardNode, node_id: int | None = None):
     """Fetch and fold user stats with inbound override and Node fallback multipliers."""
     node_label = node_id if node_id is not None else getattr(node, "node_id", "unknown")
@@ -1360,10 +1363,21 @@ async def get_users_stats(node: PasarGuardNode, node_id: int | None = None):
         exact_params, invalid_uids = await asyncio.to_thread(
             _process_users_stats_response, stats_response, coefficients, node_coefficient
         )
+        if node_id is not None:
+            # Counters were just read with reset=True. Keep the weighted bytes in a
+            # per-node buffer until the DB write succeeds, so a transient DB error
+            # cannot permanently drop this sample (it is merged into the next tick).
+            pending = _pending_user_exact.setdefault(node_id, {})
+            for item in exact_params:
+                uid = int(item["uid"])
+                pending[uid] = pending.get(uid, Decimal(0)) + Decimal(str(item["exact_value"]))
+            exact_params = [{"uid": u, "exact_value": str(v)} for u, v in pending.items()]
         validated_params = await _apply_persistent_user_usage_fraction(node_id, exact_params) if node_id is not None else [
             {"uid": int(item["uid"]), "value": int(Decimal(item["exact_value"]).to_integral_value(rounding=ROUND_FLOOR))}
             for item in exact_params
         ]
+        if node_id is not None:
+            _pending_user_exact.pop(node_id, None)
         # Mark these deltas as fully weighted. Downstream aggregation/history
         # must not multiply them by the Node coefficient a second time.
         for item in validated_params:

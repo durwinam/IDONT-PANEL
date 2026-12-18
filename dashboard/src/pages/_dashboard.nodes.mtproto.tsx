@@ -11,6 +11,7 @@ import { fetcher } from '@/service/http'
 import { formatBytes } from '@/utils/formatByte'
 import { useAdmin } from '@/hooks/use-admin'
 import { hasPermission } from '@/utils/rbac'
+import MTProtoPublicDefaults from '@/features/nodes/components/mtproto-public-defaults'
 import NodeMTProtoDialog from '@/features/nodes/dialogs/node-mtproto-dialog'
 
 export default function NodeMTProtoManagement() {
@@ -44,7 +45,8 @@ export default function NodeMTProtoManagement() {
       }))
       return summaries.reduce((total, item) => ({ used: total.used + item.used, proxies: total.proxies + item.proxies }), { used: 0, proxies: 0 })
     },
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
+    staleTime: 30_000,
   })
 
   if (!canManage) {
@@ -57,6 +59,7 @@ export default function NodeMTProtoManagement() {
         <div><h1 className="flex items-center gap-2 text-xl font-semibold"><Send className="h-5 w-5 text-primary" />{t('nodes.mtproto.title', { defaultValue: 'MTProto Manager' })}</h1><p className="mt-1 text-xs text-muted-foreground">{t('nodes.mtproto.description', { defaultValue: 'Manage Telegram MTProto services and per-client limits.' })}</p></div>
         <Button variant="outline" size="sm" onClick={() => refetch()}><RefreshCcw className="mr-2 h-4 w-4" />{t('refresh')}</Button>
       </div>
+      {(admin as any)?.role?.is_owner === true && <MTProtoPublicDefaults nodes={nodes.map(n => ({ id: n.id, name: n.name }))} />}
       <div className="grid gap-3 sm:grid-cols-2">
         <Card><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs text-muted-foreground">{t('nodes.mtproto.totalUsed', { defaultValue: 'Total used traffic' })}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summaryLoading ? '…' : formatBytes(mtprotoSummary?.used || 0)}</p></div><Activity className="h-6 w-6 text-primary" /></CardContent></Card>
         <Card><CardContent className="flex items-center justify-between p-4"><div><p className="text-xs text-muted-foreground">{t('nodes.mtproto.proxyCount', { defaultValue: 'Proxies' })}</p><p className="mt-1 text-2xl font-semibold tabular-nums">{summaryLoading ? '…' : mtprotoSummary?.proxies || 0}</p></div><ShieldCheck className="h-6 w-6 text-primary" /></CardContent></Card>

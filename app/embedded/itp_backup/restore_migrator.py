@@ -7,6 +7,7 @@ Progress is written to <ITP_BACKUP_DIR>/restore-status.json.
 import contextlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -14,14 +15,32 @@ import tempfile
 import time
 import zipfile
 
-from .constants import BACKUP_DIR
+from .constants import BACKUP_DIR, CONTAINER_DATA_DIR
 from .database import wait_db, wrap_db_cmd
-from .panel import detect_backend
+from .panel import detect_backend, read_env
 from .restore import extract_prefix, safe_target
 from .shell import compose, compose_base, run
 
 STATUS_FILE = os.path.join(BACKUP_DIR, "restore-status.json")
 SPECIAL = ("db_dump/", "pasarguard_data/", "pg_node_opt/", "pg_node_data/", "external_files/")
+# Layout aliases accepted by ITP-Migrator >= 1.5.20
+DB_DIRS = ("db_dump", "pg_dump")
+DATA_DIRS = ("pasarguard_data", "var/lib/pasarguard")
+# Destination-owned .env settings: never overwritten by the source backup (migrator 1.5.17-1.5.19).
+KEEP_DEST_PREFIX = ("DB_", "POSTGRES_", "MYSQL_", "MARIADB_", "TIMESCALE", "IDONTPANEL_", "IDONT_")
+KEEP_DEST_KEYS = {"SQLALCHEMY_DATABASE_URL", "UVICORN_HOST", "UVICORN_PORT"}
+COMPOSE_NAMES = {"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}
+
+
+def _first_prefix(names, candidates):
+    for c in candidates:
+        if any(n.startswith(c + "/") for n in names):
+            return c
+    return None
+
+
+def _strip_prefix(name, prefix):
+    return name[len(prefix) + 1:] if prefix and name.startswith(prefix + "/") else None
 
 
 def set_status(state, message, **extra):
@@ -35,7 +54,7 @@ def set_status(state, message, **extra):
 def detect_layout(names):
     if "manifest.json" in names:
         return "legacy"
-    if any(n.startswith("db_dump/") or n == "db_backup.sql" or n.startswith("pasarguard_data/") for n in names):
+    if (_first_prefix(names, DB_DIRS + DATA_DIRS) or "db_backup.sql" in names):
         return "migrator"
     return None
 
@@ -74,6 +93,69 @@ def _pipe_file_to_cmd(path, cmd, env, cwd):
     return p.returncode, p.stdout.decode(errors="replace"), p.stderr.decode(errors="replace")
 
 
+def _sanitize_sql(src, dst, user):
+    """Drop statements that would redirect the load or change destination roles/credentials."""
+    u = re.escape(user or "\0")
+    bad = re.compile(
+        rb"^(\\connect\b|(CREATE|DROP|ALTER) DATABASE\b|(CREATE|DROP) ROLE (IF EXISTS )?\"?(postgres)\"?\b"
+        rb"|ALTER ROLE \"?(postgres|" + u.encode() + rb")\"?\b|(CREATE|DROP) ROLE (IF EXISTS )?\"?" + u.encode() + rb"\"?\b)",
+        re.I,
+    )
+    with open(src, "rb") as f, open(dst, "wb") as o:
+        for line in f:
+            if not bad.match(line):
+                o.write(line)
+
+
+def _merge_env(src_bytes, dest_env, dest_text):
+    """Source .env values win, except destination-owned DB/bind keys; destination-only keys are kept."""
+    lines, seen = [], set()
+    for raw in src_bytes.decode(errors="replace").splitlines():
+        m = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=", raw)
+        k = m.group(1) if m else None
+        if k and k in dest_env and (k in KEEP_DEST_KEYS or k.startswith(KEEP_DEST_PREFIX)):
+            raw = _dest_line(dest_text, k) or raw
+        if k:
+            seen.add(k)
+        lines.append(raw)
+    extra = [_dest_line(dest_text, k) for k in dest_env if k not in seen]
+    extra = [x for x in extra if x]
+    if extra:
+        lines += ["", "# kept from the destination installation"] + extra
+    return ("\n".join(lines) + "\n").encode()
+
+
+def _dest_line(text, key):
+    for raw in text.splitlines():
+        if re.match(r"^\s*" + re.escape(key) + r"\s*=", raw):
+            return raw
+    return None
+
+
+def _fix_ssl_paths(app_dir, data_dir):
+    """Point UVICORN_SSL_* at a file that exists; fall back to <data>/certs/<basename>."""
+    path = os.path.join(app_dir, ".env")
+    if not (data_dir and os.path.isfile(path)):
+        return
+    text = open(path, errors="replace").read()
+    env, changed = read_env(path), False
+    for key in ("UVICORN_SSL_CERTFILE", "UVICORN_SSL_KEYFILE"):
+        val = env.get(key)
+        if not val:
+            continue
+        host = os.path.join(data_dir, val[len(CONTAINER_DATA_DIR) + 1:]) if val.startswith(CONTAINER_DATA_DIR + "/") else val
+        if os.path.isfile(host):
+            continue
+        cand = os.path.join(data_dir, "certs", os.path.basename(val))
+        if os.path.isfile(cand):
+            new = f"{CONTAINER_DATA_DIR}/certs/{os.path.basename(val)}"
+            text = re.sub(r"(?m)^(\s*" + key + r"\s*=).*$", lambda m: m.group(1) + new, text)
+            changed = True
+    if changed:
+        with open(path, "w") as f:
+            f.write(text)
+
+
 def _restore_db(app_dir, data_dir, tmp_root, zf, names):
     db, flavor, svc, _ = detect_backend(app_dir)
     if db["scheme"] == "sqlite":
@@ -92,9 +174,10 @@ def _restore_db(app_dir, data_dir, tmp_root, zf, names):
         raise RuntimeError("Database did not become ready")
 
     if db["scheme"] == "postgresql":
-        if "db_dump/db-001.sql" not in names:
+        dbdir = _first_prefix(names, DB_DIRS)
+        if not dbdir or f"{dbdir}/db-001.sql" not in names:
             raise RuntimeError("db_dump/db-001.sql is missing from the archive")
-        extract_prefix(zf, "db_dump", os.path.join(tmp_root, "db_dump"))
+        extract_prefix(zf, dbdir, os.path.join(tmp_root, "db_dump"))
         hf = ["-h", db["host"] or "127.0.0.1", "-p", str(db["port"] or 5432)]
         pw = {"PGPASSWORD": db["password"] or ""}
 
@@ -104,13 +187,17 @@ def _restore_db(app_dir, data_dir, tmp_root, zf, names):
             return _pipe_file_to_cmd(file, cmd, env, cwd) if file else run(cmd, env=env, cwd=cwd)
 
         d = os.path.join(tmp_root, "db_dump")
-        psql("postgres", file=os.path.join(d, "globals.sql")) if os.path.getsize(os.path.join(d, "globals.sql")) else None
+        gl, main_sql = os.path.join(d, "globals.sql"), os.path.join(d, "db-001.sql")
+        if os.path.isfile(gl) and os.path.getsize(gl):
+            _sanitize_sql(gl, gl + ".clean", db["user"])
+            psql("postgres", file=gl + ".clean")
+        _sanitize_sql(main_sql, main_sql + ".clean", db["user"])
         psql("postgres", f'CREATE DATABASE "{db["name"]}"')  # ignored if it exists
         ts = flavor == "timescaledb"
         if ts:
             psql(db["name"], "CREATE EXTENSION IF NOT EXISTS timescaledb")
             psql(db["name"], "SELECT timescaledb_pre_restore()")
-        rc, _, e = psql(db["name"], file=os.path.join(d, "db-001.sql"))
+        rc, _, e = psql(db["name"], file=main_sql + ".clean")
         if ts:
             psql(db["name"], "SELECT timescaledb_post_restore()")
         errs = e.count("ERROR")
@@ -161,11 +248,12 @@ def restore_migrator(archive, app_dir, data_dir):
                     ext_map = json.loads(zf.read("external_files.json"))
             for zi in zf.infolist():
                 n = zi.filename
-                if zi.is_dir() or n == "external_files.json" or n.startswith(("db_dump/", "pg_node_")) or n == "db_backup.sql":
+                if zi.is_dir() or n == "external_files.json" or n.startswith(tuple(d + "/" for d in DB_DIRS) + ("pg_node_",)) or n == "db_backup.sql":
                     continue
-                if n.startswith("pasarguard_data/"):
+                dpre = _first_prefix([n], DATA_DIRS)
+                if dpre:
                     if data_dir:
-                        t = safe_target(os.path.abspath(data_dir), n[len("pasarguard_data/"):])
+                        t = safe_target(os.path.abspath(data_dir), _strip_prefix(n, dpre))
                         os.makedirs(os.path.dirname(t), exist_ok=True)
                         with zf.open(zi) as s, open(t, "wb") as d:
                             shutil.copyfileobj(s, d)
@@ -177,8 +265,18 @@ def restore_migrator(archive, app_dir, data_dir):
                         os.makedirs(os.path.dirname(target), exist_ok=True)
                         with zf.open(zi) as s, open(target, "wb") as d:
                             shutil.copyfileobj(s, d)
+                elif n in COMPOSE_NAMES:
+                    continue  # keep the destination docker-compose.yml (ports, volumes, DB service)
+                elif n == ".env":
+                    envp = os.path.join(os.path.abspath(app_dir), ".env")
+                    dtext = open(envp, errors="replace").read() if os.path.isfile(envp) else ""
+                    merged = _merge_env(zf.read(zi), read_env(envp), dtext)
+                    with open(envp, "wb") as out:
+                        out.write(merged)
+                    os.chmod(envp, 0o600)
                 else:
                     _extract_file(zf, zi, os.path.abspath(app_dir))
+            _fix_ssl_paths(os.path.abspath(app_dir), data_dir)
             set_status("running", "Restoring the database ...")
             msg = _restore_db(app_dir, data_dir, tmp_root, zf, names)
         set_status("running", f"{msg}. Restarting the panel ...")

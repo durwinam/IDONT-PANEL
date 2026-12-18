@@ -31,6 +31,8 @@ const Hosts = lazyWithChunkRecovery(() => import('../pages/_dashboard.hosts'))
 const HostsHealthPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.hosts-health'))
 const SystemHealthPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.system-health'))
 const AuditLogPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.audit-log'))
+const FinancePage = lazyWithChunkRecovery(() => import('../pages/_dashboard.finance'))
+const NeoExitPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.neoexit'))
 const BackupPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.backup'))
 const Nodes = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes'))
 const NodesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes._index'))
@@ -122,6 +124,22 @@ export const router = createHashRouter([
         element: (
           <Suspense fallback={<LoadingSpinner />}>
             <Dashboard />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/neoexit',
+        element: (
+          <Suspense fallback={<LoadingSpinner />}>
+            <NeoExitPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/finance',
+        element: (
+          <Suspense fallback={<LoadingSpinner />}>
+            <FinancePage />
           </Suspense>
         ),
       },

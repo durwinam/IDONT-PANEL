@@ -1,4 +1,6 @@
 import { useTranslation } from 'react-i18next'
+import { useGetCurrentAdmin } from '@/service/api'
+import { fetcher } from '@/service/http'
 import { Switch } from '@/components/ui/switch'
 import { Label } from '@/components/ui/label'
 import { Input } from '@/components/ui/input'
@@ -332,6 +334,17 @@ const populateChannelValues = (channels?: NotificationChannels | null): Record<C
 
 export default function NotificationSettings() {
   const { t } = useTranslation()
+  const { data: currentAdmin } = useGetCurrentAdmin()
+  const [testingChannel, setTestingChannel] = useState<string | null>(null)
+  const sendTestNotification = async (channel: 'telegram' | 'discord' | 'webhook') => {
+    setTestingChannel(channel)
+    try {
+      await fetcher('/api/settings/notifications/test', { method: 'POST', body: { channel } })
+      toast.success(`${channel} test notification delivered`)
+    } catch (error: any) {
+      toast.error(error?.data?.detail || `Could not send ${channel} test notification`)
+    } finally { setTestingChannel(null) }
+  }
 
   // Use settings context instead of direct API calls
   const { settings, error, updateSettings, isSaving } = useSettingsContext()
@@ -1249,7 +1262,12 @@ export default function NotificationSettings() {
             </>
           )}
 
-          <SubscriptionFormActions onCancel={handleCancel} isSaving={isSaving} />
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            {currentAdmin?.role?.is_owner && <div className="flex flex-wrap gap-2">
+              {(['telegram', 'discord', 'webhook'] as const).map(channel => <Button key={channel} type="button" variant="outline" size="sm" disabled={testingChannel !== null} onClick={() => void sendTestNotification(channel)}>{testingChannel === channel ? 'Sending…' : `Test ${channel}`}</Button>)}
+            </div>}
+            <SubscriptionFormActions onCancel={handleCancel} isSaving={isSaving} />
+          </div>
         </form>
       </Form>
     </div>

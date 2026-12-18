@@ -10,6 +10,7 @@ import { isAuthenticationError } from '@/utils/error-utils'
 import { Outlet } from 'react-router'
 import { CoefficientNotice } from '@/components/layout/coefficient-notice'
 import { CommandPalette } from '@/components/layout/command-palette'
+import { FirstLoginSetup } from '@/components/layout/first-login-setup'
 
 export const clientLoader = async (): Promise<any> => {
   try {
@@ -31,6 +32,7 @@ export default function DashboardLayout() {
         <TopLoadingBar />
         <CommandPalette />
         <CoefficientNotice />
+        <FirstLoginSetup />
         <div className="flex w-full flex-col lg:flex-row">
           <AppSidebar />
           <SidebarInset className="dashboard-scroll scroll-smooth">

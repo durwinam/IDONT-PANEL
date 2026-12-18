@@ -3,9 +3,9 @@ import { useEffect } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
 
-type Overview = { items: { kind: 'host' | 'inbound'; name: string; factor: string }[]; mixed: boolean }
+type Overview = { items: { kind: 'inbound'; name: string; factor: string }[]; mixed: boolean }
 
-// Once per login session: tells the admin which hosts/inbounds are billed with a multiplier.
+// Once per login session: explains configured inbound traffic coefficients.
 export function CoefficientNotice() {
   const { i18n } = useTranslation()
   const fa = i18n.language.startsWith('fa')
@@ -28,8 +28,8 @@ export function CoefficientNotice() {
         const shown = data.items.slice(0, 8)
         toast.warning(
           data.mixed
-            ? fa ? 'چند هاست/اینباند با ضرایب مختلف دارید' : 'Several hosts/inbounds use different multipliers'
-            : fa ? 'هاست/اینباند ضریب‌دار دارید' : 'You have hosts/inbounds with a multiplier',
+            ? fa ? 'چند اینباند ضریب مصرف متفاوت دارند' : 'Several inbounds use different traffic coefficients'
+            : fa ? 'برای بعضی اینباندها ضریب مصرف تنظیم شده است' : 'Some inbounds have a traffic coefficient configured',
           {
             duration: 30000,
             closeButton: true,
@@ -43,7 +43,7 @@ export function CoefficientNotice() {
                 ))}
                 {data.items.length > shown.length && <div className="opacity-70">+{data.items.length - shown.length}</div>}
                 <p className="pt-1 text-[11px] opacity-70" dir={fa ? 'rtl' : 'ltr'}>
-                  {fa ? 'برچسب ضریب خودکار کنار نام هاست در ساب کاربران نمایش داده می‌شود و قابل تغییر نیست.' : 'The multiplier tag is added to the host name in user subscriptions automatically and cannot be changed.'}
+                  {fa ? 'ضریب فقط برای محاسبه مصرف اینباند اعمال می‌شود.' : 'The coefficient applies only to inbound traffic accounting.'}
                 </p>
               </div>
             ),

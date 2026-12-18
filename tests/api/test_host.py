@@ -51,43 +51,6 @@ def test_host_create(access_token):
 
 
 
-def test_host_multiplier_is_persisted_on_create_and_update(access_token):
-    """The Owner can set a per-Host multiplier and read it back after updates."""
-    core = create_core(access_token)
-    inbound_list = get_inbounds(access_token)
-    assert inbound_list, "No inbounds available for host multiplier test"
-    host_id = None
-    headers = {"Authorization": f"Bearer {access_token}"}
-    try:
-        create_response = client.post(
-            "/api/host",
-            headers=headers,
-            json={
-                "remark": unique_name("host_multiplier"),
-                "address": ["127.0.0.1"],
-                "port": 443,
-                "inbound_tag": inbound_list[0],
-                "priority": 1,
-                "multiplier": 1.75,
-            },
-        )
-        assert create_response.status_code == status.HTTP_201_CREATED, create_response.text
-        created = create_response.json()
-        host_id = created["id"]
-        assert created["multiplier"] == 1.75
-
-        update_payload = {**created, "multiplier": 2.5}
-        update_response = client.put(f"/api/host/{host_id}", headers=headers, json=update_payload)
-        assert update_response.status_code == status.HTTP_200_OK, update_response.text
-        assert update_response.json()["multiplier"] == 2.5
-
-        read_response = client.get(f"/api/host/{host_id}", headers=headers)
-        assert read_response.status_code == status.HTTP_200_OK, read_response.text
-        assert read_response.json()["multiplier"] == 2.5
-    finally:
-        if host_id is not None:
-            client.delete(f"/api/host/{host_id}", headers=headers)
-        delete_core(access_token, core["id"])
 
 def test_host_get(access_token):
     """Test that the host get route is accessible."""

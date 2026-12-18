@@ -1,6 +1,6 @@
 {
   "original": {
-    "name": "PasarGuard Original",
+    "name": "IDONT Classic",
     "label": "Original",
     "template": "subscription/index.html",
     "source": "Built-in IDONT PANEL template",
@@ -42,7 +42,7 @@
     "source": "Zomorod subscription template"
   },
   "pasarguard-v2": {
-    "name": "PasarGuard Subscription v2",
+    "name": "IDONT Subscription v2",
     "label": "Official",
     "template": "subscription/variants/pasarguard-v2.html",
     "preview": "/subscription-templates/pasarguard-v2.png",

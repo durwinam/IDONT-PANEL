@@ -691,7 +691,6 @@ class ProxyHost(Base, IdMixin):
     port: Mapped[int | None] = mapped_column(nullable=True)
     path: Mapped[str | None] = mapped_column(String(256), unique=False, nullable=True)
     priority: Mapped[int] = mapped_column(nullable=False)
-    multiplier: Mapped[float] = mapped_column(Float, nullable=False, default=1.0, server_default="1.0")
     allowinsecure: Mapped[bool | None] = mapped_column(nullable=True, default=None)
     address: Mapped[set[str]] = mapped_column(StringArray(256), default_factory=set, unique=False, nullable=False)
     sni: Mapped[set[str] | None] = mapped_column(StringArray(1000), default_factory=set, unique=False, nullable=True)

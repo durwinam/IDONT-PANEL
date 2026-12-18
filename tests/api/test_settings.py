@@ -134,3 +134,29 @@ def test_cleanup_settings_reject_rollup_out_of_order(access_token):
         json={"cleanup": {"usage_rollup_hourly_after_days": 30, "usage_rollup_daily_after_days": 7}},
     )
     assert response.status_code == status.HTTP_422_UNPROCESSABLE_ENTITY
+
+
+def test_first_login_setup_is_installation_wide_and_one_time(access_token):
+    headers = auth_headers(access_token)
+    original = client.get('/api/setup/first-login', headers=headers)
+    assert original.status_code == status.HTTP_200_OK
+    if original.json()['completed']:
+        return
+
+    guide = client.post('/api/setup/first-login', headers=headers, json={'choice': 'guide'})
+    assert guide.status_code == status.HTTP_200_OK
+    assert guide.json() == {'status': 'guide', 'completed': False}
+
+    completed = client.post('/api/setup/first-login', headers=headers, json={'choice': 'complete'})
+    assert completed.status_code == status.HTTP_200_OK
+    assert completed.json() == {'status': 'complete', 'completed': True}
+
+    # The installation-level completion is immutable; later administrators see it too.
+    repeated = client.post('/api/setup/first-login', headers=headers, json={'choice': 'guide'})
+    assert repeated.status_code == status.HTTP_200_OK
+    assert repeated.json() == {'status': 'complete', 'completed': True}
+
+
+def test_first_login_setup_rejects_unknown_choice(access_token):
+    response = client.post('/api/setup/first-login', headers=auth_headers(access_token), json={'choice': 'skip'})
+    assert response.status_code == status.HTTP_400_BAD_REQUEST

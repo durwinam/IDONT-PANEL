@@ -1,5 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from fastapi.responses import Response
+from sqlalchemy import select
 
 from app.db import AsyncSession, get_db
 from app.db.crud.admin import (
@@ -13,10 +14,12 @@ from app.db.crud.admin import (
     upgrade_admin_to_owner,
 )
 from app.db.crud.temp_key import TempKeyConsumeError, consume_temp_key
+from app.db.models import Settings
 from app.models.admin import AdminCreate, AdminDetails
 from app.models.setup import OwnerCreateRequest, OwnerResetRequest, OwnerUpgradeRequest
 from app.utils import responses
 from app.utils.request import get_client_ip
+from .authentication import require_permission
 
 router = APIRouter(tags=["Setup"], prefix="/api/setup")
 
@@ -136,3 +139,49 @@ async def upgrade_owner(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=exc.detail) from exc
 
     return build_admin_details(upgraded_owner, include_loaded_metrics=True)
+
+
+@router.get("/first-login")
+async def get_first_login_setup(
+    db: AsyncSession = Depends(get_db),
+    _=Depends(require_permission("system", "read")),
+):
+    """Return the installation-wide first-login setup state."""
+    settings = (await db.execute(select(Settings))).scalar_one_or_none()
+    general = dict((settings.general or {}) if settings else {})
+    state = general.get("first_login_setup") or {"status": "pending", "completed": False}
+    return {"status": state.get("status", "pending"), "completed": bool(state.get("completed", False))}
+
+
+@router.post("/first-login")
+async def update_first_login_setup(
+    body: dict,
+    db: AsyncSession = Depends(get_db),
+    _=Depends(require_permission("system", "read")),
+):
+    """Persist the first-login decision once for the entire installation.
+
+    `choice=ready` means the operator knows the setup and permanently suppresses
+    the wizard. `choice=guide` opens the guide; `choice=complete` closes it after
+    the operator has reviewed the steps. This state is shared by all admins.
+    """
+    choice = body.get("choice")
+    if choice not in {"ready", "guide", "complete"}:
+        raise HTTPException(status_code=400, detail="choice must be ready, guide or complete")
+    settings = (await db.execute(select(Settings).with_for_update())).scalar_one_or_none()
+    if settings is None:
+        raise HTTPException(status_code=503, detail="Panel settings are not initialized")
+    general = dict(settings.general or {})
+    current = general.get("first_login_setup") or {"status": "pending", "completed": False}
+    if current.get("completed"):
+        return {"status": "complete", "completed": True}
+    if choice == "ready":
+        state = {"status": "complete", "completed": True, "decision": "ready"}
+    elif choice == "guide":
+        state = {"status": "guide", "completed": False, "decision": "guide"}
+    else:
+        state = {"status": "complete", "completed": True, "decision": "guide"}
+    general["first_login_setup"] = state
+    settings.general = general
+    await db.commit()
+    return {"status": state["status"], "completed": state["completed"]}

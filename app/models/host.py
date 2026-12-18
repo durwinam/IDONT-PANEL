@@ -925,10 +925,6 @@ class BaseHost(BaseModel):
     use_sni_as_host: bool = Field(default=False)
     vless_route: str | None = Field(default=None, pattern=r"^$|^[0-9a-fA-F]{4}$")
     priority: int
-    # Stored per Host for future Host-level accounting. Current Xray stats are
-    # scoped to user/inbound/outbound and cannot reliably attribute a shared
-    # inbound to one public Host alias; this value is not applied to billing yet.
-    multiplier: float = Field(default=1.0, ge=0, le=1000)
     status: set[UserStatus] | None = Field(default_factory=set)
     ech: ECHSettings | None = Field(default=None)
     pinned_peer_cert_sha256: str | None = Field(default=None)

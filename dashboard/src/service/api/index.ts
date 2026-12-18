@@ -993,7 +993,6 @@ export interface BaseHost {
   use_sni_as_host?: boolean;
   vless_route?: string | null;
   priority: number;
-  multiplier?: number;
   status?: UserStatus[] | null;
   ech?: ECHSettings | null;
   pinned_peer_cert_sha256?: string | null;
@@ -1628,7 +1627,6 @@ export interface CreateHost {
   use_sni_as_host?: boolean;
   vless_route?: string | null;
   priority: number;
-  multiplier?: number;
   status?: UserStatus[] | null;
   ech?: ECHSettings | null;
   pinned_peer_cert_sha256?: string | null;

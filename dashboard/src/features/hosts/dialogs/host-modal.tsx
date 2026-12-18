@@ -1132,31 +1132,6 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                 )}
               />
 
-              <FormField
-                control={form.control}
-                name="multiplier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>{t('hostsDialog.multiplier', { defaultValue: 'Traffic multiplier' })}</FormLabel>
-                    <FormControl>
-                      <Input
-                        type="number"
-                        min={0}
-                        max={1000}
-                        step="any"
-                        inputMode="decimal"
-                        autoComplete="off"
-                        value={field.value ?? 1}
-                        onChange={e => {
-                          const value = e.target.value
-                          field.onChange(value === '' ? 1 : Number(value))
-                        }}
-                      />
-                    </FormControl>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
 
               <div className="!mb-4 grid grid-cols-1 gap-4 sm:grid-cols-[minmax(0,2fr)_minmax(7rem,1fr)]">
                 <div className="min-w-0">

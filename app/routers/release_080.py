@@ -5,6 +5,8 @@ start recurring work in the request process.
 """
 from __future__ import annotations
 
+import logging
+
 import asyncio
 import contextlib
 import csv
@@ -30,6 +32,9 @@ from app.db.models import Admin, AdminAuditLog, AdminHostPreference, ProxyHost, 
 from app.models.admin import AdminDetails
 from app.subscription.factor import format_factor, load_factors, reset_factor_cache
 from app.routers.authentication import get_current, require_owner, require_permission
+from app.nats import is_nats_enabled
+from app.nats.node_rpc import node_nats_client
+from app.nats.scheduler_rpc import scheduler_nats_client
 
 router = APIRouter(tags=["Release 0.8.0"], prefix="/api")
 PROBE_TIMEOUT = 10.0
@@ -128,6 +133,126 @@ async def detailed_system_health(
         checks["process"] = {"status": "unknown"}
     checks["api"] = {"status": "ok"}
     return {"checked_at": datetime.now(UTC).isoformat(), "checks": checks}
+
+
+async def _diagnostic_worker_probe(client: Any, action: str = "health_check") -> dict[str, Any]:
+    """Probe a worker with a strict timeout; never block the request worker."""
+    if not is_nats_enabled():
+        return {"status": "disabled", "latency_ms": None}
+    started = time.perf_counter()
+    try:
+        await asyncio.wait_for(client.request(action, {}, 3.0), timeout=3.5)
+        return {"status": "ok", "latency_ms": round((time.perf_counter() - started) * 1000, 2)}
+    except Exception as exc:
+        return {"status": "down", "latency_ms": round((time.perf_counter() - started) * 1000, 2),
+                "error": type(exc).__name__}
+
+
+async def _service_state(service: str) -> dict[str, Any]:
+    """Read service state without shell interpolation or unbounded subprocesses."""
+    try:
+        proc = await asyncio.create_subprocess_exec(
+            "systemctl", "is-active", service,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.DEVNULL,
+        )
+        try:
+            async with asyncio.timeout(2.0):
+                stdout, _ = await proc.communicate()
+        except TimeoutError:
+            proc.kill()
+            await proc.wait()
+            return {"status": "unknown", "detail": "systemctl timed out"}
+        state = stdout.decode("utf-8", "replace").strip()
+        if proc.returncode == 0 and state == "active":
+            return {"status": "ok", "detail": "active"}
+        if state in {"inactive", "failed", "activating", "deactivating"}:
+            return {"status": "warning", "detail": state}
+        return {"status": "unknown", "detail": state or "service not found"}
+    except FileNotFoundError:
+        return {"status": "unknown", "detail": "systemctl unavailable"}
+    except Exception as exc:
+        return {"status": "unknown", "detail": type(exc).__name__}
+
+
+@router.get("/system/diagnostics")
+async def smart_diagnostics(
+    db: AsyncSession = Depends(get_db),
+    _: AdminDetails = Depends(require_permission("system", "read")),
+):
+    """On-demand diagnostic snapshot with bounded probes and actionable findings."""
+    checks: dict[str, Any] = {}
+    started = time.perf_counter()
+
+    async def database_probe():
+        t0 = time.perf_counter()
+        try:
+            await asyncio.wait_for(db.execute(text("SELECT 1")), timeout=2.0)
+            return {"status": "ok", "latency_ms": round((time.perf_counter()-t0)*1000, 2)}
+        except Exception as exc:
+            return {"status": "down", "error": type(exc).__name__}
+
+    async def local_services():
+        return await asyncio.gather(_service_state("xray"), _service_state("neoexit"))
+
+    db_task = asyncio.create_task(database_probe())
+    worker_tasks = asyncio.gather(
+        _diagnostic_worker_probe(node_nats_client),
+        _diagnostic_worker_probe(scheduler_nats_client),
+    )
+    service_task = asyncio.create_task(local_services())
+    checks["database"] = await db_task
+    node_worker, scheduler_worker = await worker_tasks
+    checks["node_worker"] = node_worker
+    checks["scheduler_worker"] = scheduler_worker
+    xray, neoexit = await service_task
+    checks["xray_service"] = xray
+    checks["neoexit_service"] = neoexit
+
+    try:
+        import psutil
+        memory = psutil.virtual_memory()
+        disk = shutil.disk_usage("/")
+        checks["resources"] = {
+            "status": "warning" if memory.percent >= 90 or disk.used / max(disk.total, 1) >= .90 else "ok",
+            "cpu_percent": psutil.cpu_percent(interval=None),
+            "memory_percent": round(memory.percent, 1),
+            "disk_percent": round(disk.used / max(disk.total, 1) * 100, 1),
+            "disk_free_bytes": int(disk.free),
+        }
+    except Exception as exc:
+        checks["resources"] = {"status": "unknown", "error": type(exc).__name__}
+
+    findings: list[dict[str, str]] = []
+    for key, title, action in (
+        ("database", "Database is unavailable", "Check database container/service logs and connection settings."),
+        ("node_worker", "Node worker is unreachable", "Check NATS connectivity and the Node worker process."),
+        ("scheduler_worker", "Scheduler worker is unreachable", "Check NATS connectivity and the scheduler worker process."),
+        ("xray_service", "Xray service is not active", "Verify the Core configuration and inspect the Xray service logs."),
+        ("neoexit_service", "NeoExit service is not active", "If NeoExit is configured, inspect its service and local SOCKS listener."),
+    ):
+        status = checks[key]["status"]
+        if status in {"down", "warning"}:
+            findings.append({"severity": "critical" if status == "down" and key == "database" else "warning",
+                             "title": title, "recommendation": action, "check": key})
+    resources = checks["resources"]
+    if resources.get("status") == "warning":
+        findings.append({"severity": "warning", "title": "Server resource pressure detected",
+                         "recommendation": "Review memory and disk usage; remove only confirmed obsolete data and check workload growth.",
+                         "check": "resources"})
+    unknown_checks = [key for key, value in checks.items() if value.get("status") == "unknown"]
+    if unknown_checks:
+        findings.append({"severity": "info", "title": "Some checks could not be verified",
+                         "recommendation": "Review the diagnostic details; an unknown result is not proof that the service is healthy or unhealthy.",
+                         "check": ",".join(unknown_checks)})
+    if not findings:
+        findings.append({"severity": "success", "title": "No actionable issue detected",
+                         "recommendation": "All enabled readiness checks passed. This is a snapshot, not a load or security audit.",
+                         "check": "summary"})
+    scored = [v["status"] for v in checks.values() if v.get("status") not in {"disabled", "unknown"}]
+    score = round(sum(status == "ok" for status in scored) / max(len(scored), 1) * 100)
+    return {"checked_at": datetime.now(UTC).isoformat(), "duration_ms": round((time.perf_counter()-started)*1000, 2),
+            "health_score": score, "checks": checks, "findings": findings,
+            "scope": "On-demand readiness diagnostics; does not change configuration or restart services."}
 
 
 @router.get("/system/allocated-traffic")
@@ -337,21 +462,39 @@ async def restore_status(admin: AdminDetails = Depends(require_owner)):
 async def get_audit_log(
     db: AsyncSession = Depends(get_db),
     admin: AdminDetails = Depends(require_permission("system", "read")),
+    start: datetime | None = Query(default=None),
+    end: datetime | None = Query(default=None),
+    action: str | None = Query(default=None, max_length=96),
+    actor: str | None = Query(default=None, max_length=34),
+    offset: int = Query(default=0, ge=0),
+    limit: int = Query(default=50, ge=1, le=200),
 ):
-    """Return only the five latest audit events for the signed-in admin."""
+    """Return a paginated, filterable audit history scoped to the signed-in admin."""
+    conditions = [AdminAuditLog.admin_id == admin.id]
+    if start is not None:
+        conditions.append(AdminAuditLog.created_at >= start)
+    if end is not None:
+        conditions.append(AdminAuditLog.created_at <= end)
+    if action:
+        conditions.append(AdminAuditLog.action.ilike(f"%{action.strip()}%"))
+    if actor:
+        conditions.append(AdminAuditLog.admin_username.ilike(f"%{actor.strip()}%"))
+    base = select(AdminAuditLog).where(*conditions)
+    total = int(await db.scalar(select(func.count()).select_from(base.subquery())) or 0)
     rows = (await db.scalars(
-        select(AdminAuditLog)
-        .where(AdminAuditLog.admin_id == admin.id)
-        .order_by(AdminAuditLog.created_at.desc(), AdminAuditLog.id.desc())
-        .limit(5)
+        base.order_by(AdminAuditLog.created_at.desc(), AdminAuditLog.id.desc())
+        .offset(offset).limit(limit)
     )).all()
-    return [{
-        "id": row.id, "created_at": row.created_at.isoformat(),
-        "admin": row.admin_username, "action": row.action,
-        "resource_type": row.resource_type, "resource_id": row.resource_id,
-        "details": row.details or {}, "ip_address": row.ip_address,
-        "success": row.success,
-    } for row in rows]
+    return {
+        "items": [{
+            "id": row.id, "created_at": row.created_at.isoformat(),
+            "admin": row.admin_username, "action": row.action,
+            "resource_type": row.resource_type, "resource_id": row.resource_id,
+            "details": row.details or {}, "ip_address": row.ip_address,
+            "success": row.success,
+        } for row in rows],
+        "total": total, "offset": offset, "limit": limit,
+    }
 
 
 def _probe_targets(host: ProxyHost) -> list[str]:
@@ -475,21 +618,15 @@ async def set_inbound_coefficient(
         try:
             await apply_pending_inbound_limits()
         except Exception:
-            pass  # sync_pending stays set; the reconcile job retries
+            # sync_pending stays set; the reconcile job retries
+            logging.getLogger(__name__).exception("apply_pending_inbound_limits failed")
     return result
 
 
 @router.get("/coefficient-overview")
 async def coefficient_overview(db: AsyncSession = Depends(get_db), _: AdminDetails = Depends(get_current)):
-    """Hosts and inbounds that carry a multiplier (shown to every admin once per session)."""
+    """List inbound-only traffic coefficients; Host coefficients are unsupported."""
     reset_factor_cache()
-    inbounds, hosts = await load_factors()
-    rows = (await db.execute(select(ProxyHost.id, ProxyHost.remark, ProxyHost.inbound_tag, ProxyHost.is_disabled))).all()
-    items = []
-    for host_id, remark, tag, disabled in rows:
-        factor = inbounds.get(tag or "", 1.0) * hosts.get(host_id, 1.0)
-        if factor != 1.0 and not disabled:
-            items.append({"kind": "host", "name": remark, "factor": format_factor(factor)})
-    seen = {item["name"] for item in items}
-    items += [{"kind": "inbound", "name": t, "factor": format_factor(v)} for t, v in inbounds.items() if t not in seen]
-    return {"items": items, "mixed": len({i["factor"] for i in items}) > 1}
+    inbounds = await load_factors()
+    items = [{"kind": "inbound", "name": tag, "factor": format_factor(value)} for tag, value in inbounds.items()]
+    return {"items": items, "mixed": len({item["factor"] for item in items}) > 1}

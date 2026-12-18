@@ -130,7 +130,7 @@ export default function NodesList() {
     refetch,
   } = useGetNodes(filters, {
     query: {
-      refetchInterval: 10000,
+      refetchInterval: 15000,
       staleTime: 0,
       gcTime: 0,
       retry: 1,

@@ -4,21 +4,31 @@ Nothing is persisted here: the editor adds the returned WireGuard settings to th
 core draft, and the admin saves the core as usual.
 """
 
+import asyncio
 import base64
 import contextlib
+import copy
+import ipaddress
+import re
 from datetime import datetime, timezone
 
 import httpx
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.x25519 import X25519PrivateKey
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator, model_validator
 
+from app.db import AsyncSession, get_db
+from app.db.models import CoreConfig, CoreType
 from app.models.admin import AdminDetails
+from app.models.core import CoreCreate
+from app.operation import OperatorType
+from app.operation.core import CoreOperation
 
 from .authentication import require_permission
 
 router = APIRouter(tags=["Core"], prefix="/api/core/providers")
+core_operator = CoreOperation(operator_type=OperatorType.API)
 
 WARP_REG_URL = "https://api.cloudflareclient.com/v0a2158/reg"
 NORD_API = "https://api.nordvpn.com/v1"
@@ -137,3 +147,146 @@ async def create_nord(payload: NordRequest, _: AdminDetails = Depends(require_pe
         }
     except (KeyError, IndexError, TypeError, StopIteration):
         raise HTTPException(status_code=502, detail="No WireGuard server found for this country") from None
+
+
+class NeoExitApplyRequest(BaseModel):
+    core_id: int = Field(ge=1)
+    host: str = Field(min_length=1, max_length=253)
+    port: int = Field(ge=1, le=65535)
+    inbound_tags: list[str] = Field(min_length=1, max_length=128)
+    outbound_tag: str = Field(default="neoexit", min_length=1, max_length=64, pattern=r"^[A-Za-z0-9_.-]+$")
+    username: str | None = Field(default=None, max_length=128)
+    password: str | None = Field(default=None, max_length=256)
+
+    @field_validator("host")
+    @classmethod
+    def validate_host(cls, value: str) -> str:
+        value = value.strip().rstrip(".")
+        if not value or any(ch.isspace() for ch in value) or "/" in value:
+            raise ValueError("Invalid SOCKS host")
+        try:
+            ipaddress.ip_address(value)
+            return value
+        except ValueError:
+            if not re.fullmatch(r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)*[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?", value):
+                raise ValueError("Invalid SOCKS host")
+            return value.lower()
+
+    @model_validator(mode="after")
+    def validate_credentials_and_tags(self):
+        if bool(self.username) != bool(self.password):
+            raise ValueError("Both SOCKS username and password must be supplied together")
+        self.inbound_tags = list(dict.fromkeys(x.strip() for x in self.inbound_tags if x.strip()))
+        if not self.inbound_tags:
+            raise ValueError("At least one inbound tag is required")
+        return self
+
+
+@router.post("/neoexit/apply")
+async def apply_neoexit_outbound(
+    payload: NeoExitApplyRequest,
+    admin: AdminDetails = Depends(require_permission("cores", "update")),
+    db: AsyncSession = Depends(get_db),
+):
+    """Attach an already-installed NeoExit SOCKS5 listener to an Xray core.
+
+    NeoExit remains an independently managed service. This operation only updates
+    the selected Xray core and its inbound routing; it never installs software or
+    edits the panel's installer/updater.
+    """
+    core = await db.get(CoreConfig, payload.core_id)
+    if core is None:
+        raise HTTPException(status_code=404, detail="Core configuration not found")
+    if core.type != CoreType.xray:
+        raise HTTPException(status_code=409, detail="NeoExit integration currently supports Xray cores only")
+
+    config = copy.deepcopy(core.config or {})
+    inbounds = config.get("inbounds")
+    outbounds = config.setdefault("outbounds", [])
+    routing = config.setdefault("routing", {})
+    rules = routing.setdefault("rules", [])
+    if not isinstance(inbounds, list) or not isinstance(outbounds, list) or not isinstance(rules, list):
+        raise HTTPException(status_code=422, detail="Core config has an invalid inbounds/outbounds/routing structure")
+    available_tags = {x.get("tag") for x in inbounds if isinstance(x, dict) and isinstance(x.get("tag"), str)}
+    missing = sorted(set(payload.inbound_tags) - available_tags)
+    if missing:
+        raise HTTPException(status_code=422, detail={"message": "Unknown inbound tags", "missing": missing})
+
+    # Confirm that the configured listener is reachable before changing the core.
+    try:
+        _, writer = await asyncio.wait_for(asyncio.open_connection(payload.host, payload.port), timeout=3.0)
+        writer.close()
+        await writer.wait_closed()
+    except (OSError, asyncio.TimeoutError) as exc:
+        raise HTTPException(
+            status_code=502,
+            detail=f"NeoExit SOCKS listener is not reachable at {payload.host}:{payload.port}",
+        ) from exc
+
+    matching = [x for x in outbounds if isinstance(x, dict) and x.get("tag") == payload.outbound_tag]
+    if len(matching) > 1:
+        raise HTTPException(
+            status_code=409,
+            detail="Core contains duplicate outbound tags; resolve them before applying NeoExit",
+        )
+    existing = matching[0] if matching else None
+    if existing is not None and existing.get("protocol") != "socks":
+        raise HTTPException(
+            status_code=409,
+            detail=f"Outbound tag '{payload.outbound_tag}' is already used by a non-SOCKS outbound",
+        )
+    outbound = {
+        "tag": payload.outbound_tag,
+        "protocol": "socks",
+        "settings": {"servers": [{"address": payload.host, "port": payload.port}]},
+    }
+    if payload.username:
+        outbound["settings"]["servers"][0]["users"] = [{"user": payload.username, "pass": payload.password}]
+    if existing is None:
+        outbounds.append(outbound)
+    else:
+        existing.clear()
+        existing.update(outbound)
+
+    # Idempotently replace only this integration's inbound rule. Keep explicit
+    # blocking rules first and put the new rule before any catch-all rule.
+    rules[:] = [r for r in rules if not (isinstance(r, dict) and r.get("outboundTag") == payload.outbound_tag)]
+    new_rule = {"type": "field", "inboundTag": payload.inbound_tags, "outboundTag": payload.outbound_tag}
+    # Preserve leading explicit block rules, then route the selected inbounds
+    # before ordinary domain/direct/catch-all rules. This prevents a catch-all
+    # from shadowing the NeoExit rule while retaining deliberate deny rules.
+    insert_at = 0
+    for rule in rules:
+        if not isinstance(rule, dict):
+            break
+        outbound_tag = str(rule.get("outboundTag", "")).lower()
+        if outbound_tag in {"block", "blocked", "blackhole"} or rule.get("protocol") == ["bittorrent"]:
+            insert_at += 1
+            continue
+        break
+    rules.insert(insert_at, new_rule)
+
+    try:
+        update = CoreCreate(
+            name=core.name,
+            config=config,
+            type=core.type,
+            exclude_inbound_tags=set(core.exclude_inbound_tags or []),
+            fallbacks_inbound_tags=set(core.fallbacks_inbound_tags or []),
+        )
+        result = await core_operator.modify_core(db, core.id, update, admin)
+    except Exception as exc:
+        await db.rollback()
+        if isinstance(exc, HTTPException):
+            raise
+        raise HTTPException(status_code=422, detail=f"Could not apply NeoExit outbound: {exc}") from exc
+
+    return {
+        "ok": True, "core_id": core.id, "core_name": core.name,
+        "outbound_tag": payload.outbound_tag,
+        "host": payload.host,
+        "port": payload.port,
+        "inbound_tags": payload.inbound_tags,
+        "live_on_nodes": result.live_on_nodes,
+        "message": "NeoExit SOCKS outbound and inbound routing were saved to the selected Xray core.",
+    }

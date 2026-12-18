@@ -51,6 +51,7 @@ import {
   UserKey,
   UserPlus,
   UsersIcon,
+  Wallet,
   Webhook,
 } from 'lucide-react'
 import * as React from 'react'
@@ -92,6 +93,15 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             url: '/nodes/cores',
             icon: Cpu,
             matchPrefix: true,
+          },
+        ]
+      : []),
+    ...(canReadCores && hasPermission(admin, 'cores', 'update')
+      ? [
+          {
+            title: 'NeoExit Outbound',
+            url: '/neoexit',
+            icon: Network,
           },
         ]
       : []),
@@ -221,6 +231,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               icon: LayoutDashboardIcon,
             },
           ]
+        : []),
+      ...(hasPermission(admin, 'settings', 'read')
+        ? [{ title: 'IDONT Finance', url: '/finance', icon: Wallet }]
         : []),
       ...(hasPermission(admin, 'users', 'read')
         ? [

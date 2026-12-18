@@ -1099,8 +1099,10 @@ class UserOperation(BaseOperation):
 
         await remove_users(db, db_users)
 
+        # Dispatch one bounded Node update per configured batch instead of one RPC
+        # per selected user. This avoids request amplification during bulk deletes.
+        await sync_remove_users(db_users, await_dispatch=True)
         for user in users:
-            await sync_remove_user(user)
             asyncio.create_task(notification.remove_user(user, admin))
             logger.info(f'User "{user.username}" with id "{user.id}" deleted by admin "{admin.username}"')
 

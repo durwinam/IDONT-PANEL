@@ -37,10 +37,14 @@ def test_migration_graph_has_one_head_and_no_missing_parent():
         tree = ast.parse(path.read_text(encoding="utf-8"))
         values = {}
         for node in tree.body:
+            targets = []
             if isinstance(node, ast.Assign):
-                for target in node.targets:
-                    if isinstance(target, ast.Name) and target.id in {"revision", "down_revision"}:
-                        values[target.id] = ast.literal_eval(node.value)
+                targets = node.targets
+            elif isinstance(node, ast.AnnAssign) and node.value is not None:
+                targets = [node.target]  # e.g. `revision: str = "abc"`
+            for target in targets:
+                if isinstance(target, ast.Name) and target.id in {"revision", "down_revision"}:
+                    values[target.id] = ast.literal_eval(node.value)
         if "revision" in values:
             revisions[values["revision"]] = path
             parents[values["revision"]] = values.get("down_revision")
@@ -78,8 +82,8 @@ def test_remote_node_tls_uses_node_local_endpoint_and_patch_is_bundled():
 
 
 def test_release_metadata_is_consistent():
-    assert (ROOT / "IDONT_PANEL_VERSION").read_text().strip() == "0.6.8"
-    assert (ROOT / "IDONT_PANEL_RELEASE").read_text().strip() == "0.6.8"
-    assert '__version__ = "0.6.8"' in (ROOT / "app/version.py").read_text()
-    assert '"version": "0.6.8"' in (ROOT / "dashboard/package.json").read_text()
+    v = (ROOT / "IDONT_PANEL_VERSION").read_text().strip()
+    assert (ROOT / "IDONT_PANEL_RELEASE").read_text().strip() == v
+    assert f'__version__ = "{v}"' in (ROOT / "app/version.py").read_text()
+    assert f'"version": "{v}"' in (ROOT / "dashboard/package.json").read_text()
     assert 'NodeVersion = "0.2.2"' in (ROOT / "integrations/IDONT-NODE-0.2.2/0001-node-local-ssl-certificate-discovery.patch").read_text()

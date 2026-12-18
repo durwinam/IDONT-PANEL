@@ -2,14 +2,16 @@ import asyncio
 import random
 import ipaddress
 import re
+from urllib.parse import urlencode
 from datetime import UTC, datetime, time as datetime_time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import select
+from sqlalchemy import func, select
+from sqlalchemy.orm.attributes import flag_modified
 
 from app.db import AsyncSession, get_db
-from app.db.models import AdminMTProtoProxy, CoreConfig, Node, NodeStatus
+from app.db.models import Admin, AdminAuditLog, AdminMTProtoProxy, CoreConfig, Node, NodeStatus, Settings
 from app.models.admin import AdminDetails
 from app.node.mtproto import mtproto_request
 from app.subscription.external_resources import invalidate_admin_subscription_links, invalidate_all_subscription_links
@@ -66,6 +68,22 @@ def _expiry(value: str | None):
             return datetime.combine(datetime.strptime(value, "%Y-%m-%d").date(), datetime_time.max, tzinfo=UTC)
         except ValueError as exc:
             raise HTTPException(status_code=422, detail="Expiry must be YYYY-MM-DD or an ISO datetime") from exc
+
+
+def _validate_public_address(value: str) -> str:
+    value = value.strip().rstrip(".")
+    if not value or len(value) > 253 or any(ch.isspace() for ch in value):
+        raise HTTPException(status_code=422, detail="Public address must be a public IP address or DNS name")
+    try:
+        parsed = ipaddress.ip_address(value)
+        if not parsed.is_global:
+            raise HTTPException(status_code=422, detail="Public IP address must be globally routable")
+        return str(parsed)
+    except ValueError:
+        pass
+    if not re.fullmatch(r"(?=.{1,253}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\.)+[A-Za-z]{2,63}", value):
+        raise HTTPException(status_code=422, detail="Public address must be a valid DNS name")
+    return value.lower()
 
 
 async def _select_node(db: AsyncSession) -> Node:
@@ -140,8 +158,29 @@ async def create_my_mtproto_proxy(
     admin: AdminDetails = Depends(get_current),
 ):
     await _check_access(admin)
+
+    # Serialize creation per account and enforce the agreed one-proxy-at-a-time
+    # rule in the database transaction (not only in the UI). Deleting the row
+    # releases the slot so the operator can create a replacement.
+    locked_admin = await db.scalar(select(Admin).where(Admin.id == admin.id).with_for_update())
+    if locked_admin is None:
+        raise HTTPException(status_code=404, detail="Admin account not found")
+    existing_count = await db.scalar(
+        select(func.count(AdminMTProtoProxy.id)).where(AdminMTProtoProxy.admin_id == admin.id)
+    )
+    if existing_count:
+        raise HTTPException(
+            status_code=409,
+            detail="Only one MTProto proxy can exist for this account at a time. Delete the existing proxy first.",
+        )
+
     node = await _select_node(db)
     public_host = node.address
+    _srow = await db.scalar(select(Settings))
+    _general = (_srow.general if _srow else None) or {}
+    _override = (_general.get("mtproto_node_public_address") or {}).get(str(node.id)) or _general.get("mtproto_default_public_address")
+    if _override:
+        public_host = _override
     if public_host.strip().lower() in {"127.0.0.1", "localhost", "::1", "0.0.0.0"}:
         public_host = request.url.hostname or ""
     if not public_host:
@@ -194,6 +233,52 @@ async def create_my_mtproto_proxy(
         except Exception:
             pass
         raise
+
+
+@router.patch("/{proxy_id}/public-address")
+async def update_mtproto_public_address(
+    proxy_id: int,
+    payload: dict,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: AdminDetails = Depends(get_current),
+):
+    """Owner-only public endpoint override; representatives cannot change connection addresses."""
+    if not admin.is_owner:
+        raise HTTPException(status_code=403, detail="Only the Owner can change an MTProto public address")
+    public_host = _validate_public_address(str(payload.get("public_address", "")))
+    row = await _get_owned_proxy(db, proxy_id, admin)
+    node = await db.get(Node, row.node_id)
+    if node is None:
+        raise HTTPException(status_code=409, detail="Proxy Node no longer exists")
+    inbound = await mtproto_request(node, "GET", f"/mtproto/inbounds/{row.node_proxy_id}")
+    if not inbound:
+        raise HTTPException(status_code=409, detail="MTProto inbound is missing on Node")
+    await mtproto_request(node, "PUT", f"/mtproto/inbounds/{row.node_proxy_id}", {
+        "name": row.name,
+        "listen_host": inbound.get("listen_host") or "0.0.0.0",
+        "public_host": public_host,
+        "port": row.port,
+        "domain": inbound.get("domain") or public_host,
+        "enabled": bool(inbound.get("enabled", row.enabled)),
+    })
+    old_host = row.public_host
+    row.public_host = public_host
+    db.add(AdminAuditLog(
+        admin_id=admin.id, admin_username=admin.username, action="mtproto.public_address.update",
+        resource_type="mtproto_proxy", resource_id=str(row.id),
+        details={"old_public_address": old_host, "new_public_address": public_host, "node_id": row.node_id},
+        ip_address=(request.client.host if request.client else "Unknown"), success=True,
+    ))
+    await db.commit()
+    invalidate_all_subscription_links()
+    query = urlencode({"server": row.public_host, "port": row.port, "secret": row.secret})
+    return {
+        "id": row.id,
+        "public_address": row.public_host,
+        "tg_uri": f"tg://proxy?{query}",
+        "telegram_url": f"https://t.me/proxy?{query}",
+    }
 
 
 @router.put("/{proxy_id}/limits")
@@ -264,3 +349,44 @@ async def delete_my_mtproto_proxy(proxy_id: int, db: AsyncSession = Depends(get_
     await db.delete(row)
     await db.commit()
     invalidate_all_subscription_links() if admin.is_owner else invalidate_admin_subscription_links(admin_id)
+
+
+@router.get("/public-defaults/config")
+async def get_public_defaults(db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(get_current)):
+    if not admin.is_owner:
+        raise HTTPException(status_code=403, detail="Only the Owner can view MTProto public defaults")
+    srow = await db.scalar(select(Settings))
+    general = (srow.general if srow else None) or {}
+    return {
+        "default_public_address": general.get("mtproto_default_public_address") or "",
+        "node_overrides": general.get("mtproto_node_public_address") or {},
+    }
+
+
+@router.put("/public-defaults/config")
+async def set_public_defaults(payload: dict, request: Request, db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(get_current)):
+    """Owner sets the default domain/IP for representatives and optional per-Node overrides."""
+    if not admin.is_owner:
+        raise HTTPException(status_code=403, detail="Only the Owner can change MTProto public defaults")
+    row = await db.scalar(select(Settings).with_for_update())
+    if row is None:
+        raise HTTPException(status_code=503, detail="Panel settings are not initialized")
+    general = dict(row.general or {})
+    default = str(payload.get("default_public_address") or "").strip()
+    general["mtproto_default_public_address"] = _validate_public_address(default) if default else ""
+    overrides: dict[str, str] = {}
+    for node_id, addr in (payload.get("node_overrides") or {}).items():
+        if not str(node_id).isdigit() or not str(addr or "").strip():
+            continue
+        if await db.get(Node, int(node_id)) is None:
+            raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
+        overrides[str(int(node_id))] = _validate_public_address(str(addr))
+    general["mtproto_node_public_address"] = overrides
+    row.general = general
+    flag_modified(row, "general")
+    db.add(AdminAuditLog(admin_id=admin.id, admin_username=admin.username, action="mtproto.public_defaults.update",
+                         resource_type="settings", resource_id="mtproto_public_defaults",
+                         details={"default": general["mtproto_default_public_address"], "nodes": list(overrides)},
+                         ip_address=(request.client.host if request.client else "Unknown"), success=True))
+    await db.commit()
+    return {"default_public_address": general["mtproto_default_public_address"], "node_overrides": overrides}

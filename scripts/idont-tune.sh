@@ -25,7 +25,7 @@ case "$URL" in
     echo "[tune] PostgreSQL tuned (shared_buffers needs a DB restart to apply)." ;;
   mysql*|mariadb*)
     CID="$(find_db 'mysql|mariadb')"; [[ -n "$CID" ]] || exit 0
-    PW="$(getenv DB_PASSWORD)"; [[ -n "$PW" ]] || PW="$(getenv MYSQL_ROOT_PASSWORD)"
+    PW="$(getenv MYSQL_ROOT_PASSWORD)"; [[ -n "$PW" ]] || PW="$(getenv DB_PASSWORD)"
     BP=$(( RAM_MB / 4 )); (( BP > 3072 )) && BP=3072; (( BP < 128 )) && BP=128
     docker exec -e MYSQL_PWD="$PW" "$CID" sh -c "mysql -uroot -e \"SET GLOBAL innodb_flush_log_at_trx_commit=2; SET GLOBAL innodb_buffer_pool_size=$((BP*1024*1024));\"" >/dev/null 2>&1 \
       && echo "[tune] MySQL/MariaDB tuned (runtime values; re-applied on every update)." ;;

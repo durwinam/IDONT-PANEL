@@ -261,12 +261,12 @@ export default function DonationPopup() {
   }
 
   const handleDonate = () => {
-    window.open('https://donate.pasarguard.org/', '_blank', 'noopener,noreferrer')
+    window.open('https://t.me/idontProjectGP', '_blank', 'noopener,noreferrer')
     handleClose()
   }
 
   const handleGitHub = () => {
-    window.open('https://github.com/PasarGuard', '_blank', 'noopener,noreferrer')
+    window.open('https://github.com/durwinam/IDONT-PANEL', '_blank', 'noopener,noreferrer')
     handleClose()
   }
 

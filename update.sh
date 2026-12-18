@@ -283,7 +283,7 @@ if [[ "$DB_URL" == postgresql* ]]; then
   DB_REVS="$(printf '%s\n' "$DB_REVS" | sed '/^[[:space:]]*$/d')"
   [[ -n "$DB_REVS" ]] || fail "The live database has no recorded Alembic revision (alembic_version is empty or unreadable); refusing to update because the database schema version cannot be verified. Nothing was changed. Check the database settings in $APP_DIR/.env, then re-run the update."
   for _rev in $DB_REVS; do
-    grep -rqs "revision = [\"']$_rev[\"']" "$SCRIPT_DIR/app/db/migrations/versions" || fail "Database is at migration $_rev, which this source ($(cat "$SCRIPT_DIR/IDONT_PANEL_VERSION")) does not contain: the source is OLDER than your database (GitHub main is probably stale). Nothing was changed. Run the update from the newest ZIP: bash update.sh --local-source"
+    grep -rqs "revision = [\"']${_rev}[\"']" "$SCRIPT_DIR/app/db/migrations/versions" || fail "Database is at migration $_rev, which this source ($(cat "$SCRIPT_DIR/IDONT_PANEL_VERSION")) does not contain: the source is OLDER than your database (GitHub main is probably stale). Nothing was changed. Run the update from the newest ZIP: bash update.sh --local-source"
   done
 else
   log "Database engine is not PostgreSQL/TimescaleDB; no PostgreSQL dump was attempted. Existing update rollback protections remain active."
@@ -878,7 +878,8 @@ healthy=0
 runtime_version=""
 for attempt in $(seq 1 3); do
   log "Panel startup verification attempt $attempt/3..."
-  for _ in $(seq 1 45); do
+  # 300s default: large databases (15-20k+ users) can spend minutes in Alembic migrations.
+  for _ in $(seq 1 "${IDONTPANEL_STARTUP_WAIT_ITER:-150}"); do
     cid="$("${COMPOSE[@]}" ps -aq pasarguard 2>/dev/null || true)"
     if [[ -n "$cid" ]]; then
       state="$(docker inspect --format '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true)"
@@ -888,7 +889,8 @@ for attempt in $(seq 1 3); do
           healthy=1; break
         fi
       fi
-      if [[ "$state" == exited || "$state" == dead || "$state" == unhealthy ]]; then
+      # "unhealthy" is not fatal here: a long migration can outlast the healthcheck retries.
+      if [[ "$state" == exited || "$state" == dead ]]; then
         log "Panel container state is $state; recent startup log follows:"
         "${COMPOSE[@]}" logs --no-color --tail=100 pasarguard >&2 || true
         break
@@ -900,7 +902,12 @@ for attempt in $(seq 1 3); do
   if [[ "$attempt" -lt 3 ]]; then
     log "Panel startup failed; waiting for DB/PgBouncer and retrying container startup..."
     sleep 8
-    "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+    # Never recreate a container that is still alive: that would kill an in-flight DB migration.
+    _cid2="$("${COMPOSE[@]}" ps -aq pasarguard 2>/dev/null || true)"
+    _st2="$([[ -n "$_cid2" ]] && docker inspect --format '{{.State.Status}}' "$_cid2" 2>/dev/null || true)"
+    if [[ "$_st2" != running && "$_st2" != restarting ]] || [[ "$attempt" -ge 2 ]]; then
+      "${COMPOSE[@]}" up -d --no-deps --force-recreate --no-build pasarguard || true
+    fi
   fi
 done
 if [[ "$healthy" != 1 ]]; then
@@ -925,6 +932,15 @@ done
 # has passed runtime verification. It delegates future updates to APP_DIR/source.
 if [[ -s "$APP_DIR/source/install.sh" ]]; then
   install -m 0755 "$APP_DIR/source/install.sh" /usr/local/bin/idontpanel
+fi
+# NeoExit is an independent official service. Run its official installer only after
+# the Panel has passed health/version/dashboard verification; failure is non-fatal
+# and is recorded separately so it cannot roll back a healthy Panel update.
+if [[ -s "$APP_DIR/source/scripts/neoexit-auto.sh" ]]; then
+  log "Installing/updating official NeoExit service after successful Panel update..."
+  bash "$APP_DIR/source/scripts/neoexit-auto.sh" update || log "NeoExit hook returned an error; inspect /var/log/idont-panel/operations/neoexit-*.log"
+else
+  log "NeoExit integration helper is absent from this source; skipping automatic NeoExit update."
 fi
 ROLLBACK_NEEDED=0
 rm -f -- "$ENV_BACKUP" "$COMPOSE_BACKUP"

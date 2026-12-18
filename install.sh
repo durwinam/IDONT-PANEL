@@ -97,6 +97,13 @@ if [[ "$DATA_DIR" == /var/lib/idontpanel && ! -e "$DATA_DIR" && -d /var/lib/pasa
 PANEL_PORT="${PANEL_PORT:-}"
 SUBSCRIPTION_PORT="${IDONTPANEL_SUBSCRIPTION_PORT:-}"
 PACKAGE_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]:-.}")" && pwd)"
+
+run_neoexit_auto_install() {
+  local mode="${1:-install}" helper="${PACKAGE_DIR}/scripts/neoexit-auto.sh"
+  [[ -s "$helper" ]] || { echo "[IDONT PANEL] NeoExit integration helper is absent; skipping."; return 0; }
+  echo "[IDONT PANEL] Installing/updating the official NeoExit service on this Panel host..."
+  bash "$helper" "$mode" || echo "[IDONT PANEL] NeoExit setup reported a non-fatal error; inspect /var/log/idont-panel/operations/neoexit-*.log." >&2
+}
 WRAPPER_PATH="$(realpath -m -- "${BASH_SOURCE[0]:-./install.sh}")"
 SOURCE_DIR=""
 ARGS=()
@@ -646,7 +653,7 @@ fi
 export IDONTPANEL_SOURCE_DIR="$SOURCE_DIR"
 export IDONTPANEL_SOURCE_STAGING="$SOURCE_DIR"
 export IDONTPANEL_WRAPPER_PATH="$WRAPPER_PATH"
-export IDONT_PANEL_VERSION="$(cat "$SOURCE_DIR/IDONT_PANEL_VERSION" 2>/dev/null || echo 0.6.8)"
+export IDONT_PANEL_VERSION="$(cat "$SOURCE_DIR/IDONT_PANEL_VERSION" 2>/dev/null || echo 0.8.9)"
 export IDONTPANEL_IMAGE="idont/panel:${IDONT_PANEL_VERSION}"
 export IDONTPANEL_PANEL_PORT="$PANEL_PORT"
 export IDONTPANEL_SUBSCRIPTION_PORT="$SUBSCRIPTION_PORT"
@@ -986,3 +993,4 @@ fi
 bash "$TMP_DIR/pasarguard.sh" "${ARGS[@]}"
 [[ ! -f "${SOURCE_DIR:-}/scripts/idont-tune.sh" ]] || bash "$SOURCE_DIR/scripts/idont-tune.sh" "$APP_DIR" "${APP_NAME:-}" || true
 open_secondary_port
+run_neoexit_auto_install install

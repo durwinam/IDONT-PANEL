@@ -15,7 +15,7 @@
     --border: 240 5% 80%;
     --input: 240 6% 91%;
     --input-placeholder: 240 5% 70%;
-    --primary: 216 46% 40%;
+    --primary: 172 66% 30%;
     --primary-foreground: 240 5% 98%;
     --secondary: 240 5% 90%;
     --secondary-foreground: 240 5% 20%;
@@ -23,7 +23,7 @@
     --accent-foreground: 240 5% 20%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 98%;
-    --ring: 216 46% 40%;
+    --ring: 172 66% 30%;
     --radius: 0.5rem;
     --hover-primary: 216 46% 30%;
     --hover-secondary: 240 5% 85%;
@@ -79,7 +79,7 @@
     --border: 0 0% 18%;
     --input: 240 2% 16.5%;
     --input-placeholder: 0 0 30%;
-    --primary: 216 46% 53%;
+    --primary: 172 62% 45%;
     --primary-foreground: 0 0% 5%;
     --secondary: 216 46% 53%;
     --secondary-foreground: 0 0% 5%;
