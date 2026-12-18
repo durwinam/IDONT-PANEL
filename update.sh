@@ -600,9 +600,28 @@ else: s=s.rstrip()+"\n"+line+"\n"
 p.write_text(s)
 PYENVIMAGE
 
-if ! "${COMPOSE[@]}" config -q; then
-  restore_source_and_compose; ROLLBACK_NEEDED=0
-  fail "Compose validation failed; previous source is restored."
+if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+  log "Compose validation failed after updater edits; attempting safe repair from the canonical release Compose file..."
+  REPAIR_COMPOSE="$SCRIPT_DIR/docker-compose.yml"
+  REPAIR_TMP="$APP_DIR/.docker-compose.repair-$"
+  [[ -s "$REPAIR_COMPOSE" ]] || { restore_source_and_compose; ROLLBACK_NEEDED=0; fail "Compose validation failed and canonical Compose is missing; previous source restored."; }
+  cp -a "$REPAIR_COMPOSE" "$REPAIR_TMP"
+  if ! docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$REPAIR_TMP" config -q >/dev/null 2>&1; then
+    rm -f -- "$REPAIR_TMP"
+    restore_source_and_compose; ROLLBACK_NEEDED=0
+    fail "Compose validation failed and canonical release Compose is invalid; previous source restored."
+  fi
+  # Preserve only known installation-specific values by retaining .env; use
+  # the verified canonical Compose structure and its standard bind mounts.
+  cp -a "$APP_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml.failed-edit-$"
+  install -m 0644 "$REPAIR_TMP" "$APP_DIR/docker-compose.yml"
+  rm -f -- "$REPAIR_TMP"
+  COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
+  if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
+    restore_source_and_compose; ROLLBACK_NEEDED=0
+    fail "Canonical Compose repair did not validate; previous source restored."
+  fi
+  log "Compose repaired and validated; failed edited file preserved as docker-compose.yml.failed-edit-$."
 fi
 
 log "Source activation complete. Compose build context: $APP_DIR/source"
