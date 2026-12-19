@@ -1,0 +1,51 @@
+name: IDONT PANEL Release Verification
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-release-metadata:
+    name: Verify version metadata and installer syntax
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Verify all version markers match
+        run: |
+          set -euo pipefail
+          VERSION="$(tr -d '\r\n' < IDONT_PANEL_VERSION)"
+          python - "$VERSION" <<'PY'
+          import json, pathlib, sys, tomllib
+          expected = sys.argv[1]
+          assert expected == "0.9.0", f"Expected release version 0.9.0, got {expected}"
+          assert f'__version__ = "{expected}"' in pathlib.Path("app/version.py").read_text()
+          assert tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"] == expected
+          assert json.loads(pathlib.Path("dashboard/package.json").read_text())["version"] == expected
+          readme = pathlib.Path("README.md").read_text()
+          assert f"Panel-{expected}-" in readme and f"alt=\"Panel {expected}\"" in readme
+          print(f"Release metadata is consistent: {expected}")
+          PY
+
+      - name: Check shell script syntax
+        run: |
+          bash -n install.sh
+          bash -n update.sh
+          find scripts -type f -name '*.sh' -print0 | xargs -0 -r -n1 bash -n
+
+      - name: Verify required build inputs
+        run: |
+          test -s Dockerfile
+          test -s Dockerfile.prebuilt
+          test -s uv.lock
+          test -s dashboard/package.json
+          test -s dashboard/bun.lock
+          test -s app/db/migrations/versions/1a9c7e4d2b60_add_node_heartbeat_telemetry.py
