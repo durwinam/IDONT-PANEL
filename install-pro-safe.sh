@@ -6,7 +6,7 @@ set -Eeuo pipefail
 # Docker Compose, per-engine Compose topology, .env, SSL setup, health checks and CLI.
 # Uses an exact-tag prebuilt fork image when available; otherwise builds the bundled fork source tree.
 
-APP_VERSION="$(tr -d '\r\n' < "$(dirname -- "${BASH_SOURCE[0]:-.}")/IDONT_PANEL_VERSION" 2>/dev/null || echo 0.8.9)"
+APP_VERSION="$(tr -d '\r\n' < "$(dirname -- "${BASH_SOURCE[0]:-.}")/IDONT_PANEL_VERSION" 2>/dev/null || echo 0.9.0)"
 ORIGINAL_ARGS=("$@")
 APP_NAME="idontpanel"
 APP_DIR="${APP_DIR:-/opt/idontpanel}"

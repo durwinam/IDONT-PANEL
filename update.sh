@@ -216,6 +216,7 @@ if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
   cp -a "$APP_DIR/docker-compose.yml" "$BROKEN_COMPOSE"
   install -m 0644 "$RECOVERY_TMP" "$APP_DIR/docker-compose.yml"
   rm -f -- "$RECOVERY_TMP"
+  python3 "$SCRIPT_DIR/scripts/compose_preserve.py" "$APP_DIR/docker-compose.yml" "$BROKEN_COMPOSE" $(ls -t "$APP_DIR"/.docker-compose.pre-update-* "$APP_DIR"/docker-compose.yml.bak-* 2>/dev/null) || true
   COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
   if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
     cp -a "$BROKEN_COMPOSE" "$APP_DIR/docker-compose.yml"
@@ -260,13 +261,27 @@ if [[ "$DB_URL" == postgresql* ]]; then
   [[ "$DB_NAME" =~ ^[A-Za-z0-9_]+$ && "$DB_USER" =~ ^[A-Za-z0-9_]+$ ]] || fail "Could not safely read PostgreSQL database identity; update cancelled. Backup metadata: $BACKUP_DIR"
   DB_SERVICES="$("${COMPOSE[@]}" config --services)"
   DB_SERVICE=""
-  for candidate in timescaledb postgresql; do
+  for candidate in timescaledb postgresql postgres db database; do
     if grep -Fxq "$candidate" <<<"$DB_SERVICES"; then DB_SERVICE="$candidate"; break; fi
   done
-  [[ -n "$DB_SERVICE" ]] || fail "PostgreSQL/TimescaleDB service not found; update cancelled before deployment changes."
+  if [[ -z "$DB_SERVICE" ]]; then
+    # Fallback: any Compose service whose image is PostgreSQL/TimescaleDB.
+    DB_SERVICE="$("${COMPOSE[@]}" config --format json | python3 -c 'import json,sys
+for n,v in json.load(sys.stdin)["services"].items():
+    i=(v.get("image") or "").lower()
+    if "timescale" in i or "postgres" in i:
+        print(n); break' 2>/dev/null || true)"
+  fi
+  DB_CONTAINER=""
+  if [[ -z "$DB_SERVICE" ]]; then
+    # The Compose file has no DB service (database managed elsewhere): use the running PostgreSQL/TimescaleDB container directly.
+    DB_CONTAINER="$(docker ps --format '{{.Names}}\t{{.Image}}' | awk -F'\t' 'tolower($1) ~ /idontpanel|pasarguard/ && tolower($2) ~ /timescale|postgres/ {print $1; exit}')"
+  fi
+  [[ -n "$DB_SERVICE" || -n "$DB_CONTAINER" ]] || fail "PostgreSQL/TimescaleDB service not found (no Compose service and no running postgres/timescale container); update cancelled before deployment changes."
+  db_exec() { if [[ -n "$DB_SERVICE" ]]; then "${COMPOSE[@]}" exec -T "$DB_SERVICE" "$@"; else docker exec -i "$DB_CONTAINER" "$@"; fi; }
   DB_DUMP="$BACKUP_DIR/database.dump"
   log "Creating a verified PostgreSQL/TimescaleDB backup before Alembic can run..."
-  "${COMPOSE[@]}" exec -T "$DB_SERVICE" pg_dump -U "$DB_USER" -d "$DB_NAME" --format=custom --no-owner --no-acl > "$DB_DUMP" || fail "Database backup failed; update cancelled before deployment changes. Backup directory: $BACKUP_DIR"
+  db_exec pg_dump -U "$DB_USER" -d "$DB_NAME" --format=custom --no-owner --no-acl > "$DB_DUMP" || fail "Database backup failed; update cancelled before deployment changes. Backup directory: $BACKUP_DIR"
   [[ -s "$DB_DUMP" ]] || fail "Database dump is empty; update cancelled. Backup directory: $BACKUP_DIR"
   head -c 5 "$DB_DUMP" | grep -q '^PGDMP$' || fail "Database dump format validation failed; update cancelled. Backup directory: $BACKUP_DIR"
   sha256sum "$DB_DUMP" > "$BACKUP_DIR/SHA256SUMS"
@@ -277,7 +292,7 @@ if [[ "$DB_URL" == postgresql* ]]; then
   # deployed. Deploying a source older than the database leaves the Panel in a
   # permanent "Can't locate revision" crash loop, and a rollback cannot undo it
   # because the database stays migrated.
-  if ! DB_REVS="$("${COMPOSE[@]}" exec -T "$DB_SERVICE" psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" -tAc 'select version_num from alembic_version' 2>/dev/null | tr -d '\r')"; then
+  if ! DB_REVS="$(db_exec psql -v ON_ERROR_STOP=1 -U "$DB_USER" -d "$DB_NAME" -tAc 'select version_num from alembic_version' 2>/dev/null | tr -d '\r')"; then
     fail "Could not read the live Alembic revision from the '$DB_SERVICE' database service; refusing to update before the schema version is verified. Nothing was changed. Confirm the database service is reachable, then re-run the update."
   fi
   DB_REVS="$(printf '%s\n' "$DB_REVS" | sed '/^[[:space:]]*$/d')"
@@ -326,6 +341,14 @@ cp -a "$APP_DIR/.env" "$ENV_BACKUP"
 log "Preflight passed. Install directory: $APP_DIR"
 log "Release source directory: $SCRIPT_DIR"
 log "Target version: $TARGET_VERSION"
+# Low-RAM hosts stall or get OOM-killed at "rendering chunks" in the dashboard build: add temporary swap.
+_mem_mb="$(awk '/MemTotal/{print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 99999)"
+_swap_mb="$(awk '/SwapTotal/{print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 99999)"
+if (( _mem_mb + _swap_mb < 3500 )) && [[ ! -e /idont-build.swap ]] && [[ "$(id -u)" == 0 ]]; then
+  log "Low memory (${_mem_mb}MB RAM): creating 2GB temporary swap for the dashboard build..."
+  ( fallocate -l 2G /idont-build.swap 2>/dev/null || dd if=/dev/zero of=/idont-build.swap bs=1M count=2048 status=none ) \
+    && chmod 600 /idont-build.swap && mkswap /idont-build.swap >/dev/null && swapon /idont-build.swap || log "Could not enable temporary swap; continuing."
+fi
 log "IDONT PANEL: staging release $TARGET_VERSION while the current Panel stays online..."
 mkdir -p "$STAGE"
 # Mirror the complete release source tree. Root-only exclusions protect
@@ -762,6 +785,8 @@ if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
   cp -a "$APP_DIR/docker-compose.yml" "$APP_DIR/docker-compose.yml.failed-edit-$"
   install -m 0644 "$REPAIR_TMP" "$APP_DIR/docker-compose.yml"
   rm -f -- "$REPAIR_TMP"
+  # Never drop the database services that were in the installed Compose.
+  python3 "$SCRIPT_DIR/scripts/compose_preserve.py" "$APP_DIR/docker-compose.yml" "$COMPOSE_BACKUP" "$APP_DIR/docker-compose.yml.failed-edit-$" $(ls -t "$APP_DIR"/.docker-compose.pre-update-* "$APP_DIR"/docker-compose.yml.bak-* 2>/dev/null) || true
   COMPOSE=(docker compose --project-name "$COMPOSE_PROJECT_NAME" --file "$APP_DIR/docker-compose.yml")
   if ! "${COMPOSE[@]}" config -q >/dev/null 2>&1; then
     restore_source_and_compose; ROLLBACK_NEEDED=0
@@ -932,6 +957,11 @@ done
 # has passed runtime verification. It delegates future updates to APP_DIR/source.
 if [[ -s "$APP_DIR/source/install.sh" ]]; then
   install -m 0755 "$APP_DIR/source/install.sh" /usr/local/bin/idontpanel
+fi
+# Infrastructure self-repair (services up, restart policy, env keys, disk). Non-fatal.
+if [[ -s "$APP_DIR/source/scripts/infra-repair.sh" ]]; then
+  log "Running infrastructure repair..."
+  APP_DIR="$APP_DIR" bash "$APP_DIR/source/scripts/infra-repair.sh" || log "Infrastructure repair returned a warning; the Panel update itself is verified."
 fi
 # NeoExit is an independent official service. Run its official installer only after
 # the Panel has passed health/version/dashboard verification; failure is non-fatal
