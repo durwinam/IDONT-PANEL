@@ -88,11 +88,19 @@ def _compare_type(context, inspected_column, metadata_column, inspected_type, me
     false-positive autogenerate diffs.
     """
     if context.dialect.name == "sqlite":
+        # SQLite reflects INTEGER affinity for both BIGINT and the project's
+        # SQLite-compatible integer type; these are intentional metadata mappings.
         sqlite_bigint_equivalent = (
-            (isinstance(inspected_type, BigInteger) and isinstance(metadata_type, SqliteCompatibleBigInteger))
-            or (isinstance(inspected_type, SqliteCompatibleBigInteger) and isinstance(metadata_type, BigInteger))
+            isinstance(inspected_type, (BigInteger, SqliteCompatibleBigInteger))
+            and isinstance(metadata_type, (BigInteger, SqliteCompatibleBigInteger))
         )
         if sqlite_bigint_equivalent:
+            return False
+
+        # EncryptedString is a logical SQLAlchemy type that stores ciphertext
+        # in VARCHAR columns. Legacy columns may have shorter declared lengths;
+        # don't propose destructive type/length migrations during schema checks.
+        if isinstance(metadata_type, EncryptedString) and isinstance(inspected_type, (mysql.VARCHAR, mysql.CHAR)):
             return False
 
     # MySQL/MariaDB reflection normalizes SQLite-compatible integer IDs to
