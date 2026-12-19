@@ -120,7 +120,7 @@ jobs:
               run: bun install --frozen-lockfile
 
             - name: Build dashboard
-              run: ./build_dashboard.sh
+              run: bash ./build_dashboard.sh
 
             - name: Upload dashboard build
               uses: actions/upload-artifact@v7
