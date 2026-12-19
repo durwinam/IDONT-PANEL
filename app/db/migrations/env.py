@@ -1,6 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 from sqlalchemy import JSON
+from sqlalchemy import String
 from sqlalchemy import BigInteger
 from sqlalchemy import pool
 from sqlalchemy.dialects.postgresql import JSONB
@@ -100,7 +101,7 @@ def _compare_type(context, inspected_column, metadata_column, inspected_type, me
         # EncryptedString is a logical SQLAlchemy type that stores ciphertext
         # in VARCHAR columns. Legacy columns may have shorter declared lengths;
         # don't propose destructive type/length migrations during schema checks.
-        if isinstance(metadata_type, EncryptedString) and isinstance(inspected_type, (mysql.VARCHAR, mysql.CHAR)):
+        if isinstance(metadata_type, EncryptedString) and isinstance(inspected_type, String):
             return False
 
     # MySQL/MariaDB reflection normalizes SQLite-compatible integer IDs to
