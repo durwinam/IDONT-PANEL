@@ -7,6 +7,12 @@ on:
   pull_request:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag to verify (for example v0.9.0)"
+        required: true
+        default: "v0.9.0"
+        type: string
 
 permissions:
   contents: read
@@ -19,25 +25,28 @@ jobs:
       - name: Configure Git for SHA-256 repository
         run: git config --global init.defaultObjectFormat sha256
 
-      - name: Checkout source
+      - name: Checkout selected release or branch
         uses: actions/checkout@v5
         with:
-          ref: main
+          ref: ${{ github.event.inputs.tag || github.ref }}
 
-      - name: Verify all version markers match
+      - name: Verify version metadata matches selected tag
+        env:
+          RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           VERSION="$(tr -d '\r\n' < IDONT_PANEL_VERSION)"
-          python - "$VERSION" <<'PY'
+          python - "$VERSION" "$RELEASE_TAG" <<'PY'
           import json, pathlib, sys, tomllib
-          expected = sys.argv[1]
-          assert expected == "0.9.0", f"Expected release version 0.9.0, got {expected}"
-          assert f'__version__ = "{expected}"' in pathlib.Path("app/version.py").read_text()
-          assert tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"] == expected
-          assert json.loads(pathlib.Path("dashboard/package.json").read_text())["version"] == expected
+          version, tag = sys.argv[1:]
+          if tag.startswith("v"):
+              assert tag[1:] == version, f"Tag {tag} does not match project version {version}"
+          assert f'__version__ = "{version}"' in pathlib.Path("app/version.py").read_text()
+          assert tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"] == version
+          assert json.loads(pathlib.Path("dashboard/package.json").read_text())["version"] == version
           readme = pathlib.Path("README.md").read_text()
-          assert f"Panel-{expected}-" in readme and f"alt=\"Panel {expected}\"" in readme
-          print(f"Release metadata is consistent: {expected}")
+          assert f"Panel-{version}-" in readme and f'alt="Panel {version}"' in readme
+          print(f"Release metadata is consistent: {version} (ref: {tag})")
           PY
 
       - name: Check shell script syntax
