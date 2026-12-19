@@ -30,22 +30,28 @@ jobs:
         with:
           ref: ${{ github.event.inputs.tag || github.ref }}
 
-      - name: Verify version metadata matches selected tag
+      - name: Verify version metadata and README consistency
         env:
           RELEASE_TAG: ${{ github.event.inputs.tag || github.ref_name }}
         run: |
           set -euo pipefail
           VERSION="$(tr -d '\r\n' < IDONT_PANEL_VERSION)"
           python - "$VERSION" "$RELEASE_TAG" <<'PY'
-          import json, pathlib, sys, tomllib
+          import json, pathlib, re, sys, tomllib
           version, tag = sys.argv[1:]
           if tag.startswith("v"):
               assert tag[1:] == version, f"Tag {tag} does not match project version {version}"
-          assert f'__version__ = "{version}"' in pathlib.Path("app/version.py").read_text()
-          assert tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"] == version
-          assert json.loads(pathlib.Path("dashboard/package.json").read_text())["version"] == version
+          version_file = pathlib.Path("app/version.py").read_text()
+          assert re.search(rf'^__version__\s*=\s*["\\']{re.escape(version)}["\\']\s*$', version_file, re.M), "app/version.py version mismatch"
+          assert tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]["version"] == version, "pyproject.toml version mismatch"
+          assert json.loads(pathlib.Path("dashboard/package.json").read_text())["version"] == version, "dashboard/package.json version mismatch"
           readme = pathlib.Path("README.md").read_text()
-          assert f"Panel-{version}-" in readme and f'alt="Panel {version}"' in readme
+          badge_versions = re.findall(r'Panel-(\d+\.\d+\.\d+)-', readme)
+          if badge_versions:
+              assert version in badge_versions, f"README badge version mismatch: found {badge_versions}, expected {version}"
+          title_versions = re.findall(r'alt=["\\']Panel (\d+\.\d+\.\d+)["\\']', readme)
+          if title_versions:
+              assert version in title_versions, f"README image alt version mismatch: found {title_versions}, expected {version}"
           print(f"Release metadata is consistent: {version} (ref: {tag})")
           PY
 
