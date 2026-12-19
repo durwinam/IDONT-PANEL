@@ -1,6 +1,7 @@
 import asyncio
 from logging.config import fileConfig
 from sqlalchemy import JSON
+from sqlalchemy import String
 from sqlalchemy import BigInteger
 from sqlalchemy import pool
 from sqlalchemy.dialects.postgresql import JSONB
@@ -10,6 +11,7 @@ from sqlalchemy.ext.asyncio import async_engine_from_config
 from alembic import context
 
 from app.db.base import Base
+from app.db.secure_types import EncryptedString
 from app.db.compiles_types import SqliteCompatibleBigInteger, WebAuthnBinary, WebAuthnChallenge, WebAuthnCredentialId
 from config import database_settings
 
@@ -87,11 +89,32 @@ def _compare_type(context, inspected_column, metadata_column, inspected_type, me
     false-positive autogenerate diffs.
     """
     if context.dialect.name == "sqlite":
+        # SQLite reflects INTEGER affinity for both BIGINT and the project's
+        # SQLite-compatible integer type; these are intentional metadata mappings.
         sqlite_bigint_equivalent = (
-            (isinstance(inspected_type, BigInteger) and isinstance(metadata_type, SqliteCompatibleBigInteger))
-            or (isinstance(inspected_type, SqliteCompatibleBigInteger) and isinstance(metadata_type, BigInteger))
+            isinstance(inspected_type, (BigInteger, SqliteCompatibleBigInteger))
+            and isinstance(metadata_type, (BigInteger, SqliteCompatibleBigInteger))
         )
         if sqlite_bigint_equivalent:
+            return False
+
+        # EncryptedString is a logical SQLAlchemy type that stores ciphertext
+        # in VARCHAR columns. Legacy columns may have shorter declared lengths;
+        # don't propose destructive type/length migrations during schema checks.
+        if isinstance(metadata_type, EncryptedString) and isinstance(inspected_type, String):
+            return False
+
+    # MySQL/MariaDB reflection normalizes SQLite-compatible integer IDs to
+    # INTEGER/BIGINT, while the metadata intentionally uses the custom type.
+    if context.dialect.name in {"mysql", "mariadb"} and isinstance(metadata_type, SqliteCompatibleBigInteger):
+        if isinstance(inspected_type, (mysql.INTEGER, mysql.BIGINT)):
+            return False
+
+    # EncryptedString stores ciphertext in the same SQL string family but its
+    # declared logical length differs from legacy on-disk columns. Encryption
+    # compatibility is handled by the type itself; avoid false migration drift.
+    if context.dialect.name in {"mysql", "mariadb"} and isinstance(metadata_type, EncryptedString):
+        if isinstance(inspected_type, (mysql.VARCHAR, mysql.CHAR)):
             return False
 
     # MySQL reflects WebAuthnBinary as TINYBLOB for challenges and BLOB for
