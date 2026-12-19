@@ -1,0 +1,24 @@
+IDONT PANEL 0.6.1
+
+FRESH INSTALL
+1) Extract this ZIP.
+2) Run: sudo bash install.sh --database sqlite
+   Choose mysql, mariadb, postgresql or timescaledb if required.
+
+UPDATE EXISTING PANEL
+1) Extract this release ZIP on the Panel server.
+2) Run: sudo bash update.sh
+
+The updater stages and verifies the new source, preserves persistent data, builds only the Panel service, recreates only the Panel container, checks the running version and dashboard assets, and rolls back source/configuration/image on failure. Database and Node services are not restarted.
+
+MYhost ACCESS
+The Owner can select an administrator and explicitly allow or deny each MYhost. A missing per-admin preference inherits the default visible state; an explicit Owner denial is enforced by host APIs and subscription generation.
+
+BRANDING
+Dashboard name: IDONT PANEL / آیدونت پنل. Footer credit: Developed by Durwinam, translated into fa/en/zh/ru.
+
+VIP TEMPLATE
+VIP TEMPLATE is an independent selectable theme and does not replace existing themes.
+
+CLEAN INSTALL (DESTRUCTIVE)
+Use sudo bash install.sh --clean-install only when intentionally reinstalling. Normal updates preserve .env and persistent data.
