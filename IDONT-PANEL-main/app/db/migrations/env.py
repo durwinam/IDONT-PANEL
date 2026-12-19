@@ -13,6 +13,49 @@ from app.db.base import Base
 from app.db.compiles_types import SqliteCompatibleBigInteger, WebAuthnBinary, WebAuthnChallenge, WebAuthnCredentialId
 from config import database_settings
 
+
+# --- Idempotent DDL guard -------------------------------------------------
+# MySQL/MariaDB cannot roll back DDL: if a migration stopped half-way (or the schema came from
+# an older PasarGuard/IDONT install), re-running it fails with "Duplicate column name" (1060)
+# or "table already exists" (1050). Skip objects that already exist instead of failing.
+try:
+    import sqlalchemy as _sa
+    from alembic.operations import Operations as _Ops
+
+    _orig_add_column, _orig_create_table, _orig_create_index = _Ops.add_column, _Ops.create_table, _Ops.create_index
+
+    def _inspector(ops):
+        return _sa.inspect(ops.get_bind())
+
+    def _add_column(self, table_name, column, *args, **kwargs):
+        try:
+            if column.name in {c["name"] for c in _inspector(self).get_columns(table_name, schema=kwargs.get("schema"))}:
+                return None
+        except Exception:  # noqa: BLE001 - never block a migration on the guard itself
+            pass
+        return _orig_add_column(self, table_name, column, *args, **kwargs)
+
+    def _create_table(self, table_name, *args, **kwargs):
+        try:
+            if _inspector(self).has_table(table_name, schema=kwargs.get("schema")):
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        return _orig_create_table(self, table_name, *args, **kwargs)
+
+    def _create_index(self, index_name, table_name, columns, *args, **kwargs):
+        try:
+            if index_name and index_name in {i["name"] for i in _inspector(self).get_indexes(table_name, schema=kwargs.get("schema"))}:
+                return None
+        except Exception:  # noqa: BLE001
+            pass
+        return _orig_create_index(self, index_name, table_name, columns, *args, **kwargs)
+
+    _Ops.add_column, _Ops.create_table, _Ops.create_index = _add_column, _create_table, _create_index
+except Exception:  # noqa: BLE001
+    pass
+# --------------------------------------------------------------------------
+
 # this is the Alembic Config object, which provides
 # access to the values within the .ini file in use.
 config = context.config

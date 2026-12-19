@@ -8,3 +8,4 @@
 - Fix: bulk delete confirmation dialog closed on first click (Radix AlertDialogAction) so nothing was deleted; now runs after the final confirmation. New 'IDONT Aurora' theme style (Settings > Theme > Style) with glass boxes and glowing charts; distinct icons for Finance sub-menu.
 - Default theme style is now IDONT Aurora for new/reset users (saved choices are kept).
 - Default subscription page (IDONT Classic / original) redesigned: glass cards, gradient header, usage bar, responsive app cards, polished QR popup, light/dark.
+- Migrations: idempotent DDL guard (skips existing columns/tables/indexes), fixes MySQL/MariaDB 'Duplicate column name created_by_admin_id' (1060) when installing over an existing PasarGuard database.
