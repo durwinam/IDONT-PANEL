@@ -1094,19 +1094,61 @@ class UserOperation(BaseOperation):
     async def bulk_remove_users(
         self, db: AsyncSession, bulk_users: BulkUsersSelection, admin: AdminDetails
     ) -> RemoveUsersResponse:
-        db_users = await self._get_validated_users_by_ids(db, bulk_users.ids, admin, scope_action="delete")
-        users = [await self.validate_user(db_user, include_subscription_url=False) for db_user in db_users]
+        # Tolerant selection: ids that are already gone (stale UI selection) are skipped
+        # instead of failing the whole batch with 404.
+        requested = list(bulk_users.ids)
+        deleted_names: list[str] = []
+        chunk_size = 500
+        for i in range(0, len(requested), chunk_size):
+            chunk = requested[i : i + chunk_size]
+            scope_admin_id = get_scope_admin_id(admin, "users", "delete")
+            db_users = await get_users(
+                db,
+                query=UserListQuery(
+                    ids=chunk,
+                    admin_ids=[scope_admin_id] if scope_admin_id is not None else None,
+                    limit=len(chunk),
+                ),
+                load_usage_logs=False,
+                load_lifetime_used_traffic=True,
+            )
+            if not db_users:
+                continue
+            users = [await self.validate_user(u, include_subscription_url=False) for u in db_users]
+            try:
+                await remove_users(db, db_users)
+            except Exception as exc:  # noqa: BLE001
+                await db.rollback()
+                logger.error(f"Bulk delete chunk failed ({exc}); retrying one by one")
+                for u, schema in zip(db_users, users):
+                    try:
+                        refreshed = await get_users(
+                            db, query=UserListQuery(ids=[u.id], limit=1), load_usage_logs=False
+                        )
+                        if not refreshed:
+                            continue
+                        await remove_users(db, refreshed)
+                        deleted_names.append(schema.username)
+                        try:
+                            await sync_remove_users(refreshed, await_dispatch=True)
+                        except Exception as sync_exc:  # noqa: BLE001
+                            logger.warning(f"Node sync after delete failed: {sync_exc}")
+                    except Exception as single_exc:  # noqa: BLE001
+                        await db.rollback()
+                        logger.error(f'Could not delete user "{schema.username}": {single_exc}')
+                continue
+            try:
+                await sync_remove_users(db_users, await_dispatch=True)
+            except Exception as sync_exc:  # noqa: BLE001
+                logger.warning(f"Node sync after bulk delete failed: {sync_exc}")
+            for user in users:
+                asyncio.create_task(notification.remove_user(user, admin))
+                logger.info(f'User "{user.username}" with id "{user.id}" deleted by admin "{admin.username}"')
+                deleted_names.append(user.username)
 
-        await remove_users(db, db_users)
-
-        # Dispatch one bounded Node update per configured batch instead of one RPC
-        # per selected user. This avoids request amplification during bulk deletes.
-        await sync_remove_users(db_users, await_dispatch=True)
-        for user in users:
-            asyncio.create_task(notification.remove_user(user, admin))
-            logger.info(f'User "{user.username}" with id "{user.id}" deleted by admin "{admin.username}"')
-
-        return RemoveUsersResponse(users=[user.username for user in users], count=len(users))
+        if requested and not deleted_names:
+            await self.raise_error(message="No selected user could be deleted", code=404)
+        return RemoveUsersResponse(users=deleted_names, count=len(deleted_names))
 
     async def _reset_user_data_usage(
         self,
