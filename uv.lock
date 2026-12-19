@@ -936,7 +936,7 @@ wheels = [
 
 [[package]]
 name = "idont-panel"
-version = "0.6.7"
+version = "0.9.1"
 source = { virtual = "." }
 dependencies = [
     { name = "aiocache" },
