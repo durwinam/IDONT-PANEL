@@ -416,7 +416,7 @@ async def test_cleanup_retention_job_deletes_old_usage_history(retention_db, mon
 
     deleted = await cleanup_retention_job.cleanup_retention_data(now=now)
 
-    assert deleted == {"node_user_usages": 1, "node_usages": 1, "node_outbound_usages": 1}
+    assert deleted == {"node_user_usages": 1, "node_usages": 1, "node_outbound_usages": 1, "node_inbound_usages": 0}
     for model in (NodeUserUsage, NodeUsage, NodeOutboundUsage):
         assert await retention_db.scalar(select(func.count()).select_from(model)) == 1
 

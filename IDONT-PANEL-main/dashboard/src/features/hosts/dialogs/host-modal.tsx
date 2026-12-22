@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Badge } from '@/components/ui/badge'
@@ -544,7 +545,7 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                                     const value = e.target.value
                                     field.onChange(value)
                                   }}
-                                  title="Enter a number (e.g., 100)"
+                                  title={i18n.t('hc.s57')}
                                 />
                               </FormControl>
                               <FormMessage />
@@ -907,7 +908,7 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
             {editingHost ? <Pencil className="h-5 w-5" /> : <ListTodo className="h-5 w-5" />}
             <span>{editingHost ? t('editHost.title') : t('hostsDialog.addHost')}</span>
           </DialogTitle>
-          <DialogDescription className="sr-only">Modify the host settings below</DialogDescription>
+          <DialogDescription className="sr-only">{i18n.t('hc.s35')}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(handleSubmit)} className="space-y-4">
@@ -1125,7 +1126,7 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                       <CustomVariablesPopover />
                     </div>
                     <FormControl>
-                      <Input placeholder="Remark (e.g. PasarGuard-Host)" isError={!!form.formState.errors.remark} {...field} />
+                      <Input placeholder={i18n.t('hc.s58')} isError={!!form.formState.errors.remark} {...field} />
                     </FormControl>
                     <FormMessage />
                   </FormItem>
@@ -1342,7 +1343,7 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                                   <CustomVariablesPopover />
                                 </div>
                                 <FormControl>
-                                  <Input placeholder="Path (e.g. /xray)" {...field} />
+                                  <Input placeholder={i18n.t('hc.s59')} {...field} />
                                 </FormControl>
                                 <FormMessage />
                               </FormItem>
@@ -1488,9 +1489,9 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                                     </SelectTrigger>
                                   </FormControl>
                                   <SelectContent>
-                                    <SelectItem value="none">None</SelectItem>
+                                    <SelectItem value="none">{i18n.t('hc.s29')}</SelectItem>
                                     <SelectItem value="tls">TLS</SelectItem>
-                                    <SelectItem value="inbound_default">Inbound's default</SelectItem>
+                                    <SelectItem value="inbound_default">{i18n.t('hc.s36')}</SelectItem>
                                   </SelectContent>
                                 </Select>
                                 <FormMessage />
@@ -2165,7 +2166,7 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                                       </FormControl>
                                       <SelectContent>
                                         <SelectItem value="__default">{t('hostsDialog.xhttp.defaultMode', { defaultValue: 'Inbound default' })}</SelectItem>
-                                        <SelectItem value="auto">Auto</SelectItem>
+                                        <SelectItem value="auto">{i18n.t('hc.s31')}</SelectItem>
                                         <SelectItem value="packet-up">Packet Up</SelectItem>
                                         <SelectItem value="stream-up">Stream Up</SelectItem>
                                         <SelectItem value="stream-one">Stream One</SelectItem>
@@ -2875,7 +2876,7 @@ const HostModal: React.FC<HostModalProps> = ({ isDialogOpen, onOpenChange, onSub
                                       </FormControl>
                                       <SelectContent>
                                         <SelectItem value="__default">{t('hostsDialog.tcp.defaultHeader', { defaultValue: 'Inbound default' })}</SelectItem>
-                                        <SelectItem value="none">None</SelectItem>
+                                        <SelectItem value="none">{i18n.t('hc.s29')}</SelectItem>
                                         <SelectItem value="http">HTTP</SelectItem>
                                       </SelectContent>
                                     </Select>

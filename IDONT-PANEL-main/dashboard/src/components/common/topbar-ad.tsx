@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useTheme } from '@/app/providers/theme-provider'
 import { Button } from '@/components/ui/button'
 import { getGradientByColorTheme } from '@/constants/ThemeGradients'
@@ -308,7 +309,7 @@ export default function TopbarAd() {
           'text-muted-foreground/70 hover:text-foreground',
           'touch-manipulation',
         )}
-        aria-label="Close ad"
+        aria-label={i18n.t('hc.s8')}
       >
         <X className="h-4 w-4" />
       </Button>

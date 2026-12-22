@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { CircleFadingArrowUp, Power, PowerOff, RefreshCcw, Trash2, WifiSync } from 'lucide-react'
@@ -826,7 +827,7 @@ export default function NodesList() {
                   <p className="text-muted-foreground mx-auto max-w-2xl">
                     {t('nodes.noNodesDescription')}{' '}
                     <a href="https://github.com/PasarGuard/node" target="_blank" rel="noopener noreferrer" className="text-primary font-medium underline-offset-4 hover:underline">
-                      Upstream PasarGuard Node source
+                      {i18n.t('hc.s67')}
                     </a>{' '}
                     {t('nodes.noNodesDescription2', { defaultValue: 'and connect it to the panel.' })}
                   </p>

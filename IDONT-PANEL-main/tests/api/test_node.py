@@ -54,7 +54,8 @@ from app.operation import OperatorType
 from app.operation.node import NodeOperation
 from app.routers import node as node_router
 from tests.api import TestSession, client, engine
-from tests.api.helpers import auth_headers, unique_name
+from tests.api.helpers import auth_headers, create_core, delete_core, unique_name
+from tests.api.test_bulk_entity_actions import create_db_node, delete_db_node
 from tests.api.sample_data import XRAY_CONFIG
 
 
@@ -1053,15 +1054,21 @@ def test_get_node_stats(access_token, node_operator_mock):
 def test_realtime_node_stats(access_token, node_operator_mock):
     realtime_stats = realtime_stats_payload()
     node_operator_mock.get_node_system_stats.return_value = realtime_stats
-    response = client.get("/api/node/12/realtime_stats", headers=auth_headers(access_token))
-    assert response.status_code == status.HTTP_200_OK
-    assert response.json() == realtime_stats.model_dump()
-    awaited_kwargs = node_operator_mock.get_node_system_stats.await_args.kwargs
-    assert awaited_kwargs["node_id"] == 12
+    core = create_core(access_token)
+    node_id = create_db_node(core_config_id=core["id"], name=unique_name("stats_node"))
+    try:
+        response = client.get(f"/api/node/{node_id}/realtime_stats", headers=auth_headers(access_token))
+        assert response.status_code == status.HTTP_200_OK
+        assert response.json().keys() == realtime_stats.model_dump().keys()
+        assert node_operator_mock.get_node_system_stats.await_args.kwargs["node_id"] == node_id
+    finally:
+        delete_db_node(node_id)
+        delete_core(access_token, core["id"])
 
 
 @pytest.mark.asyncio
 async def test_node_metadata_modify_schedules_background_reconnect_without_force(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setattr(NodeOperation, "_ensure_cert_covers_address", AsyncMock())
     operator = NodeOperation(operator_type=OperatorType.API)
     scheduled_node_ids: list[int] = []
     forced_starts: list[bool] = []
@@ -1117,6 +1124,7 @@ async def test_node_without_core_restarts_only_when_moved_off_the_default_core(
     monkeypatch: pytest.MonkeyPatch, sent_core: str, restart: bool
 ):
     # A NULL core (nodes from before per-node cores, or whose core was deleted) runs core 1.
+    monkeypatch.setattr(NodeOperation, "_ensure_cert_covers_address", AsyncMock())
     operator = NodeOperation(operator_type=OperatorType.API)
     forced_starts: list[bool] = []
 

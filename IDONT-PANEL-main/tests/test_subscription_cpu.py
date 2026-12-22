@@ -101,7 +101,7 @@ async def test_generate_subscription_returns_cached_payload(monkeypatch: pytest.
         AsyncMock(side_effect=AssertionError("cache hit should skip rebuild")),
     )
     key = config_cache.make_sub_config_key(user, "links", False, False)
-    config_cache.put_sub_config(key, "cached-links")
+    config_cache.put_sub_config((*key, getattr(getattr(user, "admin", None), "id", None), None), "cached-links")
     assert await generate_subscription(user, "links", False) == "cached-links"
 
 

@@ -1,7 +1,7 @@
 """Pre-migration validation — block migration if prerequisites fail."""
 
 from app.config import (
-    MARZBAN_DATA, PASARGUARD_DATA,
+    MARZBAN_DATA,
 )
 from app.panels import PANELS
 from app.services.db_credentials import validate_db_credentials

@@ -124,7 +124,6 @@ async def test_inbound_cumulative_samples_are_lossless_restart_safe_and_ignore_s
 ):
     node_id, _ = await _seed_outbound_nodes(session_factory)
     bucket = datetime(2026, 12, 6, 10, 0, tzinfo=UTC)
-    monkeypatch.setattr(record_usages, "get_dialect", AsyncMock(return_value="sqlite"))
     monkeypatch.setattr(record_usages, "_get_time_bucket", lambda now=None: bucket)
 
     first = datetime(2026, 12, 6, 10, 0, tzinfo=UTC)
@@ -186,7 +185,6 @@ async def test_inbound_quota_counts_actual_upload_plus_download_and_triggers_onc
         )
         await session.commit()
 
-    monkeypatch.setattr(record_usages, "get_dialect", AsyncMock(return_value="sqlite"))
     bucket = datetime(2026, 12, 6, 10, 0, tzinfo=UTC)
     monkeypatch.setattr(record_usages, "_get_time_bucket", lambda now=None: bucket)
     first = bucket
@@ -1762,7 +1760,7 @@ def test_fractional_inbound_coefficients_are_rounded_after_user_aggregation():
         response, {"half-a": 0.5, "half-b": 0.5}, default_coefficient=1.0
     )
     assert invalid == []
-    assert result == [{"uid": 909, "exact_value": "1.0"}]
+    assert result == [{"uid": 909, "exact_value": "1"}]
 
 
 def test_fractional_user_billing_carry_survives_multiple_collection_cycles():

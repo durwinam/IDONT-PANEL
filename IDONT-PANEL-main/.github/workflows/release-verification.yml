@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: "Release tag to verify (for example v0.9.2)"
+        description: "Release tag to verify (for example v0.9.8)"
         required: true
-        default: "v0.9.2"
+        default: "v0.9.8"
         type: string
 
 permissions:

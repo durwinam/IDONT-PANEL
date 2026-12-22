@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useMemo, useState } from 'react'
 import { Button } from '@/components/ui/button'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -86,7 +87,7 @@ export default function TimeSelector({ selectedTime, setSelectedTime, shortcuts 
           value={selectedTime}
           onValueChange={value => value && setSelectedTime(value)}
           className="h-full min-w-0 flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          aria-label="Traffic range shortcuts"
+          aria-label={i18n.t('hc.s1')}
         >
           {mobileQuickShortcuts.map(shortcut => (
             <ToggleGroupItem
@@ -137,7 +138,7 @@ export default function TimeSelector({ selectedTime, setSelectedTime, shortcuts 
           value={selectedTime}
           onValueChange={value => value && setSelectedTime(value)}
           className="h-full min-w-0 flex-nowrap gap-1 overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
-          aria-label="Traffic range shortcuts"
+          aria-label={i18n.t('hc.s1')}
         >
           {quickShortcuts.map(shortcut => (
             <ToggleGroupItem

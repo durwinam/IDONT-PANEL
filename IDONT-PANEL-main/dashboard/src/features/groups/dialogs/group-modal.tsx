@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Form, FormControl, FormField, FormItem, FormLabel, FormMessage } from '@/components/ui/form'
 import { Input } from '@/components/ui/input'
@@ -91,7 +92,7 @@ export default function GroupModal({ isDialogOpen, onOpenChange, form, editingGr
             {editingGroup ? <Pencil className="h-5 w-5" /> : <Group className="h-5 w-5" />}
             <span>{editingGroup ? t('editGroup', { defaultValue: 'Edit Group' }) : t('createGroup')}</span>
           </DialogTitle>
-          <DialogDescription className="sr-only">Modify the group settings below</DialogDescription>
+          <DialogDescription className="sr-only">{i18n.t('hc.s33')}</DialogDescription>
         </DialogHeader>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">

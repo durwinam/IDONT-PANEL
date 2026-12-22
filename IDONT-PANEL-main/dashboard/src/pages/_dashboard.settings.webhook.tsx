@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useForm, useFieldArray } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -194,7 +195,7 @@ export default function WebhookSettings() {
       <div className="flex min-h-[400px] items-center justify-center p-4 sm:py-6 lg:py-8">
         <div className="space-y-3 text-center">
           <div className="text-lg text-red-500">⚠️</div>
-          <p className="text-sm text-red-500">Error loading settings</p>
+          <p className="text-sm text-red-500">{i18n.t('hc.s168')}</p>
         </div>
       </div>
     )

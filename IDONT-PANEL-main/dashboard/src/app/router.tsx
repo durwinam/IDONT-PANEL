@@ -56,6 +56,7 @@ const UserTemplates = lazyWithChunkRecovery(() => import('../pages/_dashboard.te
 const ClientTemplates = lazyWithChunkRecovery(() => import('../pages/_dashboard.templates.client'))
 const SubscriptionTemplatesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.templates.subscription'))
 const MySuboperatorsPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.my-suboperators'))
+const ProxyTunnelPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.proxy-tunnel'))
 const MyMtprotoProxiesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.my-mtproto-proxies'))
 const Users = lazyWithChunkRecovery(() => import('../pages/_dashboard.users'))
 const Login = lazyWithChunkRecovery(() => import('../pages/login'))
@@ -358,6 +359,14 @@ export const router = createHashRouter([
         element: (
           <Suspense fallback={<LoadingSpinner />}>
             <MySuboperatorsPage />
+          </Suspense>
+        ),
+      },
+      {
+        path: '/proxy-tunnel',
+        element: (
+          <Suspense fallback={<LoadingSpinner />}>
+            <ProxyTunnelPage />
           </Suspense>
         ),
       },

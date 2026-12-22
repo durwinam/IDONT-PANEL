@@ -1,8 +1,10 @@
+import os
 from typing import Any
 
 from sqlalchemy import MetaData, event, text
 from sqlalchemy.ext.asyncio import AsyncAttrs, AsyncSession, async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, MappedAsDataclass
+from sqlalchemy.pool import NullPool
 
 from config import DatabaseSettings, database_settings
 
@@ -45,7 +47,14 @@ def database_pool_summary(settings: DatabaseSettings, process_count: int = 1) ->
     )
 
 
-engine = create_async_engine(database_settings.url, **build_engine_options(database_settings))
+_engine_options = build_engine_options(database_settings)
+if not database_settings.is_sqlite and os.getenv("TESTING") in ("1", "True", "true"):
+    # Tests run several event loops; pooled async connections cannot cross them
+    for key in ("pool_size", "max_overflow", "pool_recycle", "pool_timeout"):
+        _engine_options.pop(key)
+    _engine_options["poolclass"] = NullPool
+
+engine = create_async_engine(database_settings.url, **_engine_options)
 
 if database_settings.is_sqlite:
     # WAL mode lets readers proceed concurrently with the single writer, preventing

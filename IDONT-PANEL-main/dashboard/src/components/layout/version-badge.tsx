@@ -22,7 +22,7 @@ export function VersionBadge({ currentVersion, className }: VersionBadgeProps) {
     if (state === 'expanded' || isMobile) {
       return (
         <span className={cn('text-[10px] leading-tight font-semibold whitespace-nowrap text-amber-500 dark:text-amber-400', className)} title={label}>
-          v{currentVersion} · {label}
+          {label}
         </span>
       )
     }
@@ -30,7 +30,7 @@ export function VersionBadge({ currentVersion, className }: VersionBadgeProps) {
   }
 
   if (state === 'expanded' || isMobile) {
-    return <span className={cn('text-[10px] leading-none whitespace-nowrap text-muted-foreground opacity-70', className)}>v{currentVersion}</span>
+    return <span className={cn('text-[11px] font-medium leading-none whitespace-nowrap text-muted-foreground', className)}>{t('version.label', { defaultValue: 'Version' })} v{currentVersion}</span>
   }
 
   return <span className="h-1.5 w-1.5 rounded-full bg-primary/50" aria-label={`Installed IDONT PANEL version ${currentVersion}`} title={`IDONT PANEL v${currentVersion}`} />

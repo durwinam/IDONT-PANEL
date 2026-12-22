@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { DatePicker, type DatePickerAlign, type DatePickerSide } from '@/components/common/date-picker'
 import { DecimalInput } from '@/components/common/decimal-input'
 import GroupsSelector from '@/components/common/groups-selector'
@@ -1518,7 +1519,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                           field.onChange(newUsername)
                                           handleFieldChange('username', newUsername)
                                         }}
-                                        title="Generate username"
+                                        title={i18n.t('hc.s123')}
                                       >
                                         <RefreshCcw className="h-3 w-3" />
                                       </Button>
@@ -1596,7 +1597,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                         field.onChange(newUsername)
                                         handleFieldChange('username', newUsername)
                                       }}
-                                      title="Generate username"
+                                      title={i18n.t('hc.s123')}
                                     >
                                       <RefreshCcw className="h-3 w-3" />
                                     </Button>
@@ -1920,7 +1921,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                           form.trigger('proxy_settings.vmess.id')
                                           handleFieldChange('proxy_settings.vmess.id', newVal)
                                         }}
-                                        title="Generate UUID"
+                                        title={i18n.t('hc.s124')}
                                       >
                                         <RefreshCcw className="h-3 w-3" />
                                       </Button>
@@ -1965,7 +1966,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                           form.trigger('proxy_settings.vless.id')
                                           handleFieldChange('proxy_settings.vless.id', newVal)
                                         }}
-                                        title="Generate UUID"
+                                        title={i18n.t('hc.s124')}
                                       >
                                         <RefreshCcw className="h-3 w-3" />
                                       </Button>
@@ -2008,7 +2009,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                         form.trigger('proxy_settings.trojan.password')
                                         handleFieldChange('proxy_settings.trojan.password', newVal)
                                       }}
-                                      title="Generate password"
+                                      title={i18n.t('hc.s125')}
                                     >
                                       <RefreshCcw className="h-3 w-3" />
                                     </Button>
@@ -2050,7 +2051,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                         form.trigger('proxy_settings.shadowsocks.password')
                                         handleFieldChange('proxy_settings.shadowsocks.password', newVal)
                                       }}
-                                      title="Generate password"
+                                      title={i18n.t('hc.s125')}
                                     >
                                       <RefreshCcw className="h-3 w-3" />
                                     </Button>
@@ -2123,7 +2124,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                           form.trigger('proxy_settings.hysteria.auth')
                                           handleFieldChange('proxy_settings.hysteria.auth', newVal)
                                         }}
-                                        title="Generate auth"
+                                        title={i18n.t('hc.s126')}
                                       >
                                         <RefreshCcw className="h-3 w-3" />
                                       </Button>
@@ -2167,7 +2168,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                                         form.trigger('proxy_settings.masque.password')
                                         handleFieldChange('proxy_settings.masque.password', newVal)
                                       }}
-                                      title="Generate password"
+                                      title={i18n.t('hc.s125')}
                                     >
                                       <RefreshCcw className="h-3 w-3" />
                                     </Button>
