@@ -1,0 +1,5 @@
+IDONT PANEL 0.6.1
+Source: IDONT-PANEL-0_6_2-VIP-Graphite-Coral.zip
+Brand namespace: idontpanel
+Project rename: applied to safe installer/runtime/updater and Compose container names
+Legacy encryption marker and upstream in-container paths: retained for compatibility
