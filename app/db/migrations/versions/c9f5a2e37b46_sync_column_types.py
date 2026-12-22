@@ -35,19 +35,10 @@ def _alter_ids(old, new):
 
 
 def upgrade() -> None:
-    if op.get_bind().dialect.name in ("mysql", "mariadb"):
-        # Expression default: required by MySQL 8 for JSON columns
-        op.execute("ALTER TABLE users ALTER COLUMN mtproto_proxy_ids SET DEFAULT ('[]')")
     _alter_ids(sa.Integer(), sa.BigInteger())
-    # The column was added without its default on MySQL/MariaDB (expression default for JSON).
-    if op.get_bind().dialect.name in ("mysql", "mariadb"):
-        op.alter_column(
-            "users",
-            "mtproto_proxy_ids",
-            existing_type=sa.JSON(),
-            existing_nullable=False,
-            server_default=sa.text("('[]')"),
-        )
+    # JSON server-side defaults are not portable across MySQL/MariaDB variants.
+    # The SQLAlchemy model uses default_factory=list; existing rows are backfilled
+    # by the preceding migration, so no database-level default is needed.
     for table, column, old, new in COLUMNS:
         _alter(table, column, old, new)
 
