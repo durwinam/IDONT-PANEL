@@ -5,12 +5,14 @@ on:
             - "*"
         paths:
             - "**/*.py"
+            - ".github/workflows/ruff-check.yml"
 
     pull_request:
         branches:
             - "*"
         paths:
             - "**/*.py"
+            - ".github/workflows/ruff-check.yml"
 
 jobs:
     ruff:
