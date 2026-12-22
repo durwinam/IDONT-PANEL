@@ -131,13 +131,6 @@ def _include_object(obj, name, type_, reflected, compare_to) -> bool:
     return True
 
 
-def _include_object(obj, name, type_, reflected, compare_to) -> bool:
-    # MySQL/MariaDB cannot index the 8192-char URL, so this constraint is not created there
-    if type_ == "unique_constraint" and name == "uq_user_external_resource_url":
-        return context.get_context().dialect.name not in ("mysql", "mariadb")
-    return True
-
-
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
