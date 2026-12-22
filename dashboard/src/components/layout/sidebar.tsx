@@ -6,6 +6,7 @@ import { NavMain } from '@/components/layout/nav-main'
 import { NavSecondary } from '@/components/layout/nav-secondary'
 import { NavUser } from '@/components/layout/nav-user'
 import { SidebarTriggerWithBadge } from '@/components/layout/sidebar-trigger-with-badge'
+import { YaldaBadge } from '@/features/yalda/yalda'
 import { VersionBadge } from '@/components/layout/version-badge'
 import { Button } from '@/components/ui/button'
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, useSidebar } from '@/components/ui/sidebar'
@@ -167,7 +168,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { setOpenMobile, openMobile, state, isMobile, toggleSidebar } = useSidebar()
   const { resolvedTheme } = useTheme()
   const [showCollapseButton, setShowCollapseButton] = useState(false)
-  const displayVersion = canReadSystem && systemVersion ? `(v${systemVersion})` : ''
+  const displayVersion = canReadSystem && systemVersion ? `${t('version.label', { defaultValue: 'Version' })} v${systemVersion}` : ''
   const touchStartX = useRef<number | null>(null)
   const touchEndX = useRef<number | null>(null)
   const minSwipeDistance = 50
@@ -557,9 +558,10 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       />
                       <div className="flex min-w-0 flex-1 flex-col items-start overflow-hidden">
                         <span className={cn(isRTL ? 'text-right' : 'text-left', 'truncate text-sm leading-tight font-semibold')}>{t('pasarguard')}</span>
+                        <YaldaBadge />
                         {canReadSystem && (
                           <div className="flex min-w-0 flex-wrap items-center gap-0.75 leading-none">
-                            <span className="max-w-full truncate text-xs leading-none opacity-45">{displayVersion}</span>
+                            <span className="max-w-full truncate text-[11px] font-medium leading-none tracking-wide opacity-60">{displayVersion}</span>
                             <div className="max-w-full">
                               <TooltipProvider>
                                 <VersionBadge currentVersion={canReadSystem ? systemVersion : null} className="leading-none" />
@@ -608,7 +610,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       <span className={cn(isRTL ? 'text-right' : 'text-left', 'truncate text-sm leading-tight font-semibold')}>{t('pasarguard')}</span>
                       {canReadSystem && (
                         <div className="flex min-w-0 flex-wrap items-center gap-0.75 leading-none">
-                          <span className="max-w-full truncate text-xs leading-none opacity-45">{displayVersion}</span>
+                          <span className="max-w-full truncate text-[11px] font-medium leading-none tracking-wide opacity-60">{displayVersion}</span>
                           <div className="max-w-full">
                             <TooltipProvider>
                               <VersionBadge currentVersion={canReadSystem ? systemVersion : null} className="leading-none" />

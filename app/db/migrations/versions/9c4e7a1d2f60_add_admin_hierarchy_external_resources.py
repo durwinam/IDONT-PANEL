@@ -8,15 +8,52 @@ branch_labels = None
 depends_on = None
 
 
-def upgrade() -> None:
-    op.add_column("admins", sa.Column("created_by_admin_id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=True))
-    op.add_column("admins", sa.Column("suboperators_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))
-    op.add_column("admins", sa.Column("parent_blocked", sa.Boolean(), nullable=False, server_default=sa.false()))
-    op.add_column("admins", sa.Column("mtproto_operator_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))
-    op.add_column("admins", sa.Column("subscription_template_key", sa.String(64), nullable=True))
-    op.add_column("users", sa.Column("mtproto_proxy_ids", sa.JSON(), nullable=False, server_default=sa.text("'[]'")))
+def _has_column(inspector, table: str, column: str) -> bool:
+    return column in {c["name"] for c in inspector.get_columns(table)}
 
-    op.create_table(
+
+def _has_index(inspector, table: str, name: str) -> bool:
+    return name in {i["name"] for i in inspector.get_indexes(table)}
+
+
+def upgrade() -> None:
+    # MySQL/MariaDB DDL is not transactional: a failed earlier run may have left
+    # some columns/tables behind, so every step below is safe to re-run.
+    inspector = sa.inspect(op.get_bind())
+    tables = set(inspector.get_table_names())
+    if not _has_column(inspector, "admins", "created_by_admin_id"):
+        op.add_column("admins", sa.Column("created_by_admin_id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), nullable=True))
+    if not _has_column(inspector, "admins", "suboperators_enabled"):
+        op.add_column("admins", sa.Column("suboperators_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))
+    if not _has_column(inspector, "admins", "parent_blocked"):
+        op.add_column("admins", sa.Column("parent_blocked", sa.Boolean(), nullable=False, server_default=sa.false()))
+    if not _has_column(inspector, "admins", "mtproto_operator_enabled"):
+        op.add_column("admins", sa.Column("mtproto_operator_enabled", sa.Boolean(), nullable=False, server_default=sa.false()))
+    if not _has_column(inspector, "admins", "subscription_template_key"):
+        op.add_column("admins", sa.Column("subscription_template_key", sa.String(64), nullable=True))
+    dialect = op.get_bind().dialect.name
+    if _has_column(inspector, "users", "mtproto_proxy_ids"):
+        pass
+    elif dialect in ("mysql", "mariadb"):
+        # MySQL does not allow a literal DEFAULT on JSON columns (error 1101).
+        # Add the column as nullable, back-fill existing rows, then make it NOT NULL.
+        op.add_column("users", sa.Column("mtproto_proxy_ids", sa.JSON(), nullable=True))
+        op.execute("UPDATE users SET mtproto_proxy_ids = '[]'")
+        op.alter_column("users", "mtproto_proxy_ids", existing_type=sa.JSON(), nullable=False)
+    else:
+        op.add_column("users", sa.Column("mtproto_proxy_ids", sa.JSON(), nullable=False, server_default=sa.text("'[]'")))
+
+    # url is VARCHAR(8192): a UNIQUE index over it exceeds InnoDB's 3072-byte key
+    # limit on MySQL/MariaDB (error 1071), so the constraint is only created on
+    # engines that can hold it. Duplicate protection on MySQL is not enforced by the DB.
+    external_resource_constraints = []
+    if dialect not in ("mysql", "mariadb"):
+        external_resource_constraints.append(
+            sa.UniqueConstraint("user_id", "url", name="uq_user_external_resource_url")
+        )
+
+    if "user_external_resources" not in tables:
+        op.create_table(
         "user_external_resources",
         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), primary_key=True, autoincrement=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -31,12 +68,15 @@ def upgrade() -> None:
         sa.Column("expires_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_checked_at", sa.DateTime(timezone=True), nullable=True),
         sa.Column("last_error", sa.String(512), nullable=True),
-        sa.UniqueConstraint("user_id", "url", name="uq_user_external_resource_url"),
+        *external_resource_constraints,
     )
-    op.create_index("ix_user_external_resources_user_id", "user_external_resources", ["user_id"])
-    op.create_index("ix_user_external_resources_admin_id", "user_external_resources", ["admin_id"])
+    if not _has_index(sa.inspect(op.get_bind()), "user_external_resources", "ix_user_external_resources_user_id"):
+        op.create_index("ix_user_external_resources_user_id", "user_external_resources", ["user_id"])
+    if not _has_index(sa.inspect(op.get_bind()), "user_external_resources", "ix_user_external_resources_admin_id"):
+        op.create_index("ix_user_external_resources_admin_id", "user_external_resources", ["admin_id"])
 
-    op.create_table(
+    if "admin_mtproto_proxies" not in tables:
+        op.create_table(
         "admin_mtproto_proxies",
         sa.Column("id", sa.BigInteger().with_variant(sa.Integer(), "sqlite"), primary_key=True, autoincrement=True),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False),
@@ -52,8 +92,10 @@ def upgrade() -> None:
         sa.Column("expire_at", sa.DateTime(timezone=True), nullable=True),
         sa.UniqueConstraint("node_id", "node_proxy_id", name="uq_admin_mtproto_node_proxy"),
     )
-    op.create_index("ix_admin_mtproto_proxies_admin_id", "admin_mtproto_proxies", ["admin_id"])
-    op.create_index("ix_admin_mtproto_proxies_node_id", "admin_mtproto_proxies", ["node_id"])
+    if not _has_index(sa.inspect(op.get_bind()), "admin_mtproto_proxies", "ix_admin_mtproto_proxies_admin_id"):
+        op.create_index("ix_admin_mtproto_proxies_admin_id", "admin_mtproto_proxies", ["admin_id"])
+    if not _has_index(sa.inspect(op.get_bind()), "admin_mtproto_proxies", "ix_admin_mtproto_proxies_node_id"):
+        op.create_index("ix_admin_mtproto_proxies_node_id", "admin_mtproto_proxies", ["node_id"])
 
     # Preserve hierarchical quota accounting if this migration is applied to a
     # database that already contains sub-operator records from a staged rollout.

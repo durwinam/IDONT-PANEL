@@ -144,6 +144,8 @@ def _client_fingerprint(user_agent: str) -> tuple[str, str]:
 
 
 async def _record_successful_login(db: AsyncSession, admin_id: int, request: Request) -> None:
+    if admin_id is None:  # env (SUDO_USERNAME) admins have no database row
+        return
     device, browser = _client_fingerprint(request.headers.get("user-agent", ""))
     db.add(AdminLoginHistory(
         admin_id=admin_id,

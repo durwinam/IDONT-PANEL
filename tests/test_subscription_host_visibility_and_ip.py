@@ -37,8 +37,8 @@ def test_non_owner_hosts_default_visible_but_explicit_owner_unassignment_and_per
         3: SimpleNamespace(is_assigned=True, is_enabled=False, custom_remark=None, custom_priority=None),
     }
     visible = apply_admin_host_visibility(hosts, prefs, is_owner=False)
-    assert [host.id for host in visible] == [1, 4]
-    assert visible[0].remark == "Assigned"
+    assert [host.id for host in visible] == [4, 1]  # ordered by priority
+    assert visible[1].remark == "Assigned"
 
 
 def test_owner_can_hide_host_but_unassigned_new_host_remains_visible():

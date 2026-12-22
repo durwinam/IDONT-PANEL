@@ -6,10 +6,13 @@ from app.utils.logger import get_logger
 from config import cors_settings, server_settings
 
 from .gzip import PanelGZipMiddleware
+from .unhandled_errors import UnhandledErrorMiddleware
 from .request_logging import RequestProcessTimeLoggingMiddleware
 
 
 def setup_middleware(app: FastAPI):
+    # Innermost: errors are turned into JSON 500s that still receive CORS headers.
+    app.add_middleware(UnhandledErrorMiddleware)
     allowed_origins = cors_settings.allowed_origins
     # With a wildcard plus credentials, Starlette echoes every Origin back with Allow-Credentials.
     allow_credentials = "*" not in allowed_origins

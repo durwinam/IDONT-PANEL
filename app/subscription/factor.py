@@ -19,16 +19,32 @@ async def load_factors() -> dict[str, float]:
     now = time.monotonic()
     if now - _cache["at"] < _TTL:
         return _cache["inbounds"]
+    live = await live_inbound_tags()
     async with GetDB() as db:
         inbounds = {
             tag: float(value)
             for tag, value in (
                 await db.execute(select(InboundCoefficient.inbound_tag, InboundCoefficient.usage_coefficient))
             ).all()
-            if float(value) != 1.0
+            if float(value) != 1.0 and (live is None or tag in live)
         }
     _cache.update(at=now, inbounds=inbounds)
     return inbounds
+
+
+async def live_inbound_tags() -> set[str] | None:
+    """Tags of inbounds that currently exist in the loaded cores.
+
+    Returns None when they cannot be determined (cores not loaded yet), so that
+    real coefficients are never hidden by a transient empty state.
+    """
+    try:
+        from app.core.manager import core_manager
+
+        tags = set(await core_manager.get_inbounds())
+    except Exception:
+        return None
+    return tags or None
 
 
 def reset_factor_cache() -> None:

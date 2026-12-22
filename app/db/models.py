@@ -1328,6 +1328,16 @@ class UserExternalResource(Base, CreatedAtUTCMixin):
     last_error: Mapped[str | None] = mapped_column(String(512), default=None)
 
 
+class MTProtoTunnel(Base, CreatedAtUTCMixin):
+    """Iran-side IDONT Tunnel registered by the owner (parsed from its idont-tunnel:// link)."""
+    __tablename__ = "mtproto_tunnels"
+    name: Mapped[str] = mapped_column(String(128), nullable=False, unique=True)
+    host: Mapped[str] = mapped_column(String(253), nullable=False)
+    tunnel_port: Mapped[int] = mapped_column(nullable=False)
+    token: Mapped[str] = mapped_column(EncryptedString(512), nullable=False)
+    pubkey: Mapped[str] = mapped_column(String(128), nullable=False)
+
+
 class AdminMTProtoProxy(Base, CreatedAtUTCMixin):
     """Admin-owned MTProto proxy registry; node credentials are never exposed to operators."""
     __tablename__ = "admin_mtproto_proxies"
@@ -1346,3 +1356,10 @@ class AdminMTProtoProxy(Base, CreatedAtUTCMixin):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=text("true"), nullable=False)
     data_limit: Mapped[int | None] = mapped_column(BigInteger, default=None)
     expire_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
+    ad_tag: Mapped[str | None] = mapped_column(String(32), default=None)  # @MTProxybot sponsor tag (32 hex)
+    # Connection mode: direct (tunnel_id is None) or through an Iran-side tunnel.
+    tunnel_id: Mapped[int | None] = mapped_column(default=None)
+    forward_name: Mapped[str | None] = mapped_column(String(31), default=None)
+    forward_port: Mapped[int | None] = mapped_column(default=None)
+    direct_host: Mapped[str | None] = mapped_column(String(253), default=None)
+    direct_port: Mapped[int | None] = mapped_column(default=None)

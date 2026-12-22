@@ -13,6 +13,11 @@ on:
             - ".github/workflows/test-database-migrations.yml"
     workflow_dispatch:
 
+env:
+    SUDO_USERNAME: testadmin
+    SUDO_PASSWORD: testadmin
+    DEBUG: "1"
+
 jobs:
     test-sqlite:
         runs-on: ubuntu-latest

@@ -999,6 +999,13 @@ YAML
       [[ "$DATABASE_KIND" == mariadb ]] && db_image="mariadb:lts"
       local extra_mysql=""
       [[ "$DATABASE_KIND" == mysql ]] && extra_mysql=$'      - --mysqlx=OFF\n      - --innodb-buffer-pool-instances=1\n      - --skip-log-bin'
+      # The official mysql image has no healthcheck.sh (that script ships only with mariadb),
+      # so MySQL must be probed with mysqladmin over TCP. TCP also avoids a false "healthy"
+      # while the temporary init server (skip-networking) is running. "$$" is Compose escaping for "$".
+      local db_health_test='["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]'
+      if [[ "$DATABASE_KIND" == mysql ]]; then
+        db_health_test='["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h 127.0.0.1 -P 3306 -u root --silent"]'
+      fi
       cat > "$COMPOSE_FILE" <<YAML
 ${panel_service}
     depends_on:
@@ -1031,7 +1038,7 @@ ${extra_mysql}
     volumes:
       - ${DATA_DIR}/${db_service}:/var/lib/mysql
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ${db_health_test}
       start_period: 15s
       interval: 10s
       timeout: 5s

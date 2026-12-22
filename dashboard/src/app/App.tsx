@@ -6,6 +6,7 @@ import { RouterProvider } from 'react-router'
 import { Toaster } from '@/components/ui/sonner'
 import { SidebarProvider } from '@/components/ui/sidebar'
 import { VipExperience } from '@/components/vip/vip-experience'
+import { YaldaExperience } from '@/features/yalda/yalda'
 import '@/lib/dayjs'
 import { queryClient } from '@/utils/query-client'
 
@@ -13,6 +14,7 @@ export default function App() {
   return (
     <ThemeProvider defaultTheme="system" storageKey="theme">
       <VipExperience />
+      <YaldaExperience />
       <QueryClientProvider client={queryClient}>
         <SidebarProvider className="contents">
           <main>

@@ -190,6 +190,9 @@ TRANSIENT_CONNECT_PATTERNS = (
 
 # Stamp Marzban-shaped DBs (still have `proxies`) just before PasarGuard transforms
 # (gozargah_node → groups → migrate_to_groups → move/drop proxies).
+# Parent of the first IDONT-PANEL-only migration (1a9c7e4d2b60).
+_IDONT_BRIDGE_REVISIONS = ("0f8a6c2d9e41",)
+
 _MARZBAN_BRIDGE_REVISIONS = (
     "0b62f893092b",  # parent of c41c441de44c (gozargah-node)
     "2b231de97dc3",  # common shared Marzban revision
@@ -3225,6 +3228,43 @@ def _is_panel_migration_failure_context(output: str) -> bool:
     )
 
 
+def _conn_column_exists(db_type: str, conn: dict, table: str, column: str) -> bool:
+    """True if ``table.column`` exists on a live connection (False on any error)."""
+    host = conn.get("host") or "127.0.0.1"
+    port = int(migration_port(conn, db_type))
+    user = conn.get("user") or ("postgres" if db_type in ("postgresql", "timescaledb") else "root")
+    password = conn.get("password") or ""
+    database = conn.get("database") or "pasarguard"
+    try:
+        if db_type == "sqlite":
+            path = conn.get("sqlite_path") or str(PASARGUARD_DATA / "db.sqlite3")
+            db = sqlite3.connect(path)
+            try:
+                return column in {r[1] for r in db.execute(f"PRAGMA table_info({table})")}
+            finally:
+                db.close()
+        if db_type in ("postgresql", "timescaledb"):
+            import psycopg2
+
+            with psycopg2.connect(host=host, port=port, dbname=database, user=user, password=password) as pg:
+                with pg.cursor() as cur:
+                    cur.execute(
+                        "SELECT 1 FROM information_schema.columns WHERE table_schema='public' "
+                        "AND table_name=%s AND column_name=%s LIMIT 1", (table, column))
+                    return bool(cur.fetchone())
+        import pymysql
+
+        with pymysql.connect(host=host, port=port, user=user, password=password,
+                             database=database, charset="utf8mb4") as mysql:
+            with mysql.cursor() as cur:
+                cur.execute(
+                    "SELECT 1 FROM information_schema.columns WHERE table_schema=%s "
+                    "AND table_name=%s AND column_name=%s LIMIT 1", (database, table, column))
+                return bool(cur.fetchone())
+    except Exception:
+        return False
+
+
 def _conn_table_exists(db_type: str, conn: dict, table: str) -> bool:
     """Check whether a table exists on a live connection (staging-safe)."""
     host = conn.get("host") or "127.0.0.1"
@@ -3416,6 +3456,22 @@ async def heal_unknown_alembic_revision(
             f"stamping bridge {bridge} on staging (proxies→PasarGuard transforms)"
         )
         return write_alembic_version_on_conn(db_type, conn, bridge)
+
+    # A DB that already has IDONT columns is IDONT-shaped: stamp head, not the bridge.
+    if conn.get("_live_target_heal") is True and not _conn_column_exists(
+        db_type, conn, "users", "mtproto_proxy_ids"
+    ):
+        # Live IDONT-PANEL target restored from a newer/foreign upstream backup.
+        # Stamping head would SKIP IDONT-only migrations (mtproto_proxy_ids, node
+        # inbound tables, ...). Stamp the parent of the first IDONT-only migration
+        # instead; already-existing objects are healed by the duplicate-schema loop.
+        for bridge in _IDONT_BRIDGE_REVISIONS:
+            if await _revision_known_to_pasarguard(migrator, bridge):
+                migrator.job.log(
+                    f"Unknown alembic revision {label} on live target — "
+                    f"stamping IDONT bridge {bridge} so IDONT migrations still run"
+                )
+                return write_alembic_version_on_conn(db_type, conn, bridge)
 
     head = await get_alembic_head_revision(migrator)
     if head:
@@ -3645,6 +3701,7 @@ async def _run_alembic_upgrade_head_with_heal(
         else:
             attempt_timeout = _ALEMBIC_TIMEOUT_EMPTY_PG
 
+    _missing_healed = False
     heads = await get_alembic_head_revisions(migrator)
     upgrade_to = _alembic_upgrade_target(heads) if heads else "head"
     if len(heads) > 1:
@@ -3673,6 +3730,19 @@ async def _run_alembic_upgrade_head_with_heal(
         last_out = out or last_out
         if ok or (out and "already at head" in (out or "").lower()):
             return
+        if _is_missing_revision_error(out or "") and not _missing_healed:
+            _missing_healed = True
+            _mconn = dict(get_target_connection(migrator.params))
+            _mconn["_allow_live_alembic_heal"] = True
+            _mconn["_live_target_heal"] = True
+            migrator.job.log(
+                f"Alembic missing revision {_parse_missing_revision(out or '')} — healing live stamp..."
+            )
+            if await heal_unknown_alembic_revision(
+                migrator, target_db, _mconn,
+                missing_revision=_parse_missing_revision(out or ""),
+            ):
+                continue
         if _is_duplicate_schema_error(out or ""):
             migrator.job.log(
                 f"Alembic duplicate schema (attempt {attempt}/{attempts}) — healing..."
@@ -3785,10 +3855,15 @@ async def sync_alembic_for_startup(
             migrator.job.log(
                 f"Unknown alembic revision {current} on restored DB — healing stamp…"
             )
-            conn = get_target_connection(migrator.params)
-            await heal_unknown_alembic_revision(
+            conn = dict(get_target_connection(migrator.params))
+            conn["_allow_live_alembic_heal"] = True
+            conn["_live_target_heal"] = True
+            if not await heal_unknown_alembic_revision(
                 migrator, target_db, conn, missing_revision=current,
-            )
+            ):
+                migrator.job.log(
+                    f"WARNING: could not heal unknown alembic revision {current}"
+                )
 
     budget = (
         _ALEMBIC_TIMEOUT_DATA_FILLED if filled else _ALEMBIC_TIMEOUT_EMPTY_PG

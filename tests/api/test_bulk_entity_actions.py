@@ -248,6 +248,9 @@ def test_bulk_disable_enable_reset_update_and_reconnect_nodes(access_token, monk
     monkeypatch.setattr(node_router.node_operator, "_connect_bulk_impl", connect_bulk_impl)
     monkeypatch.setattr(node_router.node_operator, "_update_node_api_impl", update_node_api_impl)
 
+    from app.operation.node import NodeOperation
+
+    monkeypatch.setattr(NodeOperation, "_ensure_cert_covers_address", AsyncMock())
     core = create_core(access_token, name=unique_name("bulk_nodes_core"))
     node_id = create_db_node(core_config_id=core["id"], name=unique_name("bulk_node"))
     try:
@@ -256,7 +259,7 @@ def test_bulk_disable_enable_reset_update_and_reconnect_nodes(access_token, monk
             headers=auth_headers(access_token),
             json={"ids": [node_id]},
         )
-        assert response.status_code == status.HTTP_200_OK
+        assert response.status_code == status.HTTP_200_OK, response.text
         assert response.json()["count"] == 1
         node_response = client.get(f"/api/node/{node_id}", headers=auth_headers(access_token))
         assert node_response.status_code == status.HTTP_200_OK

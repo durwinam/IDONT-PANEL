@@ -4,6 +4,8 @@ from datetime import UTC, datetime
 import ipaddress
 import socket
 import time
+
+from app.node.mtproto_endpoint import effective_port
 from urllib.parse import quote, urlsplit, urlunsplit
 
 import aiohttp
@@ -164,7 +166,7 @@ async def subscription_additional_links(db, user) -> list[str]:
             if proxy.data_limit and proxy.data_limit <= 0:
                 continue
             secret = quote(proxy.secret, safe="")
-            result.append(f"https://t.me/proxy?server={quote(proxy.public_host, safe='')}&port={proxy.port}&secret={secret}")
+            result.append(f"https://t.me/proxy?server={quote(proxy.public_host, safe='')}&port={effective_port(proxy)}&secret={secret}")
     async with _cache_lock:
         _cache[key] = (now + _CACHE_TTL, result[:1500])
         if len(_cache) > 5000:

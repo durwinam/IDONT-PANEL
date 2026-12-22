@@ -1174,7 +1174,7 @@ def _process_users_stats_response(
         weighted_by_uid[uid] += Decimal(int(value)) * coefficient
 
     validated_params = [
-        {"uid": uid, "exact_value": str(value)}
+        {"uid": uid, "exact_value": format(value.normalize(), "f")}
         for uid, value in weighted_by_uid.items()
         if value > 0
     ]

@@ -258,7 +258,44 @@
       "resetUsage": "Reset usage",
       "copyLink": "Copy Telegram proxy link"
     },
-    "myMtprotoProxies": "My MT Proxies"
+    "myMtprotoProxies": "My MT Proxies",
+    "tunnel": {
+      "title": "Proxy tunnels",
+      "description": "Run the install command on your Iran server, then paste the tunnel link here. Proxies can then connect through the Iran address and forward port.",
+      "add": "Add tunnel",
+      "addHelp": "Paste the idont-tunnel:// link printed by the Iran server script. Keep it secret.",
+      "added": "Tunnel added.",
+      "deleted": "Tunnel deleted.",
+      "empty": "No tunnels yet.",
+      "proxies": "proxies",
+      "link": "Tunnel link",
+      "saved": "Connection updated.",
+      "connection": "Connection mode",
+      "connectionHelp": "Direct uses the Node address. Tunnel uses the Iran address and forward port; the Node dials the Iran server.",
+      "direct": "Direct",
+      "viaTunnel": "Via tunnel",
+      "noTunnels": "Add a tunnel first.",
+      "tunnel": "Tunnel",
+      "forwardPort": "Forward port (Iran)",
+      "forwardName": "Forward name (optional)",
+      "forwardNameHelp": "Must match the forward created on the Iran server (default: fwd-<port>).",
+      "sponsor": "Sponsor channel",
+      "sponsorHelp": "Show your channel on top of the chat list of people who connect. Never share the link the bot gives you; share only the link from this panel.",
+      "step1": "Open @MTProxybot and send:",
+      "step2": "When it asks for the address (host:port), send:",
+      "step3": "When it asks for the secret, send only the first 32 characters:",
+      "step4": "The bot replies with a 32-character tag. Paste it (or the whole reply) below, then send /myproxies in the bot, pick the proxy and press Set promotion.",
+      "tag": "Promotion tag (32 characters)",
+      "tagHelp": "Empty removes the tag. The Node must support promotion tags, otherwise saving fails and nothing changes.",
+      "tagSaved": "Sponsor tag saved.",
+      "search": "Search proxies...",
+      "filter": {
+        "all": "All",
+        "active": "Active",
+        "disabled": "Disabled",
+        "tunnel": "Tunnel"
+      }
+    }
   },
   "groups": "Groups",
   "documentation": "Documentation",
@@ -4518,7 +4555,8 @@
     "updateBannerMobile": "Update: {{latest}}",
     "updateCommandLabel": "Run this command in the server terminal:",
     "closeBanner": "Close update notification",
-    "needsUpdate": "Needs update"
+    "needsUpdate": "Needs update",
+    "label": "Version"
   },
   "smartConfirmation": {
     "finalTitle": "Final confirmation",
@@ -4717,5 +4755,8 @@
   "submitting": "Submitting...",
   "userTemplateModal": {
     "description": "Configure user template settings."
-  }
+  },
+  "add": "Add",
+  "days": "days",
+  "enabled": "Enabled"
 }

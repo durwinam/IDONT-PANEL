@@ -28,7 +28,15 @@ DB_DIRS = ("db_dump", "pg_dump")
 DATA_DIRS = ("pasarguard_data", "var/lib/pasarguard")
 # Destination-owned .env settings: never overwritten by the source backup (migrator 1.5.17-1.5.19).
 KEEP_DEST_PREFIX = ("DB_", "POSTGRES_", "MYSQL_", "MARIADB_", "TIMESCALE", "IDONTPANEL_", "IDONT_")
-KEEP_DEST_KEYS = {"SQLALCHEMY_DATABASE_URL", "UVICORN_HOST", "UVICORN_PORT"}
+KEEP_DEST_KEYS = {"SQLALCHEMY_DATABASE_URL"}
+# The panel address always follows the backup: when the backup does not set one
+# of these, the destination value is dropped instead of being carried over.
+ADDRESS_KEYS = {
+    "UVICORN_PORT", "UVICORN_UDS", "UVICORN_ROOT_PATH", "DASHBOARD_PATH",
+    "UVICORN_SSL_CERTFILE", "UVICORN_SSL_KEYFILE", "UVICORN_SSL_CA_TYPE",
+    "SUBSCRIPTION_PATH", "XRAY_SUBSCRIPTION_PATH", "SUBSCRIPTION_URL_PREFIX",
+    "XRAY_SUBSCRIPTION_URL_PREFIX", "IDONTPANEL_SUBSCRIPTION_PORT",
+}
 COMPOSE_NAMES = {"docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml"}
 
 
@@ -59,6 +67,37 @@ def detect_layout(names):
     return None
 
 
+MIGRATIONS_DIR = os.path.join(os.path.dirname(__file__), "..", "..", "db", "migrations", "versions")
+
+
+def _known_revisions():
+    revs = set()
+    for name in os.listdir(MIGRATIONS_DIR):
+        if name.endswith(".py"):
+            with open(os.path.join(MIGRATIONS_DIR, name), encoding="utf-8", errors="replace") as f:
+                m = re.search(r"(?m)^revision[^=\n]*=\s*[\"'](\w+)", f.read())
+            if m:
+                revs.add(m.group(1))
+    return revs
+
+
+def _dump_revision(zf, names):
+    """Alembic revision stored in a MySQL or PostgreSQL SQL dump, or None."""
+    for member in ("db_backup.sql",) + tuple(f"{d}/db-001.sql" for d in DB_DIRS):
+        if member not in names:
+            continue
+        in_copy = False
+        with zf.open(member) as f:
+            for line in f:
+                if in_copy:
+                    return line.decode(errors="replace").strip()
+                if line.startswith(b"INSERT INTO `alembic_version`"):
+                    m = re.search(rb"\('(\w+)'\)", line)
+                    return m.group(1).decode() if m else None
+                in_copy = line.startswith(b"COPY public.alembic_version ")
+    return None
+
+
 def validate_archive(path):
     """Cheap, safe pre-checks. Returns the layout name or raises ValueError."""
     if not zipfile.is_zipfile(path):
@@ -74,6 +113,21 @@ def validate_archive(path):
         layout = detect_layout(names)
         if not layout:
             raise ValueError("Not an ITP-Backup / ITP-Migrator panel archive")
+        rev = _dump_revision(zf, set(names))
+        if rev and rev not in _known_revisions():
+            # Loading it here would leave a database the panel cannot start on.
+            raise ValueError(
+                f"This backup comes from another panel (database revision {rev}), for example PasarGuard. "
+                "Import it with ITP-Migrator instead. Nothing was changed."
+            )
+        has_db = "manifest.json" in names or any(
+            n == "db_backup.sql"
+            or n in tuple(f"{d}/db-001.sql" for d in DB_DIRS)
+            or (n.startswith(tuple(d + "/" for d in DATA_DIRS)) and n.endswith((".sqlite3", ".sqlite", ".db")))
+            for n in names
+        )
+        if not has_db:
+            raise ValueError("The backup contains no database. Nothing was changed.")
         return layout
 
 
@@ -113,15 +167,25 @@ def _merge_env(src_bytes, dest_env, dest_text):
     for raw in src_bytes.decode(errors="replace").splitlines():
         m = re.match(r"^\s*([A-Za-z_][A-Za-z0-9_]*)\s*=", raw)
         k = m.group(1) if m else None
-        if k and k in dest_env and (k in KEEP_DEST_KEYS or k.startswith(KEEP_DEST_PREFIX)):
+        if k and k in dest_env and k not in ADDRESS_KEYS and (k in KEEP_DEST_KEYS or k.startswith(KEEP_DEST_PREFIX)):
             raw = _dest_line(dest_text, k) or raw
         if k:
             seen.add(k)
         lines.append(raw)
-    extra = [_dest_line(dest_text, k) for k in dest_env if k not in seen]
+    extra = [_dest_line(dest_text, k) for k in dest_env if k not in seen and k not in ADDRESS_KEYS]
     extra = [x for x in extra if x]
     if extra:
         lines += ["", "# kept from the destination installation"] + extra
+    # The panel always listens on every interface. Without TLS it would fall
+    # back to localhost unless insecure HTTP is explicitly allowed.
+    lines = [x for x in lines if not re.match(r"^\s*UVICORN_HOST\s*=", x)] + ['UVICORN_HOST="0.0.0.0"']
+    has_tls = all(
+        any(re.match(r"^\s*" + k + r"\s*=\s*[\"']?[^\s\"']", x) for x in lines)
+        for k in ("UVICORN_SSL_CERTFILE", "UVICORN_SSL_KEYFILE")
+    )
+    if not has_tls:
+        lines = [x for x in lines if not re.match(r"^\s*PASARGUARD_ALLOW_INSECURE_HTTP\s*=", x)]
+        lines.append("PASARGUARD_ALLOW_INSECURE_HTTP=true")
     return ("\n".join(lines) + "\n").encode()
 
 
@@ -200,6 +264,8 @@ def _restore_db(app_dir, data_dir, tmp_root, zf, names):
         rc, _, e = psql(db["name"], file=main_sql + ".clean")
         if ts:
             psql(db["name"], "SELECT timescaledb_post_restore()")
+        if rc != 0:
+            raise RuntimeError(f"PostgreSQL restore failed: {e.strip()[-300:]}")
         errs = e.count("ERROR")
         return "PostgreSQL restored" + (f" ({errs} non-fatal errors)" if errs else "")
 
@@ -281,10 +347,18 @@ def restore_migrator(archive, app_dir, data_dir):
             msg = _restore_db(app_dir, data_dir, tmp_root, zf, names)
         set_status("running", f"{msg}. Restarting the panel ...")
         if compose_base():
-            compose(app_dir, "up", "-d", "--force-recreate", timeout=900)
-        set_status("done", f"{msg}. Panel restarted.")
+            rc, _, e = compose(app_dir, "up", "-d", "--force-recreate", timeout=900)
+            if rc != 0:
+                raise RuntimeError(f"{msg}, but the panel restart failed: {e.strip()[-250:]}")
+            set_status("done", f"{msg}. Panel restarted.")
+        else:
+            # Inside the panel container there is no docker CLI.
+            set_status("done", f"{msg}. Now run on the server: cd /opt/idontpanel && docker compose up -d --force-recreate")
     except Exception as exc:
         set_status("failed", str(exc)[:400])
+        if compose_base():
+            with contextlib.suppress(Exception):
+                compose(app_dir, "up", "-d")  # do not leave the panel stopped
     finally:
         shutil.rmtree(tmp_root, ignore_errors=True)
 

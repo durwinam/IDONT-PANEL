@@ -22,7 +22,7 @@ from app.db.crud.admin import (
 )
 from app.db.crud.bulk import activate_all_disabled_users, disable_all_active_users
 from app.db.crud.user import get_admin_users_for_node_sync, get_users, remove_users
-from app.db.models import Admin, AdminRole, AdminStatus, Group
+from app.db.models import Admin, AdminRole, AdminStatus
 from app.models.admin import (
     AdminCreate,
     AdminDetails,

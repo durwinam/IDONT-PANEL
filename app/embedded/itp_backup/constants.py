@@ -95,7 +95,7 @@ DEFAULTS = {
     # also back up a local node (/opt/pg-node + /var/lib/pg-node) as pg_node_opt/ + pg_node_data/
     # migrator layout: top-level files/dirs of the panel dir to archive (the rest is source code / leftovers)
     "app_include": [".env", "docker-compose.yml", "docker-compose.yaml", "compose.yml", "compose.yaml",
-                    "docker-compose.override.yml", "docker-compose.override.yaml"],
+                    "docker-compose.override.yml", "docker-compose.override.yaml", "caddy"],
     "include_node": True,
     "node_app_dir": "",
     "node_data_dir": "",

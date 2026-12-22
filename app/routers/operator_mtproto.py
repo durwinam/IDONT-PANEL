@@ -11,9 +11,10 @@ from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.db import AsyncSession, get_db
-from app.db.models import Admin, AdminAuditLog, AdminMTProtoProxy, CoreConfig, Node, NodeStatus, Settings
+from app.db.models import Admin, AdminAuditLog, AdminMTProtoProxy, MTProtoTunnel, Node, NodeStatus, Settings
 from app.models.admin import AdminDetails
 from app.node.mtproto import mtproto_request
+from app.node.mtproto_endpoint import effective_port
 from app.subscription.external_resources import invalidate_admin_subscription_links, invalidate_all_subscription_links
 from .authentication import get_current
 
@@ -34,6 +35,31 @@ class OperatorMTProtoLimits(BaseModel):
     quota: str | None = Field(default=None, max_length=32)
     expires: str | None = Field(default=None, max_length=64)
     quota_reset: str | None = Field(default=None, pattern="^(none|monthly)$")
+
+
+class OperatorMTProtoAdTag(BaseModel):
+    ad_tag: str | None = Field(default=None, max_length=4096)
+
+
+_AD_TAG_RE = re.compile(r"(?<![0-9a-fA-F])[0-9a-fA-F]{32}(?![0-9a-fA-F])")
+
+
+def _clean_ad_tag(value: str | None) -> str | None:
+    """Accept a bare tag or the whole @MTProxybot reply; empty clears the tag."""
+    text = (value or "").strip()
+    if not text:
+        return None
+    found = _AD_TAG_RE.findall(text)
+    if len(set(t.lower() for t in found)) != 1:
+        raise HTTPException(status_code=422, detail="Ad tag must contain exactly one 32-character hex tag")
+    return found[0].lower()
+
+
+class OperatorMTProtoConnection(BaseModel):
+    mode: str = Field(pattern="^(direct|tunnel)$")
+    tunnel_id: int | None = None
+    forward_port: int | None = Field(default=None, ge=1, le=65535)
+    forward_name: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,30}$")
 
 
 class OperatorMTProtoEnabled(BaseModel):
@@ -125,9 +151,10 @@ async def list_my_mtproto_proxies(db: AsyncSession = Depends(get_db), admin: Adm
     async def build(row):
         item = {
             "id": row.id, "name": row.name, "node_id": row.node_id,
-            "public_host": row.public_host, "port": row.port, "secret": row.secret,
+            "public_host": row.public_host, "port": effective_port(row), "node_port": row.port,
+            "connection": "tunnel" if row.tunnel_id else "direct", "forward_name": row.forward_name, "secret": row.secret,
             "enabled": row.enabled, "data_limit": row.data_limit, "expire_at": row.expire_at,
-            "used_bytes": 0, "connections": 0,
+            "ad_tag": row.ad_tag, "used_bytes": 0, "connections": 0,
         }
         node = nodes.get(row.node_id)
         if node is None or row.node_id in dead_nodes:
@@ -225,7 +252,7 @@ async def create_my_mtproto_proxy(
         await db.commit()
         await db.refresh(row)
         invalidate_all_subscription_links() if admin.is_owner else invalidate_admin_subscription_links(admin.id)
-        return {"id": row.id, "name": row.name, "public_host": row.public_host, "port": row.port, "secret": row.secret, "enabled": row.enabled, "node_id": row.node_id}
+        return {"id": row.id, "name": row.name, "public_host": row.public_host, "port": row.port, "secret": row.secret, "enabled": row.enabled, "node_id": row.node_id, "ad_tag": row.ad_tag}
     except Exception:
         await db.rollback()
         try:
@@ -248,6 +275,8 @@ async def update_mtproto_public_address(
         raise HTTPException(status_code=403, detail="Only the Owner can change an MTProto public address")
     public_host = _validate_public_address(str(payload.get("public_address", "")))
     row = await _get_owned_proxy(db, proxy_id, admin)
+    if row.tunnel_id:
+        raise HTTPException(status_code=409, detail="This proxy uses a tunnel; switch it to direct before changing the address")
     node = await db.get(Node, row.node_id)
     if node is None:
         raise HTTPException(status_code=409, detail="Proxy Node no longer exists")
@@ -272,7 +301,7 @@ async def update_mtproto_public_address(
     ))
     await db.commit()
     invalidate_all_subscription_links()
-    query = urlencode({"server": row.public_host, "port": row.port, "secret": row.secret})
+    query = urlencode({"server": row.public_host, "port": effective_port(row), "secret": row.secret})
     return {
         "id": row.id,
         "public_address": row.public_host,
@@ -305,6 +334,117 @@ async def update_my_mtproto_proxy_limits(proxy_id: int, payload: OperatorMTProto
     await db.commit()
     invalidate_all_subscription_links() if admin.is_owner else invalidate_admin_subscription_links(row.admin_id)
     return {"id": row.id, "name": row.name, "data_limit": row.data_limit, "expire_at": row.expire_at}
+
+
+@router.put("/{proxy_id}/ad-tag")
+async def set_my_mtproto_proxy_ad_tag(
+    proxy_id: int,
+    payload: OperatorMTProtoAdTag,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: AdminDetails = Depends(get_current),
+):
+    """Set or clear the sponsor channel tag. It is saved only after the Node accepted it."""
+    await _check_access(admin)
+    tag = _clean_ad_tag(payload.ad_tag)
+    row = await _get_owned_proxy(db, proxy_id, admin)
+    node = await db.get(Node, row.node_id)
+    if node is None:
+        raise HTTPException(status_code=409, detail="Proxy Node no longer exists")
+    if tag is not None:
+        try:
+            caps = await mtproto_request(node, "GET", "/mtproto/capabilities")
+        except Exception:
+            caps = None
+        if not (isinstance(caps, dict) and caps.get("ad_tag")):
+            raise HTTPException(status_code=501, detail="This Node's MTProto engine does not support sponsor tags yet")
+    inbound = await mtproto_request(node, "GET", f"/mtproto/inbounds/{row.node_proxy_id}")
+    if not inbound:
+        raise HTTPException(status_code=409, detail="MTProto inbound is missing on Node")
+    try:
+        await mtproto_request(node, "PUT", f"/mtproto/inbounds/{row.node_proxy_id}", {
+            "name": row.name,
+            "listen_host": inbound.get("listen_host") or "0.0.0.0",
+            "public_host": inbound.get("public_host") or row.public_host,
+            "port": row.port,
+            "domain": inbound.get("domain") or row.public_host,
+            "enabled": bool(inbound.get("enabled", row.enabled)),
+            "ad_tag": tag,
+        })
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail="Node did not accept the ad tag; it was not saved") from exc
+    old = row.ad_tag
+    row.ad_tag = tag
+    db.add(AdminAuditLog(
+        admin_id=admin.id, admin_username=admin.username, action="mtproto.ad_tag.update",
+        resource_type="mtproto_proxy", resource_id=str(row.id),
+        details={"had_tag": bool(old), "has_tag": bool(tag)},
+        ip_address=(request.client.host if request.client else "Unknown"), success=True,
+    ))
+    await db.commit()
+    return {"id": row.id, "ad_tag": row.ad_tag}
+
+
+@router.put("/{proxy_id}/connection")
+async def set_my_mtproto_proxy_connection(
+    proxy_id: int,
+    payload: OperatorMTProtoConnection,
+    request: Request,
+    db: AsyncSession = Depends(get_db),
+    admin: AdminDetails = Depends(get_current),
+):
+    """Switch a proxy between direct and Iran-tunnel. The Node must accept the change before it is saved."""
+    if not admin.is_owner:
+        raise HTTPException(status_code=403, detail="Only the Owner can change how a proxy connects")
+    row = await _get_owned_proxy(db, proxy_id, admin)
+    node = await db.get(Node, row.node_id)
+    if node is None:
+        raise HTTPException(status_code=409, detail="Proxy Node no longer exists")
+    path = f"/mtproto/tunnels/{row.node_proxy_id}"
+    if payload.mode == "tunnel":
+        if not payload.tunnel_id or not payload.forward_port:
+            raise HTTPException(status_code=422, detail="tunnel_id and forward_port are required")
+        tunnel = await db.get(MTProtoTunnel, payload.tunnel_id)
+        if tunnel is None:
+            raise HTTPException(status_code=404, detail="Tunnel not found")
+        if payload.forward_port == tunnel.tunnel_port:
+            raise HTTPException(status_code=422, detail="Forward port must differ from the tunnel port")
+        taken = await db.scalar(select(AdminMTProtoProxy.id).where(
+            AdminMTProtoProxy.tunnel_id == tunnel.id, AdminMTProtoProxy.forward_port == payload.forward_port,
+            AdminMTProtoProxy.id != row.id))
+        if taken:
+            raise HTTPException(status_code=409, detail="Forward port is already used by another proxy")
+        name = payload.forward_name or f"fwd-{payload.forward_port}"
+        try:
+            await mtproto_request(node, "PUT", path, {
+                "remote_addr": f"{tunnel.host}:{tunnel.tunnel_port}", "token": tunnel.token, "pubkey": tunnel.pubkey,
+                "service": name, "local_addr": f"127.0.0.1:{row.port}",
+            })
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail="Node did not accept the tunnel; nothing was changed") from exc
+        if not row.tunnel_id:
+            row.direct_host, row.direct_port = row.public_host, row.port
+        row.tunnel_id, row.forward_port, row.forward_name, row.public_host = tunnel.id, payload.forward_port, name, tunnel.host
+        action = "mtproto.connection.tunnel"
+    else:
+        if row.tunnel_id:
+            try:
+                await mtproto_request(node, "DELETE", path)
+            except Exception as exc:
+                raise HTTPException(status_code=502, detail="Node did not remove the tunnel; nothing was changed") from exc
+            row.public_host = row.direct_host or row.public_host
+            row.tunnel_id = row.forward_port = row.forward_name = row.direct_host = row.direct_port = None
+        action = "mtproto.connection.direct"
+    db.add(AdminAuditLog(
+        admin_id=admin.id, admin_username=admin.username, action=action,
+        resource_type="mtproto_proxy", resource_id=str(row.id), details={"tunnel_id": row.tunnel_id, "forward_port": row.forward_port},
+        ip_address=(request.client.host if request.client else "Unknown"), success=True,
+    ))
+    await db.commit()
+    invalidate_all_subscription_links()
+    query = urlencode({"server": row.public_host, "port": effective_port(row), "secret": row.secret})
+    return {"id": row.id, "connection": "tunnel" if row.tunnel_id else "direct", "public_host": row.public_host,
+            "port": effective_port(row), "tg_uri": f"tg://proxy?{query}", "telegram_url": f"https://t.me/proxy?{query}"}
 
 
 @router.put("/{proxy_id}/enabled")
@@ -344,6 +484,11 @@ async def delete_my_mtproto_proxy(proxy_id: int, db: AsyncSession = Depends(get_
     row = await _get_owned_proxy(db, proxy_id, admin)
     node = await db.get(Node, row.node_id)
     if node is not None:
+        if row.tunnel_id:  # stop the rathole client too (best effort)
+            try:
+                await mtproto_request(node, "DELETE", f"/mtproto/tunnels/{row.node_proxy_id}")
+            except Exception:
+                pass
         await mtproto_request(node, "DELETE", f"/mtproto/inbounds/{row.node_proxy_id}")
     admin_id = row.admin_id
     await db.delete(row)

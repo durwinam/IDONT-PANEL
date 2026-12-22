@@ -105,6 +105,8 @@ def restore_database(app_dir, data_dir, man, tmp_root, zf):
         else:
             psql("postgres", f'CREATE DATABASE "{name}"')   # ignored if it already exists
             rc, _, e = psql(name, stdin_gz=dump)
+        if rc != 0:
+            raise RuntimeError(f"PostgreSQL restore failed: {e.strip()[-300:]}")
         errs = e.count("ERROR")
         (warn if errs else ok)("PostgreSQL restored" + (f" ({errs} non-fatal errors)" if errs else ""))
         return
