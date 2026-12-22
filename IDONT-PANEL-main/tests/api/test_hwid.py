@@ -13,11 +13,38 @@ from tests.api import DATABASE_URL, IS_SQLITE, TestSession, client
 from tests.api.helpers import (
     auth_headers,
     create_admin,
-    create_user,
+    create_core,
+    create_group,
+    create_hosts_for_inbounds,
+    create_user as _create_user,
+    delete_core,
     delete_admin,
+    delete_group,
     delete_user,
     unique_name,
 )
+
+
+_GROUP_IDS: list[int] = []
+
+
+@pytest.fixture(autouse=True)
+def usable_hosts(access_token):
+    """Subscriptions need at least one active host, otherwise the API answers 409."""
+    core = create_core(access_token)
+    hosts = create_hosts_for_inbounds(access_token)
+    group = create_group(access_token)
+    _GROUP_IDS[:] = [group["id"]]
+    yield
+    delete_group(access_token, group["id"])
+    for host in hosts:
+        client.delete(f"/api/host/{host['id']}", headers=auth_headers(access_token))
+    delete_core(access_token, core["id"])
+
+
+def create_user(access_token, **kwargs):
+    kwargs.setdefault("group_ids", _GROUP_IDS)
+    return _create_user(access_token, **kwargs)
 
 
 async def _set_user_hwid_limit(user_id: int, hwid_limit: int | None) -> None:

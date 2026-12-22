@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Plus, RefreshCcw, Send, Trash2, Activity, Pencil, X } from 'lucide-react'
@@ -64,7 +65,7 @@ export default function NodeMTProtoDialog({
   const createProxy = async () => {
     const parsedPort = Number(port)
     if (!name.trim() || !domain.trim() || !Number.isInteger(parsedPort) || parsedPort < 1 || parsedPort > 65535) {
-      toast.error('Enter a name, valid fronting domain and port')
+      toast.error(i18n.t('hc.s72'))
       return
     }
     setSaving(true)
@@ -84,7 +85,7 @@ export default function NodeMTProtoDialog({
       await queryClient.invalidateQueries({ queryKey })
       toast.success(editingId ? 'MTProto service updated' : 'MTProto service created on Node')
       if (saved.tg_url) {
-        try { await navigator.clipboard.writeText(saved.tg_url); toast.success('Telegram proxy link copied') } catch { /* clipboard permission is optional */ }
+        try { await navigator.clipboard.writeText(saved.tg_url); toast.success(i18n.t('hc.s73')) } catch { /* clipboard permission is optional */ }
       }
       setEditingId(null)
       setEditingEnabled(true)
@@ -150,7 +151,7 @@ export default function NodeMTProtoDialog({
     try {
       await $fetch(`/api/node/${nodeId}/mtproto/proxies/${proxy.id}`, { method: 'DELETE' })
       await queryClient.invalidateQueries({ queryKey })
-      toast.success('MTProto proxy removed')
+      toast.success(i18n.t('hc.s74'))
     } catch (error: any) {
       toast.error(error?.data?.detail || error?.message || m('Failed to delete MTProto proxy'))
     } finally {
@@ -160,8 +161,8 @@ export default function NodeMTProtoDialog({
 
   const copy = async (value?: string) => {
     if (!value) return
-    try { await navigator.clipboard.writeText(value); toast.success('Copied to clipboard') }
-    catch { toast.error('Clipboard access is unavailable') }
+    try { await navigator.clipboard.writeText(value); toast.success(i18n.t('hc.s75')) }
+    catch { toast.error(i18n.t('hc.s76')) }
   }
 
   return (
@@ -202,7 +203,7 @@ export default function NodeMTProtoDialog({
                       <Button type="button" size="icon" variant="ghost" className="text-destructive" disabled={busyId === proxy.id} onClick={() => deleteProxy(proxy)} aria-label={`Delete ${proxy.name}`}><Trash2 className="h-4 w-4" /></Button>
                     </div>
                   </div>
-                  {proxy.tg_url && <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2"><a className="min-w-0 flex-1 break-all text-xs text-primary underline" href={proxy.tg_url}>{proxy.tg_url}</a><Button type="button" size="icon" variant="ghost" onClick={() => copy(proxy.tg_url)} aria-label="Copy Telegram link"><Copy className="h-4 w-4" /></Button></div>}
+                  {proxy.tg_url && <div className="flex flex-wrap items-center gap-2 rounded-md bg-muted p-2"><a className="min-w-0 flex-1 break-all text-xs text-primary underline" href={proxy.tg_url}>{proxy.tg_url}</a><Button type="button" size="icon" variant="ghost" onClick={() => copy(proxy.tg_url)} aria-label={i18n.t('hc.s71')}><Copy className="h-4 w-4" /></Button></div>}
                   {proxy.tg_url && <div className="w-fit rounded-md bg-white p-1.5"><QRCodeSVG value={proxy.tg_url} size={110} /></div>}
                   {proxy.secret && <div className="break-all font-mono text-[11px] text-muted-foreground">Secret: {proxy.secret}</div>}
                 </div>

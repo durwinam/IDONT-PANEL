@@ -28,7 +28,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select, text
 
 from app.db import AsyncSession, get_db
-from app.db.models import Admin, AdminAuditLog, AdminHostPreference, ProxyHost, User, InboundCoefficient
+from app.db.models import Node, Admin, AdminAuditLog, AdminHostPreference, ProxyHost, User, InboundCoefficient
 from app.models.admin import AdminDetails
 from app.subscription.factor import format_factor, load_factors, reset_factor_cache
 from app.routers.authentication import get_current, require_owner, require_permission
@@ -133,6 +133,35 @@ async def detailed_system_health(
         checks["process"] = {"status": "unknown"}
     checks["api"] = {"status": "ok"}
     return {"checked_at": datetime.now(UTC).isoformat(), "checks": checks}
+
+
+@router.get("/system/nodes-health")
+async def live_nodes_health(
+    db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(require_permission("system", "read"))
+):
+    """Live reachability of every Node (TCP to its service port) combined with its reported core state."""
+    rows = (await db.execute(select(Node.id, Node.name, Node.address, Node.port, Node.status, Node.message).order_by(Node.id))).all()
+    limit = asyncio.Semaphore(20)
+
+    async def probe(row) -> dict[str, Any]:
+        state = getattr(row.status, "value", row.status)
+        item = {"id": row.id, "name": row.name, "status": state, "latency_ms": None,
+                "health": state, "message": (row.message or "")[:200]}
+        if state in ("disabled", "limited"):
+            return item
+        async with limit:
+            started = time.perf_counter()
+            try:
+                _, writer = await asyncio.wait_for(asyncio.open_connection(row.address, row.port), timeout=3.0)
+            except Exception as exc:
+                item.update(health="down", message=item["message"] or type(exc).__name__)
+                return item
+            item["latency_ms"] = round((time.perf_counter() - started) * 1000)
+            writer.close()
+        item["health"] = {"connected": "healthy", "connecting": "connecting"}.get(state, "core_error")
+        return item
+
+    return {"checked_at": datetime.now(UTC).isoformat(), "nodes": await asyncio.gather(*(probe(row) for row in rows))}
 
 
 async def _diagnostic_worker_probe(client: Any, action: str = "health_check") -> dict[str, Any]:

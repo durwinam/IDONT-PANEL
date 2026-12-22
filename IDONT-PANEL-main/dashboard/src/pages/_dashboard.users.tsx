@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import PageHeader from '@/components/layout/page-header'
 import { Separator } from '@/components/ui/separator'
 import { type UseEditFormValues, type UseFormValues, getDefaultUserForm } from '@/features/users/forms/user-form'
@@ -48,7 +49,7 @@ const Users = () => {
               const selected = window.prompt('Admin ID to filter (leave empty for all users):')
               if (selected === null) return
               if (selected.trim() && !/^\\d+$/.test(selected.trim())) {
-                toast.error('Admin ID must be numeric')
+                toast.error(i18n.t('hc.s182'))
                 return
               }
               try {
@@ -66,7 +67,7 @@ const Users = () => {
                 toast.error(error?.data?.detail || error?.message || 'CSV export failed')
               }
             }}>
-              <Download className="mr-2 h-4 w-4" />Export CSV
+              <Download className="mr-2 h-4 w-4" />{i18n.t('hc.s181')}
             </Button>
           </div>
         )}

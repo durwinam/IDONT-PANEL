@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useEffect, useState, useCallback, useMemo } from 'react'
 import { Area, AreaChart, Bar, BarChart, CartesianGrid, XAxis, YAxis, TooltipProps } from 'recharts'
 import { DateRange } from 'react-day-picker'
@@ -293,7 +294,7 @@ export function CostumeBarChart({ nodeId }: CostumeBarChartProps) {
                 <PeriodSelector value={periodOverride} onValueChange={setPeriodOverride} allowedPeriods={allowedPeriods} className="min-w-0 flex-1 sm:w-[7rem] sm:flex-none" />
                 <button
                   type="button"
-                  aria-label="Custom Range"
+                  aria-label={i18n.t('hc.s0')}
                   className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border ${showCustomRange ? 'bg-muted' : ''}`}
                   onClick={() => {
                     const next = !showCustomRange

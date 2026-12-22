@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import type { SubscriptionSettingsForm } from './subscription-settings-schema'
 import { configFormatOptions } from '@/features/subscriptions/components/config-format-options'
 import { SubscriptionRuleAdvancedSheet } from '@/features/subscriptions/components/subscription-rule-advanced-sheet'
@@ -118,7 +119,7 @@ export function SortableSubscriptionRule({ index, onRemove, form, id }: Sortable
               {...listeners}
             >
               <GripVertical className="h-5 w-5 sm:h-5 sm:w-5" />
-              <span className="sr-only">Drag to reorder</span>
+              <span className="sr-only">{i18n.t('hc.s7')}</span>
             </button>
 
             <div className="grid min-w-0 flex-1 grid-cols-1 gap-1.5 sm:grid-cols-[minmax(0,1fr)_13.5rem] sm:items-start sm:gap-2">

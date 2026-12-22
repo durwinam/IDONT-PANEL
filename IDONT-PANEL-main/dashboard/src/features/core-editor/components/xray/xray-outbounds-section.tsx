@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { AlertDialog, AlertDialogAction, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
@@ -1802,7 +1803,7 @@ function OutboundStreamSettingsAccordion({ ob, obStreamSettings, form, patchOutb
                   if (security === 'none') {
                     return (
                       <SelectItem key={security} value="none">
-                        None
+                        {i18n.t('hc.s29')}
                       </SelectItem>
                     )
                   }
@@ -1860,7 +1861,7 @@ function OutboundStreamSettingsAccordion({ ob, obStreamSettings, form, patchOutb
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent dir="ltr">
-                    <SelectItem value="__none">Auto</SelectItem>
+                    <SelectItem value="__none">{i18n.t('hc.s31')}</SelectItem>
                     {FINGERPRINTS.map(fp => (
                       <SelectItem key={fp} value={fp}>
                         {fp}
@@ -2016,7 +2017,7 @@ function OutboundStreamSettingsAccordion({ ob, obStreamSettings, form, patchOutb
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent dir="ltr">
-                    <SelectItem value="__none">Auto</SelectItem>
+                    <SelectItem value="__none">{i18n.t('hc.s31')}</SelectItem>
                     {FINGERPRINTS.map(fp => (
                       <SelectItem key={fp} value={fp}>
                         {fp}
@@ -2048,7 +2049,7 @@ function OutboundStreamSettingsAccordion({ ob, obStreamSettings, form, patchOutb
                   key={String(realitySettings?.shortId ?? '')}
                   dir="ltr"
                   className="h-10 w-full min-w-0 text-xs"
-                  placeholder="Hex string (0–8 bytes)"
+                  placeholder={i18n.t('hc.s32')}
                   defaultValue={typeof realitySettings?.shortId === 'string' ? realitySettings.shortId : ''}
                   onBlur={e => patchReality({ shortId: e.target.value || undefined })}
                 />

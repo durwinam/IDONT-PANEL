@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useEffect, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { toast } from 'sonner'
@@ -26,22 +27,22 @@ export default function MTProtoPublicDefaults({ nodes }: { nodes: Array<{ id: nu
       await fetcher(URL, { method: 'PUT', body: { default_public_address: def, node_overrides: over } })
       await qc.invalidateQueries({ queryKey: ['mtproto-public-defaults'] })
       toast.success('Saved')
-    } catch { toast.error('Could not save public address settings') } finally { setSaving(false) }
+    } catch { toast.error(i18n.t('hc.s64')) } finally { setSaving(false) }
   }
 
   return (
     <Card>
       <CardHeader className="pb-3">
-        <CardTitle className="text-base">MTProto public address</CardTitle>
-        <CardDescription>Default domain/IP for representatives. A per-Node value overrides it. Representatives cannot change it.</CardDescription>
+        <CardTitle className="text-base">{i18n.t('hc.s60')}</CardTitle>
+        <CardDescription>{i18n.t('hc.s61')}</CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
-        <div className="space-y-1"><Label>Default address</Label><Input dir="ltr" value={def} placeholder="proxy.example.com" onChange={e => setDef(e.target.value)} /></div>
+        <div className="space-y-1"><Label>{i18n.t('hc.s62')}</Label><Input dir="ltr" value={def} placeholder="proxy.example.com" onChange={e => setDef(e.target.value)} /></div>
         {nodes.map(node => (
           <div key={node.id} className="space-y-1"><Label>{node.name} (override)</Label>
             <Input dir="ltr" value={over[String(node.id)] ?? ''} placeholder="(use default)" onChange={e => setOver(prev => ({ ...prev, [String(node.id)]: e.target.value }))} /></div>
         ))}
-        <Button size="sm" disabled={saving} onClick={save}>Save</Button>
+        <Button size="sm" disabled={saving} onClick={save}>{i18n.t('hc.s63')}</Button>
       </CardContent>
     </Card>
   )

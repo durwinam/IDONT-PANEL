@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Copy, Plus, Power, RefreshCcw, RotateCcw, Save, Trash2, Zap } from 'lucide-react'
@@ -65,11 +66,11 @@ export default function NodeMTProtoSimple({ nodeId }: { nodeId: number }) {
 
   const create = async () => {
     const port = Number(f.port)
-    if (!f.name.trim() || !f.publicHost.trim() || !f.domain.trim() || !Number.isInteger(port) || port < 1 || port > 65535) return toast.error('Enter name, public host, fronting domain and a valid port')
+    if (!f.name.trim() || !f.publicHost.trim() || !f.domain.trim() || !Number.isInteger(port) || port < 1 || port > 65535) return toast.error(i18n.t('hc.s93'))
     setBusy(true)
     try {
       const p = await $fetch<Proxy>(`${base}/simple-proxies`, { method: 'POST', body: { name: f.name.trim(), listen_host: f.host.trim(), public_host: f.publicHost.trim(), port, domain: f.domain.trim(), quota: toQuota(f.qn, f.qu) || null, expires: f.expires || null, quota_reset: f.reset, enabled: true } })
-      toast.success('Proxy created and started')
+      toast.success(i18n.t('hc.s94'))
       if (p.client?.tg_url) { try { await navigator.clipboard.writeText(p.client.tg_url) } catch { /* optional */ } }
       setF(s => ({ ...s, name: `Telegram Proxy ${data.length + 2}`, port: String(port + 1) }))
       await refresh()
@@ -86,18 +87,18 @@ export default function NodeMTProtoSimple({ nodeId }: { nodeId: number }) {
     const e = edit[p.id]; if (!e) return
     try {
       await $fetch(`${base}/simple-proxies/${p.id}/limits`, { method: 'PUT', body: { name: e.name || undefined, quota: toQuota(e.qn, e.qu), expires: e.expires, quota_reset: e.reset } })
-      toast.success('Limits saved'); setEdit(v => { const c = { ...v }; delete c[p.id]; return c }); await refresh()
+      toast.success(i18n.t('hc.s95')); setEdit(v => { const c = { ...v }; delete c[p.id]; return c }); await refresh()
     } catch (x) { err(x, m('Could not save limits')) }
   }
   const resetUsage = async (p: Proxy) => {
     if (!p.client || !confirm('Reset used traffic for this proxy?')) return
-    try { await $fetch(`${base}/inbounds/${p.id}/clients/${p.client.id}/reset-quota`, { method: 'POST', body: {} }); toast.success('Usage reset'); await refresh() } catch (x) { err(x, m('Could not reset usage')) }
+    try { await $fetch(`${base}/inbounds/${p.id}/clients/${p.client.id}/reset-quota`, { method: 'POST', body: {} }); toast.success(i18n.t('hc.s96')); await refresh() } catch (x) { err(x, m('Could not reset usage')) }
   }
   const remove = async (p: Proxy) => {
     if (!confirm(m('Delete proxy “{name}”?',{name:p.name}))) return
-    try { await $fetch(`${base}/inbounds/${p.id}`, { method: 'DELETE' }); toast.success('Proxy deleted'); await refresh() } catch (x) { err(x, m('Could not delete proxy')) }
+    try { await $fetch(`${base}/inbounds/${p.id}`, { method: 'DELETE' }); toast.success(i18n.t('hc.s97')); await refresh() } catch (x) { err(x, m('Could not delete proxy')) }
   }
-  const copy = async (v: string) => { try { await navigator.clipboard.writeText(v); toast.success('Copied') } catch { toast.error('Clipboard unavailable') } }
+  const copy = async (v: string) => { try { await navigator.clipboard.writeText(v); toast.success('Copied') } catch { toast.error(i18n.t('hc.s88')) } }
   const startEdit = (p: Proxy) => { const q = parseQuota(p.client?.quota); setEdit(v => ({ ...v, [p.id]: { name: p.name, qn: q.n, qu: q.u, expires: p.client?.expires?.slice(0, 10) || '', reset: p.client?.quota_reset || 'none' } })) }
 
   const sel = 'h-9 rounded-md border bg-background px-2 text-sm'

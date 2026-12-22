@@ -50,10 +50,8 @@ async def test_node_update_leaves_reconnection_to_health_job(monkeypatch):
 
     operation = NodeOperation(OperatorType.SYSTEM)
     assert await operation._update_node_api_local(db, 7) == {"detail": "node updated successfully"}
-    update_status.assert_awaited_once_with(
-        db, db_node, NodeStatus.connecting, message="", xray_version="", node_version=""
-    )
-    node.set_health.assert_awaited_once_with(Health.NOT_CONNECTED)
+    update_status.assert_not_awaited()
+    node.set_health.assert_not_awaited()
 
 
 @pytest.mark.asyncio

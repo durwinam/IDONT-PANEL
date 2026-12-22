@@ -1,7 +1,7 @@
 services:
   pasarguard:
     container_name: idontpanel
-    image: ${IDONTPANEL_IMAGE:-idont/panel:0.9.2}
+    image: ${IDONTPANEL_IMAGE:-idont/panel:0.9.8}
     pull_policy: missing
     build:
       context: .

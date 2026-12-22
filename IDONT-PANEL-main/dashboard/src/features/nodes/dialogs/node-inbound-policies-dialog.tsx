@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useEffect, useMemo, useState } from 'react'
 import { RotateCcw, Save, ShieldCheck } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -102,7 +103,7 @@ export default function NodeInboundPoliciesDialog({
         return
       }
       if (item.coefficient.trim() === '' || !Number.isFinite(Number(item.coefficient)) || Number(item.coefficient) < 0 || Number(item.coefficient) > 1000) {
-        toast.error('Usage coefficient must be between 0 and 1000')
+        toast.error(i18n.t('hc.s69'))
         return
       }
     }

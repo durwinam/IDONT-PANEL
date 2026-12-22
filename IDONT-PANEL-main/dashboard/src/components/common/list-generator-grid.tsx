@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import React, { useMemo } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -185,7 +186,7 @@ export function ListGeneratorGrid<T>({
             )
           })}
       </div>
-      {shouldShowEmptyState && (emptyState ?? <div className="bg-background text-muted-foreground rounded-md border px-3 py-6 text-center text-sm">No results.</div>)}
+      {shouldShowEmptyState && (emptyState ?? <div className="bg-background text-muted-foreground rounded-md border px-3 py-6 text-center text-sm">{i18n.t('hc.s6')}</div>)}
     </div>
   )
 }

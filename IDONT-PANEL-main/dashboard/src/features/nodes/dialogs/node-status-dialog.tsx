@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Activity, CheckCircle2, Clock3, Cpu, MemoryStick, Network, RefreshCw, Server, XCircle } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
@@ -57,21 +58,21 @@ export default function NodeStatusDialog({ node, open, onOpenChange }: { node: N
             <Badge variant={data ? 'default' : 'destructive'}>{data ? 'Online' : stats.isLoading ? 'Checking' : 'Unavailable'}</Badge>
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5"/>Last successful check</div><div className="text-sm font-semibold">{data?.last_seen_at ? new Date(data.last_seen_at).toLocaleString() : (lastSuccessAt ? new Date(lastSuccessAt).toLocaleTimeString() : '—')}</div></div>
-            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5"/>Connected for</div><div className="text-sm font-semibold">{formatDuration(data?.connection_duration_seconds ?? undefined)}</div></div>
-            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5"/>Node uptime</div><div className="text-sm font-semibold">{formatDuration(data?.uptime)}</div></div>
+            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5"/>{i18n.t('hc.s98')}</div><div className="text-sm font-semibold">{data?.last_seen_at ? new Date(data.last_seen_at).toLocaleString() : (lastSuccessAt ? new Date(lastSuccessAt).toLocaleTimeString() : '—')}</div></div>
+            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Activity className="h-3.5 w-3.5"/>{i18n.t('hc.s99')}</div><div className="text-sm font-semibold">{formatDuration(data?.connection_duration_seconds ?? undefined)}</div></div>
+            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Clock3 className="h-3.5 w-3.5"/>{i18n.t('hc.s100')}</div><div className="text-sm font-semibold">{formatDuration(data?.uptime)}</div></div>
             <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Network className="h-3.5 w-3.5"/>Panel ↔ Node latency</div><div className="text-sm font-semibold">{data?.last_latency_ms != null ? `${data.last_latency_ms} ms` : latencyMs == null ? '—' : `${latencyMs} ms`}</div></div>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Cpu className="h-3.5 w-3.5"/>CPU</div><div className="text-xl font-semibold">{data ? `${data.cpu_usage.toFixed(1)}%` : '—'}</div><div className="text-xs text-muted-foreground">{data?.cpu_cores ?? '—'} cores</div></div>
             <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><MemoryStick className="h-3.5 w-3.5"/>RAM</div><div className="text-xl font-semibold">{data ? `${(data.mem_used / Math.max(data.mem_total, 1) * 100).toFixed(1)}%` : '—'}</div><div className="text-xs text-muted-foreground">{formatBytes(data?.mem_used)} / {formatBytes(data?.mem_total)}</div></div>
-            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Network className="h-3.5 w-3.5"/>Inbound rate</div><div className="text-sm font-semibold">{formatBytes(data?.incoming_bandwidth_speed)}/s</div></div>
-            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Network className="h-3.5 w-3.5"/>Outbound rate</div><div className="text-sm font-semibold">{formatBytes(data?.outgoing_bandwidth_speed)}/s</div></div>
+            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Network className="h-3.5 w-3.5"/>{i18n.t('hc.s101')}</div><div className="text-sm font-semibold">{formatBytes(data?.incoming_bandwidth_speed)}/s</div></div>
+            <div className="rounded-lg border p-3"><div className="mb-1 flex items-center gap-2 text-xs text-muted-foreground"><Network className="h-3.5 w-3.5"/>{i18n.t('hc.s102')}</div><div className="text-sm font-semibold">{formatBytes(data?.outgoing_bandwidth_speed)}/s</div></div>
           </div>
           <div className="space-y-2">
-            <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">Diagnostics</h3><Button size="sm" variant="outline" onClick={() => stats.refetch()} disabled={stats.isFetching}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${stats.isFetching ? 'animate-spin' : ''}`}/>Refresh</Button></div>
+            <div className="flex items-center justify-between"><h3 className="text-sm font-semibold">{i18n.t('hc.s103')}</h3><Button size="sm" variant="outline" onClick={() => stats.refetch()} disabled={stats.isFetching}><RefreshCw className={`mr-2 h-3.5 w-3.5 ${stats.isFetching ? 'animate-spin' : ''}`}/>{i18n.t('hc.s104')}</Button></div>
             {checks.map(check => <div key={check.label} className="flex items-center gap-2 rounded-md border p-2.5"><span>{check.ok ? <CheckCircle2 className="h-4 w-4 text-emerald-500"/> : stats.isLoading ? <Skeleton className="h-4 w-4 rounded-full"/> : <XCircle className="h-4 w-4 text-destructive"/>}</span><div className="min-w-0 flex-1"><div className="text-sm font-medium">{check.label}</div><div className="truncate text-xs text-muted-foreground">{check.detail}</div></div></div>)}
-            <p className="text-xs text-muted-foreground">Disk, DNS, WireGuard, MTProto and NATS checks are not yet exposed by this Node API; they are not reported as passing here.</p>
+            <p className="text-xs text-muted-foreground">{i18n.t('hc.s105')}</p>
           </div>
           {node.message && <div className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-xs">{node.message}</div>}
         </div>

@@ -8,7 +8,7 @@ Create Date: 2024-07-25 11:15:51.776880
 
 from alembic import op
 import sqlalchemy as sa
-from sqlalchemy.sql import func
+from sqlalchemy.sql import func, case, text
 from sqlalchemy import text
 
 # revision identifiers, used by Alembic.

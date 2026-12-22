@@ -1,3 +1,4 @@
+import itertools
 import importlib
 from datetime import UTC, datetime, timedelta
 from types import SimpleNamespace
@@ -241,7 +242,7 @@ async def test_rollup_stops_at_the_time_limit_and_resumes(rollup_db, monkeypatch
 
     runs = 0
     while True:
-        results = await rollup_usage_history(rollup_db, settings, NOW, max_seconds=5)
+        results = await rollup_usage_history(rollup_db, settings, NOW, max_seconds=10)
         runs += 1
         assert await _totals(rollup_db) == before
         if not any(result.budget_reached for result in results.values()):
@@ -322,7 +323,7 @@ async def test_cleanup_job_runs_rollup_after_retention(rollup_db, monkeypatch):
 async def test_rollup_skips_tables_once_the_time_is_used_up(rollup_db, monkeypatch):
     """No timestamp scan starts after the deadline."""
     await _seed_day(rollup_db, OLD_DAY)
-    monkeypatch.setattr(usage_rollup, "time", SimpleNamespace(monotonic=iter([0, 5, 5, 5]).__next__))
+    monkeypatch.setattr(usage_rollup, "time", SimpleNamespace(monotonic=itertools.chain([0], itertools.repeat(5)).__next__))
     execute = AsyncMock(wraps=rollup_db.execute)
     monkeypatch.setattr(rollup_db, "execute", execute)
 

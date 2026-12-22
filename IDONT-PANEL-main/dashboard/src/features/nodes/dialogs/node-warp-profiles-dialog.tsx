@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { Activity, Plus, RefreshCcw, Shield, Trash2 } from 'lucide-react'
@@ -63,12 +64,12 @@ export default function NodeWarpProfilesDialog({
     try {
       outbound = JSON.parse(outboundJson)
     } catch {
-      toast.error('Outbound JSON is not valid')
+      toast.error(i18n.t('hc.s118'))
       return
     }
     const selectedTags = inboundTags.split(',').map(value => value.trim()).filter(Boolean)
     if (new Set(selectedTags).size !== selectedTags.length) {
-      toast.error('Inbound tags must be unique')
+      toast.error(i18n.t('hc.s119'))
       return
     }
     setSaving(true)
@@ -79,7 +80,7 @@ export default function NodeWarpProfilesDialog({
       })
       await queryClient.invalidateQueries({ queryKey })
       await queryClient.invalidateQueries({ queryKey: ['/api/nodes'] })
-      toast.success('WARP profile saved and Node sync requested')
+      toast.success(i18n.t('hc.s120'))
       setTag(`warp-profile-${data.length + 2}`)
       setInboundTags('')
     } catch (error: any) {
@@ -111,7 +112,7 @@ export default function NodeWarpProfilesDialog({
       await $fetch(`/api/node/${nodeId}/warp/profiles/${profile.id}`, { method: 'DELETE' })
       await queryClient.invalidateQueries({ queryKey })
       await queryClient.invalidateQueries({ queryKey: ['/api/nodes'] })
-      toast.success('WARP profile deleted')
+      toast.success(i18n.t('hc.s121'))
     } catch (error: any) {
       toast.error(error?.data?.detail?.message || error?.data?.detail || error?.message || 'Failed to delete WARP profile')
     } finally {
@@ -125,18 +126,18 @@ export default function NodeWarpProfilesDialog({
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2"><Shield className="h-5 w-5" />WARP profiles · {nodeName}</DialogTitle>
           <DialogDescription>
-            Each profile is applied only to this Node. Provide a valid Xray WireGuard outbound and select the inbound tags that should use it. Private keys are stored in the Panel database and are never shown in the profile list.
+            {i18n.t('hc.s106')}
           </DialogDescription>
         </DialogHeader>
 
         <div className="space-y-3">
           <div className="flex items-center justify-between">
-            <h3 className="text-sm font-semibold">Existing profiles</h3>
-            <Button type="button" size="sm" variant="outline" onClick={() => refetch()}><RefreshCcw className="mr-2 h-4 w-4" />Refresh</Button>
+            <h3 className="text-sm font-semibold">{i18n.t('hc.s107')}</h3>
+            <Button type="button" size="sm" variant="outline" onClick={() => refetch()}><RefreshCcw className="mr-2 h-4 w-4" />{i18n.t('hc.s104')}</Button>
           </div>
-          {isLoading ? <p className="py-5 text-center text-sm text-muted-foreground">Loading profiles…</p> : isError ? (
-            <div className="flex items-center justify-between rounded-lg border p-3 text-sm"><span>Could not load profiles</span><Button size="sm" variant="outline" onClick={() => refetch()}>Retry</Button></div>
-          ) : data.length === 0 ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">No WARP profiles configured for this Node.</p> : (
+          {isLoading ? <p className="py-5 text-center text-sm text-muted-foreground">{i18n.t('hc.s108')}</p> : isError ? (
+            <div className="flex items-center justify-between rounded-lg border p-3 text-sm"><span>{i18n.t('hc.s109')}</span><Button size="sm" variant="outline" onClick={() => refetch()}>{i18n.t('hc.s110')}</Button></div>
+          ) : data.length === 0 ? <p className="rounded-lg border border-dashed p-5 text-center text-sm text-muted-foreground">{i18n.t('hc.s111')}</p> : (
             <div className="space-y-2">
               {data.map(profile => (
                 <div key={profile.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border p-3">
@@ -156,16 +157,16 @@ export default function NodeWarpProfilesDialog({
         </div>
 
         <div className="space-y-3 border-t pt-4">
-          <h3 className="flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" />Add profile</h3>
+          <h3 className="flex items-center gap-2 text-sm font-semibold"><Plus className="h-4 w-4" />{i18n.t('hc.s112')}</h3>
           <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1"><label className="text-xs text-muted-foreground">Profile / outbound tag</label><Input value={tag} onChange={event => setTag(event.target.value)} placeholder="warp-de" /></div>
-            <div className="space-y-1"><label className="text-xs text-muted-foreground">Inbound tags (comma separated)</label><Input value={inboundTags} onChange={event => setInboundTags(event.target.value)} placeholder="vless-in, trojan-in" /></div>
+            <div className="space-y-1"><label className="text-xs text-muted-foreground">{i18n.t('hc.s113')}</label><Input value={tag} onChange={event => setTag(event.target.value)} placeholder="warp-de" /></div>
+            <div className="space-y-1"><label className="text-xs text-muted-foreground">{i18n.t('hc.s114')}</label><Input value={inboundTags} onChange={event => setInboundTags(event.target.value)} placeholder="vless-in, trojan-in" /></div>
           </div>
-          <div className="space-y-1"><label className="text-xs text-muted-foreground">Xray WireGuard outbound JSON</label><Textarea value={outboundJson} onChange={event => setOutboundJson(event.target.value)} rows={12} className="font-mono text-xs" spellCheck={false} /></div>
-          <p className="flex items-start gap-2 text-xs text-muted-foreground"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0" />The profile is not proof of a specific country or exit IP. Verify the actual egress from a client after applying it.</p>
+          <div className="space-y-1"><label className="text-xs text-muted-foreground">{i18n.t('hc.s115')}</label><Textarea value={outboundJson} onChange={event => setOutboundJson(event.target.value)} rows={12} className="font-mono text-xs" spellCheck={false} /></div>
+          <p className="flex items-start gap-2 text-xs text-muted-foreground"><Activity className="mt-0.5 h-3.5 w-3.5 shrink-0" />{i18n.t('hc.s116')}</p>
         </div>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>Close</Button>
+          <Button type="button" variant="outline" onClick={() => onOpenChange(false)}>{i18n.t('hc.s117')}</Button>
           <Button type="button" onClick={createProfile} disabled={!canCreate || saving}><Plus className="mr-2 h-4 w-4" />{saving ? 'Applying…' : 'Create and apply'}</Button>
         </DialogFooter>
       </DialogContent>

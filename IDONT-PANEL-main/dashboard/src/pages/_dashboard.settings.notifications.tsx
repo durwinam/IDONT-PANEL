@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useTranslation } from 'react-i18next'
 import { useGetCurrentAdmin } from '@/service/api'
 import { fetcher } from '@/service/http'
@@ -627,7 +628,7 @@ export default function NotificationSettings() {
       <div className="flex min-h-[400px] items-center justify-center p-4 sm:py-6 lg:py-8">
         <div className="space-y-3 text-center">
           <div className="text-lg text-red-500">⚠️</div>
-          <p className="text-sm text-red-500">Error loading settings</p>
+          <p className="text-sm text-red-500">{i18n.t('hc.s168')}</p>
         </div>
       </div>
     )

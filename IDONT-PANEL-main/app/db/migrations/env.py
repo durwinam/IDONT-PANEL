@@ -124,6 +124,20 @@ def _compare_type(context, inspected_column, metadata_column, inspected_type, me
     return None
 
 
+def _include_object(obj, name, type_, reflected, compare_to) -> bool:
+    # MySQL/MariaDB cannot index url VARCHAR(8192), so migration 9c4e7a1d2f60 skips this constraint.
+    if type_ == "unique_constraint" and name == "uq_user_external_resource_url":
+        return context.get_context().dialect.name not in ("mysql", "mariadb")
+    return True
+
+
+def _include_object(obj, name, type_, reflected, compare_to) -> bool:
+    # MySQL/MariaDB cannot index the 8192-char URL, so this constraint is not created there
+    if type_ == "unique_constraint" and name == "uq_user_external_resource_url":
+        return context.get_context().dialect.name not in ("mysql", "mariadb")
+    return True
+
+
 def run_migrations_offline() -> None:
     """Run migrations in 'offline' mode.
 
@@ -143,6 +157,7 @@ def run_migrations_offline() -> None:
         literal_binds=True,
         render_as_batch=True,
         compare_type=_compare_type,
+        include_object=_include_object,
         dialect_opts={"paramstyle": "named"},
         transaction_per_migration=True,
         transactional_ddl=True,
@@ -156,6 +171,7 @@ def do_run_migrations(connection: Connection) -> None:
         target_metadata=target_metadata,
         render_as_batch=True,
         compare_type=_compare_type,
+        include_object=_include_object,
         transaction_per_migration=True,
         transactional_ddl=True,
     )

@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -124,7 +125,7 @@ export default function ClientTemplateActionsMenu({ template, onEdit, canCreate 
         <DropdownMenuTrigger asChild>
           <Button type="button" variant="ghost" size="icon">
             <EllipsisVertical />
-            <span className="sr-only">Template Actions</span>
+            <span className="sr-only">{i18n.t('hc.s122')}</span>
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align={dir === 'rtl' ? 'end' : 'start'}>

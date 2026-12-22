@@ -11,7 +11,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.db import AsyncSession, get_db
-from app.db.models import Admin, AdminAuditLog, AdminMTProtoProxy, CoreConfig, MTProtoTunnel, Node, NodeStatus, Settings
+from app.db.models import Admin, AdminAuditLog, AdminMTProtoProxy, MTProtoTunnel, Node, NodeStatus, Settings
 from app.models.admin import AdminDetails
 from app.node.mtproto import mtproto_request
 from app.node.mtproto_endpoint import effective_port
