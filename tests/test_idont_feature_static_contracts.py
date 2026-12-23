@@ -55,7 +55,7 @@ def test_migration_graph_has_one_head_and_no_missing_parent():
                 assert item in revisions, f"{revision} references missing parent {item}"
                 children.add(item)
     heads = set(revisions) - children
-    assert heads == {"c9f5a2e37b46"}
+    assert heads == {"c9f5a2e37b47"}
 
 
 def test_external_resources_and_operator_proxy_routes_are_present():
