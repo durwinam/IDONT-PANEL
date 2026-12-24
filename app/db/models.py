@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import os
 from datetime import UTC, datetime as dt
+import hashlib
 from enum import Enum
 from typing import Any
 
@@ -28,7 +29,7 @@ from sqlalchemy import (
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.ext.asyncio import async_object_session
 from sqlalchemy.ext.hybrid import hybrid_property
-from sqlalchemy.orm import Mapped, MappedAsDataclass, mapped_column, query_expression, relationship
+from sqlalchemy.orm import Mapped, MappedAsDataclass, mapped_column, query_expression, relationship, validates
 from sqlalchemy.sql.expression import select, text
 
 from app.db.base import Base
@@ -1313,11 +1314,12 @@ class UserExternalResource(Base, CreatedAtUTCMixin):
     __table_args__ = (
         Index("ix_user_external_resources_user_id", "user_id"),
         Index("ix_user_external_resources_admin_id", "admin_id"),
-        UniqueConstraint("user_id", "url", name="uq_user_external_resource_url"),
+        UniqueConstraint("user_id", "url_hash", name="uq_user_external_resource_url_hash"),
     )
     user_id: Mapped[int] = fk_id_column("users.id", ondelete="CASCADE")
     admin_id: Mapped[int] = fk_id_column("admins.id", ondelete="CASCADE")
     url: Mapped[str] = mapped_column(EncryptedString(8192), nullable=False)
+    url_hash: Mapped[str] = mapped_column(String(64), nullable=False, init=False)
     resource_type: Mapped[str] = mapped_column(String(32), default="share_link", server_default="share_link")
     name: Mapped[str] = mapped_column(String(128), default="", server_default="")
     prefix: Mapped[str] = mapped_column(String(64), default="", server_default="")
@@ -1326,6 +1328,12 @@ class UserExternalResource(Base, CreatedAtUTCMixin):
     expires_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
     last_checked_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
     last_error: Mapped[str | None] = mapped_column(String(512), default=None)
+
+    @validates("url")
+    def _set_url_hash(self, key: str, value: str) -> str:
+        """Hash the plaintext URL for a compact, stable uniqueness index."""
+        self.url_hash = hashlib.sha256(value.encode("utf-8")).hexdigest()
+        return value
 
 
 class MTProtoTunnel(Base, CreatedAtUTCMixin):
