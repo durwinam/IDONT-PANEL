@@ -38,11 +38,18 @@ def upgrade() -> None:
             {"digest": digest, "id": row_id},
         )
 
-    op.drop_constraint(
-        "uq_user_external_resource_url",
-        "user_external_resources",
-        type_="unique",
-    )
+    # MySQL/MariaDB intentionally skipped this oversized URL constraint in
+    # an earlier migration. Drop it only when the current database has it.
+    inspector = sa.inspect(connection)
+    existing_unique_names = {
+        item["name"] for item in inspector.get_unique_constraints("user_external_resources")
+    }
+    if "uq_user_external_resource_url" in existing_unique_names:
+        op.drop_constraint(
+            "uq_user_external_resource_url",
+            "user_external_resources",
+            type_="unique",
+        )
     op.alter_column(
         "user_external_resources",
         "url_hash",
