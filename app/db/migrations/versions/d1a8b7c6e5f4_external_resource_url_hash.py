@@ -38,24 +38,20 @@ def upgrade() -> None:
             {"digest": digest, "id": row_id},
         )
 
-    # MySQL/MariaDB intentionally skipped this oversized URL constraint in
-    # an earlier migration. Drop it only when the current database has it.
+    # Use batch mode so SQLite can rebuild the table when dropping a legacy
+    # unique constraint; other dialects can apply the same operation normally.
     inspector = sa.inspect(connection)
     existing_unique_names = {
         item["name"] for item in inspector.get_unique_constraints("user_external_resources")
     }
-    if "uq_user_external_resource_url" in existing_unique_names:
-        op.drop_constraint(
-            "uq_user_external_resource_url",
-            "user_external_resources",
-            type_="unique",
+    with op.batch_alter_table("user_external_resources", recreate="auto") as batch_op:
+        if "uq_user_external_resource_url" in existing_unique_names:
+            batch_op.drop_constraint("uq_user_external_resource_url", type_="unique")
+        batch_op.alter_column(
+            "url_hash",
+            existing_type=sa.String(length=64),
+            nullable=False,
         )
-    op.alter_column(
-        "user_external_resources",
-        "url_hash",
-        existing_type=sa.String(length=64),
-        nullable=False,
-    )
     op.create_unique_constraint(
         "uq_user_external_resource_url_hash",
         "user_external_resources",
