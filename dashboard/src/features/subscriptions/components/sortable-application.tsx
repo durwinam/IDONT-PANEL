@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import type { SubscriptionSettingsForm } from './subscription-settings-schema'
 import { SubscriptionApplicationSheet } from '@/features/subscriptions/components/subscription-application-sheet'
 import { platformOptions, PlatformIcon } from '@/features/subscriptions/components/subscription-application-shared'
@@ -44,7 +45,7 @@ export function SortableApplication({ index, onRemove, form, id }: SortableAppli
               {...listeners}
             >
               <GripVertical className="h-4 w-4 sm:h-5 sm:w-5" />
-              <span className="sr-only">Drag to reorder</span>
+              <span className="sr-only">{i18n.t('hc.s7')}</span>
             </button>
 
             <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5 sm:flex-nowrap sm:gap-2">

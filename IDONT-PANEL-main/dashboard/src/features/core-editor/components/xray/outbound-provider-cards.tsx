@@ -1,3 +1,4 @@
+import { FancySelect } from '@/components/common/fancy-select'
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useTranslation } from 'react-i18next'
@@ -142,14 +143,14 @@ function ProviderDialog({ provider, append, onClose }: { provider: Provider; app
               </div>
               <div className="space-y-2">
                 <Label htmlFor="nord-country">{t('coreEditor.providers.country')}</Label>
-                <select id="nord-country" className="bg-background h-9 w-full rounded-md border px-3 text-sm" value={countryId} onChange={e => setCountryId(e.target.value)}>
+                <FancySelect id="nord-country" className="bg-background h-9 w-full rounded-md border px-3 text-sm" value={countryId} onChange={e => setCountryId(e.target.value)}>
                   <option value="">{t('coreEditor.providers.fastest')}</option>
                   {countries.data?.map(country => (
                     <option key={country.id} value={country.id}>
                       {country.name}
                     </option>
                   ))}
-                </select>
+                </FancySelect>
               </div>
             </>
           )}

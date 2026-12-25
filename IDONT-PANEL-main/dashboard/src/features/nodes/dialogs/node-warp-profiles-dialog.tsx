@@ -1,3 +1,4 @@
+import { askConfirm } from '@/lib/dialogs'
 import i18n from 'i18next'
 import { useMemo, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -106,7 +107,7 @@ export default function NodeWarpProfilesDialog({
   }
 
   const removeProfile = async (profile: WarpProfile) => {
-    if (!window.confirm(`Delete WARP profile “${profile.tag}” from ${nodeName}?`)) return
+    if (!await askConfirm(`Delete WARP profile “${profile.tag}” from ${nodeName}?`)) return
     setBusyId(profile.id)
     try {
       await $fetch(`/api/node/${nodeId}/warp/profiles/${profile.id}`, { method: 'DELETE' })

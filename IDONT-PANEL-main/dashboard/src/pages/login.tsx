@@ -1,3 +1,4 @@
+import { askAlert } from '@/lib/dialogs'
 import { Footer } from '@/components/layout/footer'
 import { Language } from '@/components/common/language'
 import { useTheme } from '@/app/providers/theme-provider'
@@ -233,7 +234,7 @@ export const Login: FC = () => {
           throw new Error(data?.detail || 'Telegram login failed')
         }
       } catch (err: any) {
-        alert(err.message || 'Telegram login failed')
+        await askAlert(err.message || 'Telegram login failed')
       }
     } else {
       login({
@@ -395,8 +396,8 @@ export const Login: FC = () => {
             throw new Error(data?.detail || 'Telegram login failed')
           }
         })
-        .catch((err: any) => {
-          alert(err.message || 'Telegram login failed')
+        .catch(async (err: any) => {
+          await askAlert(err.message || 'Telegram login failed')
         })
         .finally(() => {
           setTelegramLoading(false)

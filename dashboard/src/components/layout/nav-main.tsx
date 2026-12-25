@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { ChevronRight, type LucideIcon } from 'lucide-react'
 
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible'
@@ -63,7 +64,7 @@ export function NavMain({
                   <CollapsibleTrigger asChild>
                     <SidebarMenuAction className="rtl: data-[state=open]:rotate-90 data-[state=open]:rtl:-rotate-90">
                       <ChevronRight className="rtl:rotate-180" />
-                      <span className="sr-only">Toggle</span>
+                      <span className="sr-only">{i18n.t('hc.s10')}</span>
                     </SidebarMenuAction>
                   </CollapsibleTrigger>
                   <CollapsibleContent>

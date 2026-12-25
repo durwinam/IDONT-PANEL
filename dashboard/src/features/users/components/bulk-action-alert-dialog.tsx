@@ -9,7 +9,7 @@ interface BulkActionAlertDialogProps {
   title: string
   description: string
   actionLabel: string
-  onConfirm: () => void
+  onConfirm: () => void | Promise<unknown>
   isPending?: boolean
   destructive?: boolean
 }
@@ -29,13 +29,21 @@ export function BulkActionAlertDialog({ open, onOpenChange, title, description, 
     onOpenChange(false)
   }
 
-  const handlePrimaryAction = () => {
+  const handlePrimaryAction = async (event: React.MouseEvent) => {
+    // Radix closes the dialog on any action click, which cancelled the two-step confirmation.
+    event.preventDefault()
     if (isPending) return
     if (destructive && !finalConfirmation) {
       setFinalConfirmation(true)
       return
     }
-    onConfirm()
+    try {
+      await onConfirm()
+    } catch {
+      // the mutation's onError already reports the failure
+    }
+    setFinalConfirmation(false)
+    onOpenChange(false)
   }
 
   return (

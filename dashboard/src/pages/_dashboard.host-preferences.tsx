@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import PageHeader from '@/components/layout/page-header'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -23,13 +24,13 @@ function HostCard({ host, onRemark, onEnabled, dragDisabled }: { host: HostPrefe
   return (
     <div ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={`min-w-0 rounded-xl border bg-card p-3 shadow-sm ${isDragging ? 'z-10 opacity-70' : ''} ${!host.enabled ? 'opacity-70' : ''}`}>
       <div className="flex items-center gap-2">
-        <VariablesPopover includeProtocolTransport /><Input aria-label="Host display name" value={host.remark} maxLength={256} disabled={!host.enabled} onChange={event => onRemark(event.target.value)} />
-        {customized && <Button type="button" size="icon" variant="ghost" title="Restore original name" aria-label="Restore original name" onClick={() => onRemark(host.original_remark)}><RotateCcw className="h-4 w-4" /></Button>}
+        <VariablesPopover includeProtocolTransport /><Input aria-label={i18n.t('hc.s135')} value={host.remark} maxLength={256} disabled={!host.enabled} onChange={event => onRemark(event.target.value)} />
+        {customized && <Button type="button" size="icon" variant="ghost" title={i18n.t('hc.s136')} aria-label={i18n.t('hc.s136')} onClick={() => onRemark(host.original_remark)}><RotateCcw className="h-4 w-4" /></Button>}
       </div>
       {customized && <p className="mt-1 truncate text-xs text-muted-foreground">Original: {host.original_remark}</p>}
       <div className="mt-3 flex items-center justify-between border-t pt-2">
-        <Button type="button" size="icon" variant="outline" className="h-8 w-8 touch-none" aria-label="Drag to reorder" title="Drag to reorder" disabled={dragDisabled || !host.enabled} {...attributes} {...listeners}><Grip className="h-4 w-4" /></Button>
-        <Switch checked={host.enabled} onCheckedChange={onEnabled} aria-label="Show this host in my users subscriptions" />
+        <Button type="button" size="icon" variant="outline" className="h-8 w-8 touch-none" aria-label={i18n.t('hc.s7')} title={i18n.t('hc.s7')} disabled={dragDisabled || !host.enabled} {...attributes} {...listeners}><Grip className="h-4 w-4" /></Button>
+        <Switch checked={host.enabled} onCheckedChange={onEnabled} aria-label={i18n.t('hc.s137')} />
       </div>
     </div>
   )

@@ -237,7 +237,12 @@
       "resetUsage": "重置用量",
       "copyLink": "复制 Telegram 代理链接"
     },
-    "myMtprotoProxies": "我的 MT 代理"
+    "myMtprotoProxies": "我的 MT 代理",
+    "tunnel": {
+      "menu": "Proxy Tunnel",
+      "pageHelp": "Iran tunnels, connection mode and sponsor channel of your Telegram proxies.",
+      "noProxies": "Create a proxy in \"My Telegram proxies\" first."
+    }
   },
   "groups": "群组",
   "documentation": "文档",
@@ -4509,5 +4514,12 @@
     "backupDownloadStarted": "备份下载已开始。",
     "backupFailed": "备份创建失败。",
     "restoreNotReady": "在完整接入上传验证和回滚保护之前，恢复功能保持禁用。"
+  },
+  "accounting": {
+    "menu": "Accounting",
+    "overview": "Overview",
+    "sales": "Sales",
+    "costs": "Costs",
+    "reports": "Reports"
   }
 }

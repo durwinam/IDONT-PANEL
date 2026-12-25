@@ -1252,12 +1252,10 @@ async def _delete_user_dependencies(db: AsyncSession, user_ids: list[int]):
         users_groups_association.delete().where(_explicit_ids(users_groups_association.c.user_id, user_ids))
     )
 
-    # PostgreSQL and MySQL cascade these through the foreign keys. The panel's SQLite connections do not enforce
-    # foreign keys, so the rows would stay, and a new user that gets the same id (SQLite reuses the highest id)
-    # would inherit them.
-    if db.bind.dialect.name == "sqlite":
-        for model in _USER_DEPENDENT_MODELS:
-            await db.execute(delete(model).where(_explicit_ids(model.user_id, user_ids)))
+    # Delete explicitly on every dialect: SQLite does not enforce foreign keys, and an upgraded PostgreSQL/MySQL
+    # schema may hold a constraint without ON DELETE CASCADE, which would make the user delete fail.
+    for model in (*_USER_DEPENDENT_MODELS, UserExternalResource):
+        await db.execute(delete(model).where(_explicit_ids(model.user_id, user_ids)))
 
 
 async def remove_user(db: AsyncSession, db_user: User) -> User:

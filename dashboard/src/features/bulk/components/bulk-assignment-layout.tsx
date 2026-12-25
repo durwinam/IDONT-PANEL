@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { ArrowRight, LucideIcon } from 'lucide-react'
 import { ReactNode } from 'react'
@@ -44,7 +45,7 @@ export function BulkAssignmentLayout({
       <div className="flex items-center justify-center py-1 sm:py-2">
         <div className="bg-primary/10 dark:bg-primary/20 flex items-center gap-1.5 rounded-full px-3 py-1.5 sm:gap-2 sm:px-4 sm:py-2">
           <ArrowRight className="text-primary h-3.5 w-3.5 sm:h-4 sm:w-4 md:h-5 md:w-5" />
-          <span className="text-primary text-[10px] font-medium sm:text-xs md:text-sm">Assign To</span>
+          <span className="text-primary text-[10px] font-medium sm:text-xs md:text-sm">{i18n.t('hc.s15')}</span>
         </div>
       </div>
 

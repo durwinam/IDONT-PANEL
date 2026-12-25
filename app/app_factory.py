@@ -7,7 +7,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.docs import get_swagger_ui_html
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.routing import APIRoute
-from sqlalchemy.exc import DBAPIError
+from sqlalchemy.exc import IntegrityError, DBAPIError
 
 from app.db.base import database_pool_summary
 from app.lifecycle import on_shutdown, on_startup
@@ -195,11 +195,18 @@ async def _ignore_worker_sync_message(_: dict):
 async def database_operational_error_handler(request: Request, exc: DBAPIError):
     orig = getattr(exc, "orig", None)
     error_summary = f"{type(orig).__name__}: {orig}" if orig else type(exc).__name__
-    logger.warning(f"Database unavailable while handling {request.method} {request.url.path}: {error_summary}")
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": "Database temporarily unavailable"},
-    )
+    # Never log the path of a subscription request: it carries the user's secret token.
+    route = getattr(request.scope.get("route"), "path", "unknown route")
+    logger.error(f"Database error on {request.method} {route}: {error_summary}")
+
+    text = str(orig).lower()
+    if isinstance(exc, IntegrityError):
+        code, detail = status.HTTP_409_CONFLICT, "Database constraint conflict"
+    elif any(mark in text for mark in ("no such column", "no such table", "does not exist", "unknown column")):
+        code, detail = status.HTTP_500_INTERNAL_SERVER_ERROR, "Database schema is outdated; run migrations"
+    else:
+        code, detail = status.HTTP_503_SERVICE_UNAVAILABLE, "Database temporarily unavailable"
+    return JSONResponse(status_code=code, content={"detail": detail})
 
 
 def _use_route_names_as_operation_ids(app: FastAPI) -> None:

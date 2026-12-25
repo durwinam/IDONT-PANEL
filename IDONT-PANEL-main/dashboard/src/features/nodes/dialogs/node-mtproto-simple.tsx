@@ -1,3 +1,6 @@
+import { askConfirm } from '@/lib/dialogs'
+import { ThemedDateInput } from '@/components/common/themed-date'
+import { FancySelect } from '@/components/common/fancy-select'
 import i18n from 'i18next'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -91,11 +94,11 @@ export default function NodeMTProtoSimple({ nodeId }: { nodeId: number }) {
     } catch (x) { err(x, m('Could not save limits')) }
   }
   const resetUsage = async (p: Proxy) => {
-    if (!p.client || !confirm('Reset used traffic for this proxy?')) return
+    if (!p.client || !await askConfirm('Reset used traffic for this proxy?')) return
     try { await $fetch(`${base}/inbounds/${p.id}/clients/${p.client.id}/reset-quota`, { method: 'POST', body: {} }); toast.success(i18n.t('hc.s96')); await refresh() } catch (x) { err(x, m('Could not reset usage')) }
   }
   const remove = async (p: Proxy) => {
-    if (!confirm(m('Delete proxy “{name}”?',{name:p.name}))) return
+    if (!await askConfirm(m('Delete proxy “{name}”?',{name:p.name}))) return
     try { await $fetch(`${base}/inbounds/${p.id}`, { method: 'DELETE' }); toast.success(i18n.t('hc.s97')); await refresh() } catch (x) { err(x, m('Could not delete proxy')) }
   }
   const copy = async (v: string) => { try { await navigator.clipboard.writeText(v); toast.success('Copied') } catch { toast.error(i18n.t('hc.s88')) } }
@@ -116,9 +119,9 @@ export default function NodeMTProtoSimple({ nodeId }: { nodeId: number }) {
         <Input value={f.host} onChange={e => set('host', e.target.value)} placeholder={m('Listen IP (0.0.0.0)')} />
         <Input type="number" value={f.port} onChange={e => set('port', e.target.value)} placeholder={m('TCP port')} />
         <Input className="sm:col-span-2" value={f.domain} onChange={e => set('domain', e.target.value)} placeholder={m('FakeTLS fronting domain')} />
-        <div className="flex gap-2"><Input type="number" min="0" value={f.qn} onChange={e => set('qn', e.target.value)} placeholder={m('Volume (empty = unlimited)')} /><select className={sel} value={f.qu} onChange={e => set('qu', e.target.value)}>{UNITS.map(u => <option key={u}>{u}</option>)}</select></div>
-        <Input type="date" value={f.expires} onChange={e => set('expires', e.target.value)} title={m('Expiry date (empty = never)')} />
-        <select className={sel} value={f.reset} onChange={e => set('reset', e.target.value)}><option value="none">{m('No periodic reset')}</option><option value="monthly">{m('Reset usage monthly')}</option></select>
+        <div className="flex gap-2"><Input type="number" min="0" value={f.qn} onChange={e => set('qn', e.target.value)} placeholder={m('Volume (empty = unlimited)')} /><FancySelect className={sel} value={f.qu} onChange={e => set('qu', e.target.value)}>{UNITS.map(u => <option key={u}>{u}</option>)}</FancySelect></div>
+        <ThemedDateInput  value={f.expires} onChange={e => set('expires', e.target.value)} title={m('Expiry date (empty = never)')} />
+        <FancySelect className={sel} value={f.reset} onChange={e => set('reset', e.target.value)}><option value="none">{m('No periodic reset')}</option><option value="monthly">{m('Reset usage monthly')}</option></FancySelect>
         <Button size="sm" disabled={busy} onClick={create}><Plus className="mr-1 h-4 w-4" />{busy ? m('Creating…') : m('Create and start')}</Button>
       </div>
 
@@ -163,9 +166,9 @@ export default function NodeMTProtoSimple({ nodeId }: { nodeId: number }) {
                 {e ? (
                   <div className="grid gap-2 sm:grid-cols-2">
                     <Input value={e.name} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, name: x.target.value } }))} placeholder={m('Name')} />
-                    <div className="flex gap-2"><Input type="number" min="0" value={e.qn} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, qn: x.target.value } }))} placeholder={m('Volume (empty = unlimited)')} /><select className={sel} value={e.qu} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, qu: x.target.value } }))}>{UNITS.map(u => <option key={u}>{u}</option>)}</select></div>
-                    <Input type="date" value={e.expires} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, expires: x.target.value } }))} />
-                    <select className={sel} value={e.reset} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, reset: x.target.value } }))}><option value="none">{m('No periodic reset')}</option><option value="monthly">{m('Reset usage monthly')}</option></select>
+                    <div className="flex gap-2"><Input type="number" min="0" value={e.qn} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, qn: x.target.value } }))} placeholder={m('Volume (empty = unlimited)')} /><FancySelect className={sel} value={e.qu} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, qu: x.target.value } }))}>{UNITS.map(u => <option key={u}>{u}</option>)}</FancySelect></div>
+                    <ThemedDateInput  value={e.expires} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, expires: x.target.value } }))} />
+                    <FancySelect className={sel} value={e.reset} onChange={x => setEdit(v => ({ ...v, [p.id]: { ...e, reset: x.target.value } }))}><option value="none">{m('No periodic reset')}</option><option value="monthly">{m('Reset usage monthly')}</option></FancySelect>
                     <div className="flex gap-2 sm:col-span-2"><Button size="sm" onClick={() => saveLimits(p)}><Save className="mr-1 h-3 w-3" />{m('Save')}</Button><Button size="sm" variant="ghost" onClick={() => setEdit(v => { const n = { ...v }; delete n[p.id]; return n })}>{m('Cancel')}</Button></div>
                   </div>
                 ) : <Button size="sm" variant="outline" onClick={() => startEdit(p)}>{m('Edit volume / expiry')}</Button>}

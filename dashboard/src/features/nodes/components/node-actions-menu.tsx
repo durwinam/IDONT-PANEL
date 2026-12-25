@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react'
 import { useTranslation } from 'react-i18next'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -564,7 +565,7 @@ export default function NodeActionsMenu({
                   disabled={syncing || reconnecting || resettingUsage || updatingNode}
                 >
                   <WifiSync className="mr-2 h-4 w-4 shrink-0" />
-                  <span className="min-w-0 truncate">WARP profiles</span>
+                  <span className="min-w-0 truncate">{i18n.t('hc.s65')}</span>
                 </DropdownMenuItem>
               )}
               {canUpdateCore && (
@@ -576,7 +577,7 @@ export default function NodeActionsMenu({
                   disabled={syncing || reconnecting || resettingUsage || updatingNode}
                 >
                   <Send className="mr-2 h-4 w-4 shrink-0" />
-                  <span className="min-w-0 truncate">Telegram MTProto</span>
+                  <span className="min-w-0 truncate">{i18n.t('hc.s66')}</span>
                 </DropdownMenuItem>
               )}
               {canUpdateCore && (

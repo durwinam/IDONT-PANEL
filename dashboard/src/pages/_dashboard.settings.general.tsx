@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { SubscriptionFormActions } from '@/features/subscriptions/components/subscription-form-actions'
 import { Button } from '@/components/ui/button'
@@ -84,12 +85,12 @@ function RecentLoginHistory() {
   return (
     <Card className="mb-6">
       <CardHeader>
-        <CardTitle className="text-base">Recent sign-ins</CardTitle>
-        <CardDescription>Latest three successful sign-ins to your administrator account.</CardDescription>
+        <CardTitle className="text-base">{i18n.t('hc.s163')}</CardTitle>
+        <CardDescription>{i18n.t('hc.s164')}</CardDescription>
       </CardHeader>
       <CardContent>
-        {isLoading ? <p className="text-sm text-muted-foreground">Loading sign-in history…</p>
-          : isError ? <p className="text-sm text-destructive">Could not load sign-in history.</p>
+        {isLoading ? <p className="text-sm text-muted-foreground">{i18n.t('hc.s165')}</p>
+          : isError ? <p className="text-sm text-destructive">{i18n.t('hc.s166')}</p>
             : data?.length ? (
               <div className="space-y-3">
                 {data.map((item, index) => (
@@ -101,7 +102,7 @@ function RecentLoginHistory() {
                   </div>
                 ))}
               </div>
-            ) : <p className="text-sm text-muted-foreground">No successful sign-ins recorded yet.</p>}
+            ) : <p className="text-sm text-muted-foreground">{i18n.t('hc.s167')}</p>}
       </CardContent>
     </Card>
   )
@@ -266,7 +267,7 @@ export default function General() {
       <div className="flex min-h-[400px] items-center justify-center p-4 sm:py-6 lg:py-8">
         <div className="space-y-3 text-center">
           <div className="text-lg text-red-500">⚠️</div>
-          <p className="text-sm text-red-500">Error loading settings</p>
+          <p className="text-sm text-red-500">{i18n.t('hc.s168')}</p>
         </div>
       </div>
     )

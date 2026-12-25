@@ -1,3 +1,4 @@
+import { ThemedTimeInput } from '@/components/common/themed-date'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { DecimalInput } from '@/components/common/decimal-input'
 import { Button } from '@/components/ui/button'
@@ -952,8 +953,8 @@ export default function NodeModal({ isDialogOpen, onOpenChange, form, editingNod
                                             </Select>
                                           )}
 
-                                          <Input
-                                            type="time"
+                                          <ThemedTimeInput
+                                            
                                             value={selectedTime ? `${String(selectedTime.getHours()).padStart(2, '0')}:${String(selectedTime.getMinutes()).padStart(2, '0')}` : ''}
                                             onChange={e => {
                                               const [hours, minutes] = e.target.value.split(':')

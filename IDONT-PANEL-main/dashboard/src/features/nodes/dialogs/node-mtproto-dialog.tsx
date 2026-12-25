@@ -1,3 +1,4 @@
+import { askAlert, askConfirm } from '@/lib/dialogs'
 import i18n from 'i18next'
 import { useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -137,7 +138,7 @@ export default function NodeMTProtoDialog({
     try {
       const result = await $fetch<{ success: boolean; output: string }>(`/api/node/${nodeId}/mtproto/proxies/${proxy.id}/test`, { method: 'POST' })
       toast.success('mtg diagnostics completed')
-      window.alert(result.output || 'mtg doctor completed successfully')
+      await askAlert(result.output || 'mtg doctor completed successfully')
     } catch (error: any) {
       toast.error(error?.data?.detail || error?.message || 'MTProto connectivity test failed')
     } finally {
@@ -146,7 +147,7 @@ export default function NodeMTProtoDialog({
   }
 
   const deleteProxy = async (proxy: MTProtoProxy) => {
-    if (!window.confirm(`Delete MTProto proxy “${proxy.name}” from ${nodeName}?`)) return
+    if (!await askConfirm(`Delete MTProto proxy “${proxy.name}” from ${nodeName}?`)) return
     setBusyId(proxy.id)
     try {
       await $fetch(`/api/node/${nodeId}/mtproto/proxies/${proxy.id}`, { method: 'DELETE' })

@@ -753,3 +753,24 @@ button, a, input, select, textarea, [role="tab"], [role="menuitem"] {
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
 }
+
+/* ---- IDONT look: no stock browser/system styling ---- */
+:root { color-scheme: light; }
+.dark { color-scheme: dark; }
+* { scrollbar-width: thin; scrollbar-color: hsl(var(--primary) / 0.45) transparent; }
+::-webkit-scrollbar { width: 8px; height: 8px; }
+::-webkit-scrollbar-thumb { background: hsl(var(--primary) / 0.45); border-radius: 99px; }
+::selection { background: hsl(var(--primary) / 0.3); }
+input[type='number'] { appearance: textfield; -moz-appearance: textfield; }
+input::-webkit-inner-spin-button, input::-webkit-outer-spin-button { -webkit-appearance: none; margin: 0; }
+input[type='checkbox'], input[type='radio'], input[type='range'] { accent-color: hsl(var(--primary)); }
+.rounded-xl.border.bg-card, .rounded-lg.border.bg-card {
+  border-radius: 1.1rem;
+  border-color: hsl(var(--primary) / 0.16);
+  background-image: linear-gradient(160deg, hsl(var(--primary) / 0.07), transparent 42%);
+  box-shadow: 0 10px 30px -18px hsl(var(--primary) / 0.45), inset 0 1px 0 rgb(255 255 255 / 0.06);
+}
+.recharts-surface .recharts-area-curve, .recharts-surface .recharts-line-curve { filter: drop-shadow(0 4px 8px hsl(var(--primary) / 0.45)); }
+.recharts-surface .recharts-bar-rectangle path, .recharts-surface .recharts-pie-sector path { filter: drop-shadow(0 4px 6px hsl(var(--primary) / 0.3)); }
+.recharts-cartesian-grid line { stroke: hsl(var(--primary) / 0.14); stroke-dasharray: 3 6; }
+.recharts-default-tooltip { border-radius: 14px !important; border: 1px solid hsl(var(--primary) / 0.3) !important; background: hsl(var(--card)) !important; color: hsl(var(--card-foreground)) !important; }

@@ -1,3 +1,5 @@
+import { ThemedDateInput } from '@/components/common/themed-date'
+import i18n from 'i18next'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Activity, RefreshCcw, ShieldCheck, ChevronLeft, ChevronRight } from 'lucide-react'
@@ -51,10 +53,10 @@ export default function AuditLogPage() {
           <Button size="sm" variant="outline" onClick={() => refetch()} disabled={isFetching}><RefreshCcw className={`mr-2 h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />{t('retry')}</Button>
         </CardHeader>
         <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          <Input aria-label="Action filter" placeholder="Filter by action" value={action} onChange={e => resetPage(setAction)(e.target.value)} />
-          <Input aria-label="Actor filter" placeholder="Admin / representative" value={actor} onChange={e => resetPage(setActor)(e.target.value)} />
-          <Input aria-label="Start date" type="datetime-local" value={start} onChange={e => resetPage(setStart)(e.target.value)} />
-          <Input aria-label="End date" type="datetime-local" value={end} onChange={e => resetPage(setEnd)(e.target.value)} />
+          <Input aria-label={i18n.t('hc.s129')} placeholder={i18n.t('hc.s130')} value={action} onChange={e => resetPage(setAction)(e.target.value)} />
+          <Input aria-label={i18n.t('hc.s131')} placeholder={i18n.t('hc.s132')} value={actor} onChange={e => resetPage(setActor)(e.target.value)} />
+          <ThemedDateInput aria-label={i18n.t('hc.s133')} withTime value={start} onChange={e => resetPage(setStart)(e.target.value)} />
+          <ThemedDateInput aria-label={i18n.t('hc.s134')} withTime value={end} onChange={e => resetPage(setEnd)(e.target.value)} />
         </CardContent>
       </Card>
       {isLoading ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">{t('loading')}</CardContent></Card>
@@ -69,7 +71,7 @@ export default function AuditLogPage() {
           </CardContent></Card>)}</div>}
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm text-muted-foreground">
         <span>{total.toLocaleString()} events · {total ? `${page * PAGE_SIZE + 1}–${Math.min((page + 1) * PAGE_SIZE, total)}` : '0'}</span>
-        <div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={page === 0 || isFetching} onClick={() => setPage(v => Math.max(0, v - 1))}><ChevronLeft className="h-4 w-4" />Previous</Button><span>{page + 1} / {maxPage + 1}</span><Button size="sm" variant="outline" disabled={page >= maxPage || isFetching} onClick={() => setPage(v => Math.min(maxPage, v + 1))}>Next<ChevronRight className="h-4 w-4" /></Button></div>
+        <div className="flex items-center gap-2"><Button size="sm" variant="outline" disabled={page === 0 || isFetching} onClick={() => setPage(v => Math.max(0, v - 1))}><ChevronLeft className="h-4 w-4" />{i18n.t('hc.s127')}</Button><span>{page + 1} / {maxPage + 1}</span><Button size="sm" variant="outline" disabled={page >= maxPage || isFetching} onClick={() => setPage(v => Math.min(maxPage, v + 1))}>{i18n.t('hc.s128')}<ChevronRight className="h-4 w-4" /></Button></div>
       </div>
     </div>
   )

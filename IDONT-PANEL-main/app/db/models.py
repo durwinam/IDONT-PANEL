@@ -346,7 +346,7 @@ class User(Base, CreatedAtUTCMixin):
     )
     _expire: Mapped[dt | None] = mapped_column("expire", DateTime(timezone=True), default=None, init=False)
     admin_id: Mapped[int | None] = fk_id_column("admins.id", default=None)
-    mtproto_proxy_ids: Mapped[list[int]] = mapped_column(JSON(), default_factory=list, nullable=False)
+    mtproto_proxy_ids: Mapped[list[int]] = mapped_column(JSON(), default_factory=list, insert_default=list, nullable=False)
     sub_revoked_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)
     note: Mapped[str | None] = mapped_column(String(500), default=None)
     online_at: Mapped[dt | None] = mapped_column(DateTime(timezone=True), default=None)

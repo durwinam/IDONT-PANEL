@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { buildDefaultApplications } from '@/features/subscriptions/components/default-applications-catalog'
 import { SubscriptionApplicationSheet } from '@/features/subscriptions/components/subscription-application-sheet'
 import { SubscriptionApplicationsSection } from '@/features/subscriptions/components/subscription-applications-section'
@@ -360,7 +361,7 @@ export default function SubscriptionSettings() {
       <div className="flex min-h-[400px] items-center justify-center p-4 sm:py-6 lg:py-8">
         <div className="space-y-3 text-center">
           <div className="text-lg text-red-500">⚠️</div>
-          <p className="text-sm text-red-500">Error loading settings</p>
+          <p className="text-sm text-red-500">{i18n.t('hc.s168')}</p>
         </div>
       </div>
     )

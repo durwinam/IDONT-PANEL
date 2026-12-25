@@ -1,3 +1,4 @@
+import { ThemedDateInput } from '@/components/common/themed-date'
 import i18n from 'i18next'
 import { DatePicker, type DatePickerAlign, type DatePickerSide } from '@/components/common/date-picker'
 import { DecimalInput } from '@/components/common/decimal-input'
@@ -2432,7 +2433,7 @@ function UserModal({ isDialogOpen, onOpenChange, form, editingUser, editingUserI
                               <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                                 <FormField control={form.control} name={`external_resources.${index}.name`} render={({ field }) => <FormItem><FormLabel>{t('name')}</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>} />
                                 <FormField control={form.control} name={`external_resources.${index}.prefix`} render={({ field }) => <FormItem><FormLabel>{t('userDialog.namePrefix', { defaultValue: 'Name prefix' })}</FormLabel><FormControl><Input {...field} /></FormControl></FormItem>} />
-                                <FormField control={form.control} name={`external_resources.${index}.expires_at`} render={({ field }) => <FormItem><FormLabel>{t('userDialog.externalExpiry', { defaultValue: 'Expiry (optional)' })}</FormLabel><FormControl><Input type="date" value={field.value || ''} onChange={event => field.onChange(event.target.value || null)} /></FormControl></FormItem>} />
+                                <FormField control={form.control} name={`external_resources.${index}.expires_at`} render={({ field }) => <FormItem><FormLabel>{t('userDialog.externalExpiry', { defaultValue: 'Expiry (optional)' })}</FormLabel><FormControl><ThemedDateInput  value={field.value || ''} onChange={event => field.onChange(event.target.value || null)} /></FormControl></FormItem>} />
                                 <FormField control={form.control} name={`external_resources.${index}.enabled`} render={({ field }) => <FormItem className="flex items-center justify-between rounded-md border px-3 py-2"><FormLabel>{t('enabled')}</FormLabel><FormControl><Switch checked={field.value} onCheckedChange={field.onChange} /></FormControl></FormItem>} />
                               </div>
                             </div>

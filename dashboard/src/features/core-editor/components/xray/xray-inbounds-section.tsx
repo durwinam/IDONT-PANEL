@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { StringArrayPopoverInput } from '@/components/common/string-array-popover-input'
 import { FormRealityFingerprintWarning } from '@/components/common/reality-fingerprint-warning'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
@@ -1401,7 +1402,7 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
                     <div className={`h-full rounded-full transition-[width,background-color] duration-700 ease-out ${fillTone}`} style={{ width: `${percent}%` }} />
                   </div>
                   {!unlimited && <span className={`text-[10px] tabular-nums ${percent >= 100 ? 'text-amber-500' : 'text-muted-foreground'}`}>{percent.toFixed(1)}% {percent >= 100 ? '· حجم تمام شد' : 'مصرف‌شده'}</span>}
-                  {policy.sync_pending && <span className="text-[10px] text-amber-600">Sync pending</span>}
+                  {policy.sync_pending && <span className="text-[10px] text-amber-600">{i18n.t('hc.s26')}</span>}
                 </div>
               )}
             </div>
@@ -2982,7 +2983,7 @@ export function XrayInboundsSection({ headerAddPulse, headerAddEpoch }: XrayInbo
                             {...field}
                             dir="ltr"
                             className="h-10 text-xs"
-                            placeholder="Optional decryption / flow token (see Xray VLESS inbound docs)"
+                            placeholder={i18n.t('hc.s28')}
                             onChange={e => {
                               const v = e.target.value
                               field.onChange(v)

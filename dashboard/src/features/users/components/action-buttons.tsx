@@ -1,3 +1,4 @@
+import { askAlert } from '@/lib/dialogs'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
 import { Button } from '@/components/ui/button'
 import { useClipboard } from '@/hooks/use-clipboard'
@@ -200,6 +201,8 @@ const buildUserEditFormValues = (user: UserResponse): UseEditFormValues => ({
   data_limit: user.data_limit ? bytesToFormGigabytes(Number(user.data_limit)) : 0,
   speed_limit_mbps: Number(user.speed_limit_mbps ?? 0),
   hwid_limit: user.hwid_limit ?? null,
+  mtproto_proxy_ids: (user as any).mtproto_proxy_ids || [],
+  external_resources: [],
   expire: normalizeDatePickerValueForEditForm(user.expire),
   note: user.note || '',
   data_limit_reset_strategy: user.data_limit_reset_strategy || undefined,
@@ -511,10 +514,10 @@ const ActionButtons: FC<ActionButtonsProps> = ({ user, isModalHost = true, rende
     return isIOS() || isSafariDesktop()
   }
 
-  const showManualCopyAlert = (content: string, type: 'content' | 'url') => {
+  const showManualCopyAlert = async (content: string, type: 'content' | 'url') => {
     const message =
       type === 'content' ? t('copyFailed', { defaultValue: 'Failed to copy automatically. Please copy manually:' }) : t('downloadFailed', { defaultValue: 'Download blocked. Please copy manually:' })
-    alert(`${message}\n\n${content}`)
+    await askAlert(`${message}\n\n${content}`)
   }
 
   const fetchContent = (format: SubscriptionContentFormat): Promise<string> => fetchUserSubscriptionContent(user.id, format)

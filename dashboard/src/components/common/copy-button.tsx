@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { Button } from '@/components/ui/button'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
 import { useClipboard } from '@/hooks/use-clipboard'
@@ -61,7 +62,7 @@ export function CopyButton({
     <Tooltip>
       <TooltipTrigger asChild>
         <div>
-          <Button type="button" size="icon" variant="ghost" className={className} aria-label="Copy to clipboard" onClick={handleCopy}>
+          <Button type="button" size="icon" variant="ghost" className={className} aria-label={i18n.t('hc.s2')} onClick={handleCopy}>
             {copied ? <Check className="h-4 w-4" /> : icon === 'copy' ? <Copy className="h-4 w-4" /> : <Link className="h-4 w-4" />}
           </Button>
         </div>

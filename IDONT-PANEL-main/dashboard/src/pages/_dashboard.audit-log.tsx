@@ -1,3 +1,4 @@
+import { ThemedDateInput } from '@/components/common/themed-date'
 import i18n from 'i18next'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
@@ -54,8 +55,8 @@ export default function AuditLogPage() {
         <CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <Input aria-label={i18n.t('hc.s129')} placeholder={i18n.t('hc.s130')} value={action} onChange={e => resetPage(setAction)(e.target.value)} />
           <Input aria-label={i18n.t('hc.s131')} placeholder={i18n.t('hc.s132')} value={actor} onChange={e => resetPage(setActor)(e.target.value)} />
-          <Input aria-label={i18n.t('hc.s133')} type="datetime-local" value={start} onChange={e => resetPage(setStart)(e.target.value)} />
-          <Input aria-label={i18n.t('hc.s134')} type="datetime-local" value={end} onChange={e => resetPage(setEnd)(e.target.value)} />
+          <ThemedDateInput aria-label={i18n.t('hc.s133')} withTime value={start} onChange={e => resetPage(setStart)(e.target.value)} />
+          <ThemedDateInput aria-label={i18n.t('hc.s134')} withTime value={end} onChange={e => resetPage(setEnd)(e.target.value)} />
         </CardContent>
       </Card>
       {isLoading ? <Card><CardContent className="p-8 text-center text-sm text-muted-foreground">{t('loading')}</CardContent></Card>

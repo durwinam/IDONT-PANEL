@@ -8,6 +8,7 @@ from typing import Literal
 
 from fastapi import HTTPException
 from pydantic import ValidationError
+from sqlalchemy.exc import OperationalError
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 
@@ -1115,19 +1116,31 @@ class UserOperation(BaseOperation):
             if not db_users:
                 continue
             users = [await self.validate_user(u, include_subscription_url=False) for u in db_users]
+            chunk_ids = [u.id for u in db_users]
             try:
                 await remove_users(db, db_users)
             except Exception as exc:  # noqa: BLE001
                 await db.rollback()
                 logger.error(f"Bulk delete chunk failed ({exc}); retrying one by one")
-                for u, schema in zip(db_users, users):
+                for user_id, schema in zip(chunk_ids, users):
                     try:
                         refreshed = await get_users(
-                            db, query=UserListQuery(ids=[u.id], limit=1), load_usage_logs=False
+                            db, query=UserListQuery(ids=[user_id], limit=1), load_usage_logs=False
                         )
                         if not refreshed:
                             continue
-                        await remove_users(db, refreshed)
+                        for attempt in range(3):
+                            try:
+                                await remove_users(db, refreshed)
+                                break
+                            except OperationalError:  # deadlock / lock timeout against the usage jobs
+                                await db.rollback()
+                                if attempt == 2:
+                                    raise
+                                await asyncio.sleep(0.5 * (attempt + 1))
+                                refreshed = await get_users(
+                                    db, query=UserListQuery(ids=[user_id], limit=1), load_usage_logs=False
+                                )
                         deleted_names.append(schema.username)
                         try:
                             await sync_remove_users(refreshed, await_dispatch=True)

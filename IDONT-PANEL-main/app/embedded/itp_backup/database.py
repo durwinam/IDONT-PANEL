@@ -10,6 +10,15 @@ from .ui import info, warn
 from .panel import detect_backend, resolve_sqlite
 
 
+def newest_pg_tool(name, root="/usr/lib/postgresql"):
+    """pg_dump refuses newer servers, so prefer the highest client version installed on the host."""
+    if name not in ("pg_dump", "pg_dumpall", "psql"):
+        return name
+    found = [(int(v), os.path.join(root, v, "bin", name)) for v in (os.listdir(root) if os.path.isdir(root) else [])
+             if v.isdigit() and os.path.isfile(os.path.join(root, v, "bin", name))]
+    return max(found)[1] if found else name
+
+
 def wrap_db_cmd(app_dir, svc, db, argv, env_pairs, host_flag):
     """Build command that runs `argv` inside the db container, or on the host for external DBs."""
     # Inside the panel container there is no docker CLI: talk to the DB over TCP.
@@ -18,7 +27,7 @@ def wrap_db_cmd(app_dir, svc, db, argv, env_pairs, host_flag):
         for k, v in env_pairs.items():
             cmd += ["-e", f"{k}={v}"]
         return cmd + [svc] + argv, None, app_dir
-    argv = [argv[0]] + host_flag + argv[1:]
+    argv = [newest_pg_tool(argv[0])] + host_flag + argv[1:]
     return argv, dict(os.environ, **env_pairs), None
 
 

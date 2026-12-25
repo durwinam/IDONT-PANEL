@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useTheme } from '@/app/providers/theme-provider'
 import { REPO_URL } from '@/constants/Project'
 import GitHubButton from 'react-github-btn'
@@ -11,9 +12,9 @@ export const GithubStar = () => {
       data-color-scheme={`no-preference: ${gBtnColor}; light: ${gBtnColor}; dark: ${gBtnColor};`}
       data-size="large"
       data-show-count="true"
-      aria-label="Star the upstream PasarGuard project on GitHub"
+      aria-label={i18n.t('hc.s9')}
     >
-      Star
+      {i18n.t('hc.s3')}
     </GitHubButton>
   )
 }

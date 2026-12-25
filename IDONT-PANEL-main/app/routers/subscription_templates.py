@@ -20,7 +20,7 @@ async def list_subscription_templates(admin: AdminDetails = Depends(get_current)
     catalog = get_subscription_template_catalog()
     return {
         "templates": [
-            {"key": key, **{k: v for k, v in item.items() if k in {"name", "label", "preview", "source"}}, "selected": key == (admin.subscription_template_key or "original")}
+            {"key": key, **{k: v for k, v in item.items() if k in {"name", "label", "preview", "source", "group"}}, "selected": key == (admin.subscription_template_key or "original")}
             for key, item in catalog.items()
         ],
         "selected": admin.subscription_template_key or "original",

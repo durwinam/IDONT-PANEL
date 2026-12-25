@@ -494,7 +494,8 @@ PYDASH
       && grep -q '"multiplier"' "$STAGE/dashboard/build/statics/locales/fa.json" \
       && grep -q '"styleVipTemplate"' "$STAGE/dashboard/build/statics/locales/en.json" \
       && grep -q '"developerCredit"' "$STAGE/dashboard/build/statics/locales/en.json"; then
-      DASHBOARD_REUSE=1
+      # Reuse is opt-in: a reused build can hide new UI after an update.
+      DASHBOARD_REUSE="${IDONT_PANEL_REUSE_DASHBOARD:-0}"
       log "Dashboard source unchanged: reusing verified compiled assets; Vite build skipped."
     else
       rm -rf "$STAGE/dashboard/build"

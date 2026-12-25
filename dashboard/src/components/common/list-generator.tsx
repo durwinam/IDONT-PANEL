@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import React, { useMemo, useState } from 'react'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -277,10 +278,10 @@ export function ListGenerator<T>({
                   disabled={sortingDisabled}
                   {...(!sortingDisabled ? props?.attributes : {})}
                   {...(!sortingDisabled ? props?.listeners : {})}
-                  aria-label="Drag to reorder"
+                  aria-label={i18n.t('hc.s7')}
                 >
                   <GripVertical className="size-5 shrink-0" />
-                  <span className="sr-only">Drag to reorder</span>
+                  <span className="sr-only">{i18n.t('hc.s7')}</span>
                 </button>
               )}
               {enableSelection && (
@@ -356,7 +357,7 @@ export function ListGenerator<T>({
           return <SortableListRow key={rowId} rowId={rowId} sortingDisabled={sortingDisabled} instantSortReorder={instantSortReorder} renderRow={props => renderRowContent(props)} />
         })}
 
-      {shouldShowEmptyState && (emptyState ?? <div className="bg-background text-muted-foreground rounded-md border px-3 py-6 text-center text-sm">No results.</div>)}
+      {shouldShowEmptyState && (emptyState ?? <div className="bg-background text-muted-foreground rounded-md border px-3 py-6 text-center text-sm">{i18n.t('hc.s6')}</div>)}
     </div>
   )
 }

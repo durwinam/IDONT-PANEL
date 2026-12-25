@@ -35,10 +35,10 @@ def _alter_ids(old, new):
 
 
 def upgrade() -> None:
+    # Do not set a server-side default on mtproto_proxy_ids: JSON column defaults
+    # are not portable across MySQL/MariaDB versions. The preceding migration
+    # backfills existing rows and the application supplies [] for new records.
     _alter_ids(sa.Integer(), sa.BigInteger())
-    # JSON server-side defaults are not portable across MySQL/MariaDB variants.
-    # The SQLAlchemy model uses default_factory=list; existing rows are backfilled
-    # by the preceding migration, so no database-level default is needed.
     for table, column, old, new in COLUMNS:
         _alter(table, column, old, new)
 

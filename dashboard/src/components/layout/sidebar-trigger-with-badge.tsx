@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { SidebarTrigger } from '@/components/ui/sidebar'
 import { useVersionCheck } from '@/hooks/use-version-check'
 import { useSystemVersion } from '@/hooks/use-system-version'
@@ -19,7 +20,7 @@ export function SidebarTriggerWithBadge({ showUpdateBadge = true }: SidebarTrigg
   return (
     <div className="relative inline-block">
       <SidebarTrigger />
-      {showBadge && <span className={cn('absolute -top-1 -right-1 h-3 w-3 rounded-full', 'bg-amber-500 dark:bg-amber-400', 'border-background border-2')} aria-label="Update available" />}
+      {showBadge && <span className={cn('absolute -top-1 -right-1 h-3 w-3 rounded-full', 'bg-amber-500 dark:bg-amber-400', 'border-background border-2')} aria-label={i18n.t('hc.s11')} />}
     </div>
   )
 }

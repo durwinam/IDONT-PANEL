@@ -1,3 +1,4 @@
+import { ThemedTimeInput } from '@/components/common/themed-date'
 'use client'
 
 import { addDays } from 'date-fns'
@@ -471,8 +472,8 @@ export function DatePicker({
                   })}
                 </div>
                 <div className="flex items-center gap-4 border-t p-3">
-                  <Input
-                    type="time"
+                  <ThemedTimeInput
+                    
                     value={timeValue}
                     onChange={handleTimeChange}
                     className={cn(

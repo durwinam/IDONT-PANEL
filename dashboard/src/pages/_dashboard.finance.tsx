@@ -1,103 +1,136 @@
+import { FancySelect } from '@/components/common/fancy-select'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { Banknote, Download, Plus, RefreshCcw, Trash2, TrendingUp, Wallet } from 'lucide-react'
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from 'recharts'
-import { ChartContainer, ChartTooltip } from '@/components/ui/chart'
+import { Banknote, Download, Plus, Trash2 } from 'lucide-react'
+import { useTranslation } from 'react-i18next'
+import { useSearchParams } from 'react-router'
+import { Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, XAxis, YAxis } from 'recharts'
 import { toast } from 'sonner'
-import { $fetch, fetcher } from '@/service/http'
 import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { ChartContainer, ChartTooltip, ChartTooltipContent } from '@/components/ui/chart'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { Badge } from '@/components/ui/badge'
+import { DateField } from '@/features/finance/date-field'
+import { $fetch, fetcher } from '@/service/http'
 
-type FinanceEntry = { id: string; title?: string; category?: string; volume_gb?: string; customer_count?: number; amount: number; unit_price_snapshot?: number; occurred_at?: string; created_at?: string; due_at?: string; paid_amount?: number; note?: string }
-type FinanceData = { can_manage_costs: boolean; unit_price: number; orders: FinanceEntry[]; costs: FinanceEntry[]; summary: { order_count: number; customer_count: number; volume_gb: string; revenue: number; cost: number; net: number; cost_coverage_percent: number | null } }
-const money = (value: number) => new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(value)
+type Entry = { id: string; title?: string; category?: string; volume_gb?: string; customer_count?: number; amount: number; occurred_at?: string; created_at?: string; paid_amount?: number; note?: string }
+type Finance = { can_manage_costs: boolean; unit_price: number; orders: Entry[]; costs: Entry[]; summary: { order_count: number; customer_count: number; volume_gb: string; revenue: number; cost: number; net: number } }
+
+const TEXT = {
+  en: { title: 'Accounting', overview: 'Overview', sales: 'Sales', costs: 'Costs', reports: 'Reports', from: 'From date', to: 'To date', revenue: 'Revenue', cost: 'Costs', net: 'Net profit', volume: 'Volume (GB)', trend: 'Revenue and costs', byCategory: 'Costs by category', volumeChart: 'Volume sold (GB)', newSale: 'New sale', customers: 'Customers', amount: 'Amount', paid: 'Paid amount', note: 'Note', record: 'Save', price: 'Price per GB', name: 'Title', category: 'Category', server: 'Server', traffic: 'Traffic', other: 'Other', empty: 'Nothing recorded yet.', saved: 'Saved.', failed: 'The operation failed.', excel: 'Excel report', csv: 'CSV report', exportHelp: 'Exports follow the selected date range.' },
+  fa: { title: 'حسابداری', overview: 'داشبورد مالی', sales: 'فروش‌ها', costs: 'هزینه‌ها', reports: 'گزارش‌ها', from: 'از تاریخ', to: 'تا تاریخ', revenue: 'درآمد', cost: 'هزینه', net: 'سود خالص', volume: 'حجم (گیگابایت)', trend: 'روند درآمد و هزینه', byCategory: 'هزینه‌ها بر اساس دسته', volumeChart: 'حجم فروخته‌شده (گیگابایت)', newSale: 'ثبت فروش', customers: 'تعداد مشتری', amount: 'مبلغ', paid: 'مبلغ پرداخت‌شده', note: 'توضیحات', record: 'ذخیره', price: 'قیمت هر گیگ', name: 'عنوان', category: 'دسته', server: 'سرور', traffic: 'ترافیک', other: 'سایر', empty: 'هنوز موردی ثبت نشده است.', saved: 'ذخیره شد.', failed: 'عملیات انجام نشد.', excel: 'گزارش اکسل', csv: 'گزارش CSV', exportHelp: 'خروجی بر اساس بازه‌ی تاریخ انتخاب‌شده است.' },
+}
+const COLORS = ['hsl(var(--chart-1))', 'hsl(var(--chart-2))', 'hsl(var(--chart-3))']
+const TABS = ['overview', 'sales', 'costs', 'reports'] as const
 
 export default function FinancePage() {
+  const { i18n } = useTranslation()
+  const fa = i18n.language.startsWith('fa')
+  const tx = TEXT[fa ? 'fa' : 'en']
+  const locale = fa ? 'fa-IR-u-ca-persian' : 'en-US'
+  const money = (value: number | string | undefined) => Number(value || 0).toLocaleString(fa ? 'fa-IR' : 'en-US', { maximumFractionDigits: 2 })
+  const [search, setSearch] = useSearchParams()
   const qc = useQueryClient()
-  const [unitPrice, setUnitPrice] = useState('')
-  const [volume, setVolume] = useState('')
-  const [customers, setCustomers] = useState('1')
-  const [amount, setAmount] = useState('')
-  const [note, setNote] = useState('')
-  const [costTitle, setCostTitle] = useState('')
-  const [costAmount, setCostAmount] = useState('')
-  const [costPaidAmount, setCostPaidAmount] = useState('0')
-  const [costPeriod, setCostPeriod] = useState<'one_time' | 'monthly' | 'quarterly' | 'yearly'>('one_time')
-  const [costSupplier, setCostSupplier] = useState('')
-  const [costQuantityGb, setCostQuantityGb] = useState('')
-  const [costUnitPrice, setCostUnitPrice] = useState('')
-  const [costCategory, setCostCategory] = useState<'server' | 'traffic' | 'other'>('server')
-  const [start, setStart] = useState('')
-  const [end, setEnd] = useState('')
-  const params = useMemo(() => { const p = new URLSearchParams(); if (start) p.set('start', new Date(start).toISOString()); if (end) p.set('end', new Date(end).toISOString()); return p.toString() }, [start, end])
-  const query = useQuery({ queryKey: ['/api/finance', params], queryFn: () => fetcher<FinanceData>(`/api/finance${params ? `?${params}` : ''}`) })
-  const refresh = () => qc.invalidateQueries({ queryKey: ['/api/finance'] })
-  const priceMutation = useMutation({ mutationFn: () => fetcher('/api/finance/unit-price', { method: 'PUT', body: { unit_price: Number(unitPrice) } }), onSuccess: () => { toast.success('Pricing saved'); refresh() }, onError: () => toast.error('Could not save pricing') })
-  const orderMutation = useMutation({ mutationFn: () => fetcher('/api/finance/orders', { method: 'POST', body: { volume_gb: volume, customer_count: Number(customers), amount: Number(amount), note: note || null } }), onSuccess: () => { toast.success('Sale recorded'); setVolume(''); setAmount(''); setNote(''); refresh() }, onError: () => toast.error('Could not record sale') })
-  const costMutation = useMutation({ mutationFn: () => fetcher('/api/finance/costs', { method: 'POST', body: { category: costCategory, title: costTitle, amount: Number(costAmount), paid_amount: Number(costPaidAmount || 0), payment_period: costPeriod, supplier: costSupplier || null, quantity_gb: costQuantityGb ? costQuantityGb : null, unit_price: costUnitPrice ? Number(costUnitPrice) : null } }), onSuccess: () => { toast.success('Cost recorded'); setCostTitle(''); setCostAmount(''); setCostPaidAmount('0'); setCostSupplier(''); setCostQuantityGb(''); setCostUnitPrice(''); refresh() }, onError: () => toast.error('Could not record cost') })
-  const deleteMutation = useMutation({ mutationFn: ({ kind, id }: { kind: 'orders' | 'costs'; id: string }) => fetcher(`/api/finance/${kind}/${id}`, { method: 'DELETE' }), onSuccess: refresh, onError: () => toast.error('Could not delete entry') })
-  const data = query.data
-  const dailyAnalytics = useMemo(() => {
-    const days = new Map<string, { day: string; key: string; revenue: number; costs: number }>()
-    for (const item of data?.orders ?? []) {
+  const [start, setStart] = useState<Date | null>(null)
+  const [end, setEnd] = useState<Date | null>(null)
+  const [sale, setSale] = useState({ volume: '', customers: '1', amount: '', note: '' })
+  const [cost, setCost] = useState({ title: '', amount: '', paid: '', category: 'server' })
+  const [price, setPrice] = useState('')
+
+  const params = useMemo(() => {
+    const p = new URLSearchParams()
+    if (start) p.set('start', new Date(start.setHours(0, 0, 0, 0)).toISOString())
+    if (end) p.set('end', new Date(end.setHours(23, 59, 59, 999)).toISOString())
+    return p.toString() ? `?${p}` : ''
+  }, [start, end])
+  const { data, isError } = useQuery({ queryKey: ['/api/finance', params], queryFn: () => fetcher<Finance>(`/api/finance${params}`) })
+  const done = () => { toast.success(tx.saved); qc.invalidateQueries({ queryKey: ['/api/finance'] }) }
+  const fail = () => toast.error(tx.failed)
+  const addSale = useMutation({ mutationFn: () => fetcher('/api/finance/orders', { method: 'POST', body: { volume_gb: sale.volume, customer_count: Number(sale.customers), amount: Number(sale.amount), note: sale.note || null } }), onSuccess: () => { setSale({ volume: '', customers: '1', amount: '', note: '' }); done() }, onError: fail })
+  const addCost = useMutation({ mutationFn: () => fetcher('/api/finance/costs', { method: 'POST', body: { category: cost.category, title: cost.title, amount: Number(cost.amount), paid_amount: Number(cost.paid || 0), payment_period: 'one_time', supplier: null, quantity_gb: null, unit_price: null } }), onSuccess: () => { setCost({ title: '', amount: '', paid: '', category: 'server' }); done() }, onError: fail })
+  const savePrice = useMutation({ mutationFn: () => fetcher('/api/finance/unit-price', { method: 'PUT', body: { unit_price: Number(price) } }), onSuccess: () => { setPrice(''); done() }, onError: fail })
+  const remove = useMutation({ mutationFn: (path: string) => fetcher(`/api/finance/${path}`, { method: 'DELETE' }), onSuccess: done, onError: fail })
+
+  const canCosts = Boolean(data?.can_manage_costs)
+  const requested = search.get('tab') as (typeof TABS)[number]
+  const tabs = TABS.filter(key => key !== 'costs' || canCosts)
+  const tab = tabs.includes(requested) ? requested : 'overview'
+
+  const daily = useMemo(() => {
+    const days = new Map<string, { key: string; day: string; revenue: number; cost: number; volume: number }>()
+    const add = (item: Entry, field: 'revenue' | 'cost') => {
       const raw = item.occurred_at || item.created_at
-      if (!raw) continue
+      if (!raw) return
       const key = new Date(raw).toISOString().slice(0, 10)
-      const row = days.get(key) ?? { key, day: new Date(`${key}T00:00:00`).toLocaleDateString(), revenue: 0, costs: 0 }
-      row.revenue += Number(item.amount || 0)
+      const row = days.get(key) ?? { key, day: new Date(`${key}T12:00:00`).toLocaleDateString(locale, { month: 'short', day: 'numeric' }), revenue: 0, cost: 0, volume: 0 }
+      row[field] += Number(item.amount || 0)
+      row.volume += Number(item.volume_gb || 0)
       days.set(key, row)
     }
-    for (const item of data?.costs ?? []) {
-      const raw = item.created_at || item.due_at
-      if (!raw) continue
-      const key = new Date(raw).toISOString().slice(0, 10)
-      const row = days.get(key) ?? { key, day: new Date(`${key}T00:00:00`).toLocaleDateString(), revenue: 0, costs: 0 }
-      row.costs += Number(item.amount || 0)
-      days.set(key, row)
-    }
+    data?.orders.forEach(item => add(item, 'revenue'))
+    data?.costs.forEach(item => add(item, 'cost'))
     return [...days.values()].sort((a, b) => a.key.localeCompare(b.key)).slice(-31)
-  }, [data?.orders, data?.costs])
-  const exportCsv = async () => {
+  }, [data, locale])
+  const categories = (['server', 'traffic', 'other'] as const).map(key => ({ name: tx[key], value: (data?.costs ?? []).filter(c => c.category === key).reduce((sum, c) => sum + Number(c.amount || 0), 0) })).filter(c => c.value > 0)
+
+  const download = async (kind: 'csv' | 'xlsx') => {
     try {
-      const csv = await fetcher<string>(`/api/finance/export.csv${params ? `?${params}` : ''}`)
-      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+      const blob = await $fetch<Blob>(`/api/finance/export.${kind}${params}`, { responseType: 'blob' })
       const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = 'idont-finance.csv'
-      anchor.click()
+      const link = Object.assign(document.createElement('a'), { href: url, download: `idont-finance.${kind}` })
+      link.click()
       URL.revokeObjectURL(url)
-    } catch { toast.error('Could not export finance report') }
+    } catch { fail() }
   }
-  const exportXlsx = async () => {
-    try {
-      const blob = await $fetch<Blob>(`/api/finance/export.xlsx${params ? `?${params}` : ''}`, { responseType: 'blob' })
-      const url = URL.createObjectURL(blob)
-      const anchor = document.createElement('a')
-      anchor.href = url
-      anchor.download = 'idont-finance.xlsx'
-      anchor.click()
-      URL.revokeObjectURL(url)
-    } catch { toast.error('Could not export finance report') }
-  }
-  return <div className="w-full space-y-4 p-4 pb-8">
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h1 className="text-2xl font-semibold flex items-center gap-2"><Banknote className="h-6 w-6"/>Finance & Revenue</h1><p className="text-sm text-muted-foreground">Private ledger for the signed-in account. Historical sale prices are kept as snapshots.</p></div><div className="flex gap-2"><Button variant="outline" size="sm" onClick={exportCsv} disabled={!data}><Download className="mr-2 h-4 w-4"/>Export CSV</Button><Button variant="outline" size="sm" onClick={exportXlsx} disabled={!data}><Download className="mr-2 h-4 w-4"/>Export Excel</Button><Button variant="outline" size="sm" onClick={() => query.refetch()} disabled={query.isFetching}><RefreshCcw className="mr-2 h-4 w-4"/>Refresh</Button></div></div>
-    <div className="flex flex-wrap gap-2 items-end"><div className="space-y-1"><Label>From</Label><Input type="datetime-local" value={start} onChange={e => setStart(e.target.value)}/></div><div className="space-y-1"><Label>To</Label><Input type="datetime-local" value={end} onChange={e => setEnd(e.target.value)}/></div></div>
-    {query.isError && <Card><CardContent className="p-4 text-sm text-destructive">Could not load finance data. Check account permissions and API availability.</CardContent></Card>}
-    <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{[['Revenue',data?.summary.revenue],...(data?.can_manage_costs ? [['Costs',data?.summary.cost],['Net',data?.summary.net]] : []),['Volume (GB)',data?.summary.volume_gb]].map(([label,value]) => <Card key={String(label)}><CardHeader className="pb-2"><CardDescription>{label}</CardDescription><CardTitle>{value === undefined ? '—' : typeof value === 'number' ? money(value) : value}</CardTitle></CardHeader></Card>)}</div>
-    {dailyAnalytics.length > 0 && <Card><CardHeader><CardTitle>Daily revenue {data?.can_manage_costs ? '& costs' : ''}</CardTitle><CardDescription>Daily totals in the selected date range. Only this account's ledger is included.</CardDescription></CardHeader><CardContent><ChartContainer config={{ revenue: { label: 'Revenue', color: 'hsl(var(--chart-1))' }, costs: { label: 'Costs', color: 'hsl(var(--chart-2))' } }} className="h-[260px] w-full"><BarChart data={dailyAnalytics} margin={{ top: 8, right: 12, left: 4, bottom: 4 }}><CartesianGrid vertical={false}/><XAxis dataKey="day" tickLine={false} axisLine={false} minTickGap={24}/><YAxis tickLine={false} axisLine={false} width={72} tickFormatter={value => money(Number(value))}/><ChartTooltip cursor={false}/><Bar dataKey="revenue" fill="var(--color-revenue)" radius={[4,4,0,0]} isAnimationActive={dailyAnalytics.length < 60}/>{data?.can_manage_costs && <Bar dataKey="costs" fill="var(--color-costs)" radius={[4,4,0,0]} isAnimationActive={dailyAnalytics.length < 60}/>}</BarChart></ChartContainer></CardContent></Card>}
-    <div className="grid gap-4 xl:grid-cols-2">
-      <Card><CardHeader><CardTitle className="flex items-center gap-2"><TrendingUp className="h-5 w-5"/>Pricing & Sale Entry</CardTitle><CardDescription>Each sale stores the unit price used at the time of recording.</CardDescription></CardHeader><CardContent className="space-y-4">
-        <div className="flex gap-2"><Input type="number" min="0" value={unitPrice} placeholder={`Current price: ${data?.unit_price ?? 0}`} onChange={e => setUnitPrice(e.target.value)}/><Button disabled={!unitPrice || priceMutation.isPending} onClick={() => priceMutation.mutate()}>Save price</Button></div>
-        <div className="grid gap-2 sm:grid-cols-2"><div className="space-y-1"><Label>Volume (GB)</Label><Input type="number" min="0.001" step="0.001" value={volume} onChange={e => setVolume(e.target.value)}/></div><div className="space-y-1"><Label>Customers</Label><Input type="number" min="0" value={customers} onChange={e => setCustomers(e.target.value)}/></div><div className="space-y-1"><Label>Received amount</Label><Input type="number" min="0" value={amount} onChange={e => setAmount(e.target.value)}/></div><div className="space-y-1"><Label>Note (optional)</Label><Input value={note} onChange={e => setNote(e.target.value)}/></div></div>
-        <Button className="w-full" disabled={!volume || Number(volume) <= 0 || !amount || Number(amount) < 0 || orderMutation.isPending} onClick={() => orderMutation.mutate()}><Plus className="mr-2 h-4 w-4"/>Record sale</Button>
+  const field = (label: string, value: string, onChange: (v: string) => void, type = 'number') => <div className="grid gap-1.5"><Label>{label}</Label><Input type={type} min="0" value={value} onChange={e => onChange(e.target.value)} /></div>
+  const chart = (title: string, body: React.ReactElement, className = '') => <Card className={`overflow-hidden ${className}`}><CardHeader><CardTitle className="text-base">{title}</CardTitle></CardHeader><CardContent>
+    {daily.length === 0 ? <p className="py-16 text-center text-sm text-muted-foreground">{tx.empty}</p> : <div dir="ltr"><ChartContainer config={{ revenue: { label: tx.revenue, color: COLORS[0] }, cost: { label: tx.cost, color: COLORS[1] }, volume: { label: tx.volume, color: COLORS[2] } }} className="h-64 w-full">{body}</ChartContainer></div>}</CardContent></Card>
+  const list = (kind: 'orders' | 'costs', items: Entry[]) => <Card><CardContent className="grid gap-2 p-3">
+    {items.length === 0 ? <p className="py-8 text-center text-sm text-muted-foreground">{tx.empty}</p> : items.slice().reverse().map(item => <div key={item.id} className="flex items-center justify-between gap-3 rounded-xl border p-3">
+      <div className="min-w-0"><p className="truncate font-medium">{kind === 'orders' ? `${money(item.volume_gb)} GB · ${money(item.customer_count)} ${tx.customers}` : item.title}</p>
+        <p className="text-xs text-muted-foreground">{new Date(item.occurred_at || item.created_at || Date.now()).toLocaleDateString(locale)}{item.note ? ` · ${item.note}` : ''}</p></div>
+      <div className="flex items-center gap-2"><b className="text-primary">{money(item.amount)}</b><Button size="icon" variant="ghost" onClick={() => remove.mutate(`${kind}/${item.id}`)}><Trash2 className="h-4 w-4" /></Button></div>
+    </div>)}</CardContent></Card>
+
+  const stats = [[tx.revenue, data?.summary.revenue], ...(canCosts ? [[tx.cost, data?.summary.cost], [tx.net, data?.summary.net]] : []), [tx.volume, data?.summary.volume_gb]] as [string, number | string | undefined][]
+
+  return <div dir={fa ? 'rtl' : 'ltr'} className="w-full space-y-4 p-4 pb-8">
+    <div className="flex flex-wrap items-center justify-between gap-3"><h1 className="flex items-center gap-2 text-2xl font-bold"><Banknote className="h-6 w-6 text-primary" />{tx.title}</h1>
+      <div className="flex flex-wrap gap-2"><DateField fa={fa} label={tx.from} value={start} onChange={setStart} /><DateField fa={fa} label={tx.to} value={end} onChange={setEnd} /></div></div>
+    <div className="flex gap-1 overflow-x-auto rounded-xl border bg-muted/40 p-1">{tabs.map(key => <button type="button" key={key} onClick={() => setSearch({ tab: key })} className={`whitespace-nowrap rounded-lg px-4 py-2 text-sm font-medium transition ${tab === key ? 'bg-primary text-primary-foreground shadow' : 'text-muted-foreground hover:bg-muted'}`}>{tx[key]}</button>)}</div>
+    {isError ? <p className="text-sm text-destructive">{tx.failed}</p> : null}
+
+    {tab === 'overview' ? <>
+      <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">{stats.map(([label, value], i) => <Card key={label} className="relative overflow-hidden"><div className="absolute inset-x-0 top-0 h-1" style={{ background: COLORS[i % 3] }} /><CardContent className="p-4"><p className="text-sm text-muted-foreground">{label}</p><p className="mt-1 text-3xl font-bold tabular-nums">{money(value)}</p></CardContent></Card>)}</div>
+      <div className="grid gap-4 xl:grid-cols-3">
+        {chart(tx.trend, <AreaChart data={daily}><defs><linearGradient id="fin-rev" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor={COLORS[0]} stopOpacity={0.5} /><stop offset="1" stopColor={COLORS[0]} stopOpacity={0} /></linearGradient></defs><CartesianGrid vertical={false} /><XAxis dataKey="day" tickLine={false} axisLine={false} /><YAxis width={55} tickLine={false} axisLine={false} tickFormatter={money} /><ChartTooltip content={<ChartTooltipContent />} /><Area type="monotone" dataKey="revenue" stroke={COLORS[0]} strokeWidth={3} fill="url(#fin-rev)" />{canCosts ? <Area type="monotone" dataKey="cost" stroke={COLORS[1]} strokeWidth={2} fill="transparent" /> : null}</AreaChart>, 'xl:col-span-2')}
+        {canCosts && categories.length ? chart(tx.byCategory, <PieChart><ChartTooltip /><Pie data={categories} dataKey="value" nameKey="name" innerRadius={55} outerRadius={95} paddingAngle={4}>{categories.map((c, i) => <Cell key={c.name} fill={COLORS[i % 3]} />)}</Pie></PieChart>) : null}
+      </div>
+      {chart(tx.volumeChart, <BarChart data={daily}><CartesianGrid vertical={false} /><XAxis dataKey="day" tickLine={false} axisLine={false} /><YAxis width={45} tickLine={false} axisLine={false} /><ChartTooltip content={<ChartTooltipContent />} /><Bar dataKey="volume" fill={COLORS[2]} radius={[8, 8, 0, 0]} /></BarChart>)}
+    </> : null}
+
+    {tab === 'sales' ? <>
+      <Card><CardHeader><CardTitle className="text-base">{tx.newSale}</CardTitle></CardHeader><CardContent className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        {field(tx.volume, sale.volume, v => setSale({ ...sale, volume: v, amount: data?.unit_price ? String(Number(v) * data.unit_price) : sale.amount }))}
+        {field(tx.customers, sale.customers, v => setSale({ ...sale, customers: v }))}{field(tx.amount, sale.amount, v => setSale({ ...sale, amount: v }))}{field(tx.note, sale.note, v => setSale({ ...sale, note: v }), 'text')}
+        <Button className="sm:col-span-2 xl:col-span-4" disabled={!(Number(sale.volume) > 0) || !sale.amount || addSale.isPending} onClick={() => addSale.mutate()}><Plus className="me-1 h-4 w-4" />{tx.record}</Button>
+        <div className="flex items-end gap-2 sm:col-span-2">{field(`${tx.price} (${money(data?.unit_price)})`, price, setPrice)}<Button variant="outline" disabled={!price} onClick={() => savePrice.mutate()}>{tx.record}</Button></div>
       </CardContent></Card>
-      {data?.can_manage_costs && <Card><CardHeader><CardTitle className="flex items-center gap-2"><Wallet className="h-5 w-5"/>Costs</CardTitle><CardDescription>Server, traffic and miscellaneous costs. Access is controlled by the account's permissions.</CardDescription></CardHeader><CardContent className="space-y-3"><div className="grid gap-2 sm:grid-cols-2"><div className="space-y-1"><Label>Category</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={costCategory} onChange={e => setCostCategory(e.target.value as any)}><option value="server">Server</option><option value="traffic">Traffic</option><option value="other">Other</option></select></div><div className="space-y-1"><Label>Title</Label><Input value={costTitle} onChange={e => setCostTitle(e.target.value)}/></div><div className="space-y-1"><Label>Total amount</Label><Input type="number" min="0" value={costAmount} onChange={e => setCostAmount(e.target.value)}/></div><div className="space-y-1"><Label>Paid amount</Label><Input type="number" min="0" value={costPaidAmount} onChange={e => setCostPaidAmount(e.target.value)}/></div><div className="space-y-1"><Label>Payment period</Label><select className="h-10 w-full rounded-md border bg-background px-3 text-sm" value={costPeriod} onChange={e => setCostPeriod(e.target.value as any)}><option value="one_time">One time</option><option value="monthly">Monthly</option><option value="quarterly">Quarterly</option><option value="yearly">Yearly</option></select></div><div className="space-y-1"><Label>Supplier (optional)</Label><Input value={costSupplier} onChange={e => setCostSupplier(e.target.value)}/></div><div className="space-y-1"><Label>Traffic volume GB (optional)</Label><Input type="number" min="0.001" step="0.001" value={costQuantityGb} onChange={e => setCostQuantityGb(e.target.value)}/></div><div className="space-y-1"><Label>Unit price (optional)</Label><Input type="number" min="0" value={costUnitPrice} onChange={e => setCostUnitPrice(e.target.value)}/></div></div><Button className="w-full" variant="secondary" disabled={!costTitle.trim() || !costAmount || Number(costAmount) < 0 || costMutation.isPending} onClick={() => costMutation.mutate()}><Plus className="mr-2 h-4 w-4"/>Record cost</Button></CardContent></Card>}
-    </div>
-    <Card><CardHeader><CardTitle>Recent sales</CardTitle><CardDescription>{data?.summary.order_count ?? 0} sales · {data?.summary.customer_count ?? 0} customers</CardDescription></CardHeader><CardContent className="space-y-2">{(data?.orders || []).slice().reverse().map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><div className="font-medium">{item.volume_gb} GB · {item.customer_count} customers</div><div className="text-xs text-muted-foreground">{item.occurred_at ? new Date(item.occurred_at).toLocaleString() : ''} · unit price snapshot {money(item.unit_price_snapshot || 0)}</div>{item.note && <div className="text-xs text-muted-foreground">{item.note}</div>}</div><div className="flex items-center gap-2"><Badge>{money(item.amount)}</Badge><Button size="icon" variant="ghost" onClick={() => deleteMutation.mutate({ kind: 'orders', id: item.id })}><Trash2 className="h-4 w-4"/></Button></div></div>)}{!data?.orders?.length && <p className="py-4 text-center text-sm text-muted-foreground">No sales recorded in this period.</p>}</CardContent></Card>
-    {data?.can_manage_costs && <Card><CardHeader><CardTitle>Recent costs</CardTitle></CardHeader><CardContent className="space-y-2">{(data?.costs || []).slice().reverse().map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-3 rounded-lg border p-3"><div><div className="font-medium">{item.title}</div><div className="text-xs text-muted-foreground">{item.category} · {item.payment_period || 'one_time'} · paid {money(item.paid_amount || 0)} / {money(item.amount)} · {item.created_at ? new Date(item.created_at).toLocaleString() : ''}</div></div><div className="flex items-center gap-2"><Badge variant="secondary">{money(item.amount)}</Badge><Button size="icon" variant="ghost" onClick={() => deleteMutation.mutate({ kind: 'costs', id: item.id })}><Trash2 className="h-4 w-4"/></Button></div></div>)}{!data?.costs?.length && <p className="py-4 text-center text-sm text-muted-foreground">No costs recorded in this period.</p>}</CardContent></Card>}
+      {list('orders', data?.orders ?? [])}
+    </> : null}
+
+    {tab === 'costs' ? <>
+      <Card><CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
+        {field(tx.name, cost.title, v => setCost({ ...cost, title: v }), 'text')}
+        <div className="grid gap-1.5"><Label>{tx.category}</Label><FancySelect className="h-10 rounded-md border bg-background px-3 text-sm" value={cost.category} onChange={e => setCost({ ...cost, category: e.target.value })}>{(['server', 'traffic', 'other'] as const).map(key => <option key={key} value={key}>{tx[key]}</option>)}</FancySelect></div>
+        {field(tx.amount, cost.amount, v => setCost({ ...cost, amount: v }))}{field(tx.paid, cost.paid, v => setCost({ ...cost, paid: v }))}
+        <Button className="sm:col-span-2 xl:col-span-4" disabled={!cost.title || !cost.amount || addCost.isPending} onClick={() => addCost.mutate()}><Plus className="me-1 h-4 w-4" />{tx.record}</Button>
+      </CardContent></Card>
+      {list('costs', data?.costs ?? [])}
+    </> : null}
+
+    {tab === 'reports' ? <Card><CardContent className="space-y-3 p-4"><p className="text-sm text-muted-foreground">{tx.exportHelp}</p><div className="flex flex-wrap gap-2">
+      <Button onClick={() => download('xlsx')}><Download className="me-1 h-4 w-4" />{tx.excel}</Button><Button variant="outline" onClick={() => download('csv')}><Download className="me-1 h-4 w-4" />{tx.csv}</Button></div></CardContent></Card> : null}
   </div>
 }

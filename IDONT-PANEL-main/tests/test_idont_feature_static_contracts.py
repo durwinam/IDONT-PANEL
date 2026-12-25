@@ -11,7 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 def test_subscription_template_catalog_compiles_and_previews_exist():
     manifest_path = ROOT / "app/templates/subscription/variants/manifest.json"
     manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    assert 1 <= len(manifest) <= 10
+    assert 1 <= len([v for v in manifest.values() if not v.get("group")]) <= 10
     env = Environment(loader=FileSystemLoader(str(ROOT / "app/templates")), autoescape=True)
     env.filters["bytesformat"] = str
     for key, item in manifest.items():

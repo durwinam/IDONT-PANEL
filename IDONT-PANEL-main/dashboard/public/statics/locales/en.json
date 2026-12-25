@@ -1517,7 +1517,9 @@
       "selected": "Selected",
       "bundled": "Included with IDONT PANEL",
       "current": "Current template",
-      "use": "Use this template"
+      "use": "Use this template",
+      "designs": "View designs",
+      "pickDesign": "Tap a design to use it."
     }
   },
   "clientTemplates": {
@@ -1567,10 +1569,10 @@
   "core.socket.not_connected": "Not Connected",
   "core.successMessage": "Core settings updated successfully",
   "core.title": "Core Configs Settings",
-  "core.toggleSuccess": "Core «{name}» has been toggled successfully",
-  "core.toggleFailed": "Failed to toggle core «{name}»",
-  "core.deleteSuccess": "Core «{name}» has been removed successfully",
-  "core.deleteFailed": "Failed to remove core «{name}»",
+  "core.toggleSuccess": "Core «{{name}}» has been toggled successfully",
+  "core.toggleFailed": "Failed to toggle core «{{name}}»",
+  "core.deleteSuccess": "Core «{{name}}» has been removed successfully",
+  "core.deleteFailed": "Failed to remove core «{{name}}»",
   "core.deleteConfirm": "Are you sure you want to remove {{name}}?",
   "core.bulkDeleteSuccess": "{{count}} cores deleted successfully.",
   "core.bulkDeleteFailed": "Failed to delete selected cores.",
@@ -4917,5 +4919,9 @@
     "s180": "Refresh topology",
     "s181": "Export CSV",
     "s182": "Admin ID must be numeric"
-  }
+  },
+  "type": "Type",
+  "url": "URL",
+  "selectServer": "Select server",
+  "unnamed": "Unnamed"
 }

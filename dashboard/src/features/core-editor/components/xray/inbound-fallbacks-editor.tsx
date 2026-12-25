@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import type { Fallback } from '@pasarguard/xray-config-kit'
 import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/components/ui/accordion'
 import { Button } from '@/components/ui/button'
@@ -177,7 +178,7 @@ export function InboundFallbacksEditor({ className, fallbacks, onPersist }: Inbo
                       />
                     </div>
                     <div className="flex w-full min-w-0 flex-col gap-1.5 sm:col-span-2">
-                      <Label className="text-muted-foreground text-xs font-medium">PROXY protocol (xver)</Label>
+                      <Label className="text-muted-foreground text-xs font-medium">{i18n.t('hc.s24')}</Label>
                       <Select value={String(row.xver)} onValueChange={v => updateRow(row.id, { xver: Number(v) as 0 | 1 | 2 })}>
                         <SelectTrigger className="h-10 w-full min-w-0">
                           <SelectValue />

@@ -1,3 +1,4 @@
+import { FancySelect } from '@/components/common/fancy-select'
 import { useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { toast } from 'sonner'
@@ -81,7 +82,7 @@ export function OutboundPingToolbar({ tags, state }: { tags: string[]; state: Ou
   return (
     <div className="flex items-center gap-2">
       {state.nodes.length > 1 && (
-        <select
+        <FancySelect
           aria-label={t('coreEditor.outbound.latency.node', { defaultValue: 'Connected node' })}
           className="bg-background h-9 max-w-32 rounded-md border px-2 text-sm"
           value={state.nodeId ?? ''}
@@ -92,7 +93,7 @@ export function OutboundPingToolbar({ tags, state }: { tags: string[]; state: Ou
               {node.name}
             </option>
           ))}
-        </select>
+        </FancySelect>
       )}
       <Button type="button" variant="outline" size="sm" className="h-9" disabled={!tags.length || state.pending.length > 0} onClick={() => void state.ping(tags, true)}>
         {state.pending.length > 0 ? <Loader2 className="size-4 animate-spin" /> : <Gauge className="size-4" />}

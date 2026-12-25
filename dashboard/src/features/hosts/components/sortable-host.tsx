@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { useSortable } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
 import { UniqueIdentifier } from '@dnd-kit/core'
@@ -60,7 +61,7 @@ export default function SortableHost({ host, onEdit, onDuplicate, onDataChanged,
             disabled={disabled || !canUpdate}
           >
             <GripVertical className="h-5 w-5" />
-            <span className="sr-only">Drag to reorder</span>
+            <span className="sr-only">{i18n.t('hc.s7')}</span>
           </button>
           <div className="min-w-0 flex-1">
             <div className="flex min-w-0 items-center gap-2">

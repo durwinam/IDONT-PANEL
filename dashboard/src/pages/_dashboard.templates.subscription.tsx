@@ -6,6 +6,7 @@ import { toast } from 'sonner'
 
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Skeleton } from '@/components/ui/skeleton'
 import { fetcher } from '@/service/http'
@@ -16,6 +17,7 @@ type SubscriptionTemplate = {
   label?: string
   preview?: string
   source?: string
+  group?: string
   selected: boolean
 }
 type CatalogResponse = { templates: SubscriptionTemplate[]; selected: string }
@@ -59,6 +61,55 @@ function TemplatePreview({ tkey, name, src }: { tkey: string; name: string; src?
   )
 }
 
+function RowTemplateCard({ items, pending, onSelect }: { items: SubscriptionTemplate[]; pending: boolean; onSelect: (key: string) => void }) {
+  const { t } = useTranslation()
+  const [open, setOpen] = useState(false)
+  const current = items.find(item => item.selected)
+  const cover = current || items[0]
+
+  return (
+    <>
+      <Card className={`overflow-hidden transition-colors ${current ? 'border-primary/70 ring-1 ring-primary/20' : ''}`}>
+        <button type="button" className="block aspect-[4/3] w-full overflow-hidden bg-muted" onClick={() => setOpen(true)} aria-label="Row-Template">
+          <TemplatePreview key={cover.key} tkey={cover.key} name={cover.name} src={cover.preview} />
+        </button>
+        <CardHeader className="space-y-1 pb-2">
+          <div className="flex items-center justify-between gap-2">
+            <CardTitle className="text-base" dir="ltr">Row-Template</CardTitle>
+            <Badge variant="secondary">{items.length}</Badge>
+          </div>
+          <CardDescription>{current ? current.name : 'Row-Template (MIT)'}</CardDescription>
+        </CardHeader>
+        <CardContent className="pt-2">
+          <Button className="w-full" onClick={() => setOpen(true)}>{t('templates.subscription.designs', { defaultValue: 'View designs' })}</Button>
+        </CardContent>
+      </Card>
+      <Dialog open={open} onOpenChange={setOpen}>
+        <DialogContent className="max-h-[90dvh] max-w-4xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Row-Template</DialogTitle>
+            <DialogDescription>{t('templates.subscription.pickDesign', { defaultValue: 'Tap a design to use it.' })}</DialogDescription>
+          </DialogHeader>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+            {items.map(item => (
+              <button key={item.key} type="button" disabled={pending} aria-pressed={item.selected} onClick={() => onSelect(item.key)}
+                className={`overflow-hidden rounded-xl border bg-card text-start transition hover:-translate-y-0.5 hover:border-primary/60 hover:shadow-lg disabled:opacity-60 ${item.selected ? 'border-primary ring-2 ring-primary/30' : ''}`}>
+                <div className="aspect-[9/16] overflow-hidden bg-muted">
+                  <img src={resolvePreview(item.preview)} alt={item.name} loading="lazy" className="h-full w-full object-cover object-top" />
+                </div>
+                <div className="flex items-center justify-between gap-2 px-3 py-2 text-sm font-medium" dir="ltr">
+                  <span className="truncate">{item.name}</span>
+                  {item.selected ? <Check className="h-4 w-4 shrink-0 text-primary" /> : null}
+                </div>
+              </button>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </>
+  )
+}
+
 export default function MultiSubscriptionPage() {
   const { t } = useTranslation()
   const queryClient = useQueryClient()
@@ -94,7 +145,8 @@ export default function MultiSubscriptionPage() {
       {isError ? <Card><CardContent className="flex flex-col items-center gap-3 p-8 text-center text-sm text-muted-foreground">{t('templates.subscription.loadError', { defaultValue: 'Could not load subscription templates.' })}<Button variant="outline" onClick={() => refetch()}>{t('retry')}</Button></CardContent></Card> : null}
 
       {data?.templates?.length ? <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
-        {data.templates.map(template => {
+        {data.templates.some(item => item.group === 'row') ? <RowTemplateCard items={data.templates.filter(item => item.group === 'row')} pending={selectMutation.isPending} onSelect={key => selectMutation.mutate(key)} /> : null}
+        {data.templates.filter(item => !item.group).map(template => {
           const selected = template.key === data.selected
           return <Card key={template.key} className={`overflow-hidden transition-colors ${selected ? 'border-primary/70 ring-1 ring-primary/20' : ''}`}>
             <div className="relative aspect-[4/3] overflow-hidden bg-muted">

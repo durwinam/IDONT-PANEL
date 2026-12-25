@@ -1,3 +1,4 @@
+import { FancySelect } from '@/components/common/fancy-select'
 import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Megaphone, Network, Plus, Trash2 } from 'lucide-react'
@@ -112,7 +113,7 @@ export function ConnectionDialog({ proxy, onClose, onDone }: { proxy: TunnelProx
       <div className="grid grid-cols-2 gap-2"><button type="button" className={toggle('direct')} onClick={() => setMode('direct')}>{t('nodes.tunnel.direct', { defaultValue: 'Direct' })}</button><button type="button" className={toggle('tunnel')} onClick={() => setMode('tunnel')}>{t('nodes.tunnel.viaTunnel', { defaultValue: 'Via tunnel' })}</button></div>
       {mode === 'tunnel' ? <>
         {tunnels.length === 0 ? <p className="text-sm text-muted-foreground">{t('nodes.tunnel.noTunnels', { defaultValue: 'Add a tunnel first.' })}</p> : <div className="grid gap-1.5"><Label>{t('nodes.tunnel.tunnel', { defaultValue: 'Tunnel' })}</Label>
-          <select className={selectClass} value={tunnelId} onChange={e => setTunnelId(e.target.value)}>{tunnels.map(item => <option key={item.id} value={item.id}>{item.name} — {item.host}</option>)}</select></div>}
+          <FancySelect className={selectClass} value={tunnelId} onChange={e => setTunnelId(e.target.value)}>{tunnels.map(item => <option key={item.id} value={item.id}>{item.name} — {item.host}</option>)}</FancySelect></div>}
         <div className="grid gap-1.5"><Label>{t('nodes.tunnel.forwardPort', { defaultValue: 'Forward port (Iran)' })}</Label><Input dir="ltr" type="number" min="1" max="65535" value={forwardPort} onChange={e => setForwardPort(e.target.value)} placeholder="443" /></div>
         <div className="grid gap-1.5"><Label>{t('nodes.tunnel.forwardName', { defaultValue: 'Forward name (optional)' })}</Label><Input dir="ltr" value={forwardName} onChange={e => setForwardName(e.target.value)} placeholder={forwardPort ? `fwd-${forwardPort}` : 'fwd-443'} />
           <p className="text-xs text-muted-foreground">{t('nodes.tunnel.forwardNameHelp', { defaultValue: 'Must match the forward created on the Iran server (default: fwd-<port>).' })}</p></div>

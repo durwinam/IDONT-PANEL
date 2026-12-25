@@ -1,3 +1,4 @@
+import { FancySelect } from '@/components/common/fancy-select'
 import { useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Banknote, Download, Plus, Trash2 } from 'lucide-react'
@@ -122,7 +123,7 @@ export default function FinancePage() {
     {tab === 'costs' ? <>
       <Card><CardContent className="grid gap-3 p-4 sm:grid-cols-2 xl:grid-cols-4">
         {field(tx.name, cost.title, v => setCost({ ...cost, title: v }), 'text')}
-        <div className="grid gap-1.5"><Label>{tx.category}</Label><select className="h-10 rounded-md border bg-background px-3 text-sm" value={cost.category} onChange={e => setCost({ ...cost, category: e.target.value })}>{(['server', 'traffic', 'other'] as const).map(key => <option key={key} value={key}>{tx[key]}</option>)}</select></div>
+        <div className="grid gap-1.5"><Label>{tx.category}</Label><FancySelect className="h-10 rounded-md border bg-background px-3 text-sm" value={cost.category} onChange={e => setCost({ ...cost, category: e.target.value })}>{(['server', 'traffic', 'other'] as const).map(key => <option key={key} value={key}>{tx[key]}</option>)}</FancySelect></div>
         {field(tx.amount, cost.amount, v => setCost({ ...cost, amount: v }))}{field(tx.paid, cost.paid, v => setCost({ ...cost, paid: v }))}
         <Button className="sm:col-span-2 xl:col-span-4" disabled={!cost.title || !cost.amount || addCost.isPending} onClick={() => addCost.mutate()}><Plus className="me-1 h-4 w-4" />{tx.record}</Button>
       </CardContent></Card>

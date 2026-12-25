@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { ColumnDef } from '@tanstack/react-table'
 import { MoreVertical, Trash2, Edit2, RotateCcw, KeyRound, UserRound } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -133,7 +134,7 @@ export const setupColumns = ({ t, onEdit, onDelete, onRevoke, admins }: ColumnsP
           <DropdownMenu>
             <DropdownMenuTrigger asChild onClick={e => e.stopPropagation()}>
               <Button type="button" variant="ghost" size="icon" className="h-8 w-8">
-                <span className="sr-only">Open menu</span>
+                <span className="sr-only">{i18n.t('hc.s14')}</span>
                 <MoreVertical className="!h-3.5 !w-3.5" />
               </Button>
             </DropdownMenuTrigger>

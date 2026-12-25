@@ -1,3 +1,4 @@
+import i18n from 'i18next'
 import { Language } from '@/components/common/language'
 import Snowfall from '@/components/common/snowfall'
 import { useTheme } from '@/app/providers/theme-provider'
@@ -168,7 +169,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   const { setOpenMobile, openMobile, state, isMobile, toggleSidebar } = useSidebar()
   const { resolvedTheme } = useTheme()
   const [showCollapseButton, setShowCollapseButton] = useState(false)
-  const displayVersion = canReadSystem && systemVersion ? `${t('version.label', { defaultValue: 'Version' })} v${systemVersion}` : ''
   const touchStartX = useRef<number | null>(null)
   const touchEndX = useRef<number | null>(null)
   const minSwipeDistance = 50
@@ -233,9 +233,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
             },
           ]
         : []),
-      ...(hasPermission(admin, 'settings', 'read')
-        ? [{ title: 'IDONT Finance', url: '/finance', icon: Wallet }]
-        : []),
       ...(hasPermission(admin, 'users', 'read')
         ? [
             {
@@ -247,6 +244,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
               ],
             },
           ]
+        : []),
+      ...(hasPermission(admin, 'settings', 'read')
+        ? [{ title: 'accounting.menu', url: '/finance', icon: Wallet, items: ['overview', 'sales', 'costs', 'reports'].map(tab => ({ title: `accounting.${tab}`, url: `/finance?tab=${tab}`, icon: Wallet })) }]
         : []),
       ...(canReadSystem
         ? [
@@ -304,7 +304,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ? [{ title: 'admins.mySuboperators', url: '/my-suboperators', icon: UsersIcon }]
         : []),
       ...((isOwner(admin) || (admin as any)?.mtproto_operator_enabled === true)
-        ? [{ title: 'nodes.myMtprotoProxies', url: '/my-mtproto-proxies', icon: Send }]
+        ? [{ title: 'nodes.myMtprotoProxies', url: '/my-mtproto-proxies', icon: Send }, { title: 'nodes.tunnel.menu', url: '/proxy-tunnel', icon: Network }]
         : []),
       ...(isOwner(admin)
         ? [
@@ -538,7 +538,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                           onClick={toggleSidebar}
                         >
                           <ChevronsRight className={cn('h-5 w-5 flex-shrink-0', isRTL && 'scale-x-[-1]')} />
-                          <span className="sr-only">Expand Sidebar</span>
+                          <span className="sr-only">{i18n.t('hc.s12')}</span>
                         </SidebarMenuButton>
                       </TooltipTrigger>
                       <TooltipContent side={isRTL ? 'left' : 'right'}>
@@ -561,7 +561,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                         <YaldaBadge />
                         {canReadSystem && (
                           <div className="flex min-w-0 flex-wrap items-center gap-0.75 leading-none">
-                            <span className="max-w-full truncate text-[11px] font-medium leading-none tracking-wide opacity-60">{displayVersion}</span>
                             <div className="max-w-full">
                               <TooltipProvider>
                                 <VersionBadge currentVersion={canReadSystem ? systemVersion : null} className="leading-none" />
@@ -589,7 +588,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                           }}
                         >
                           <ChevronsLeft className={cn('h-4 w-4', isRTL && 'scale-x-[-1]')} />
-                          <span className="sr-only">Collapse Sidebar</span>
+                          <span className="sr-only">{i18n.t('hc.s13')}</span>
                         </Button>
                       </TooltipTrigger>
                       <TooltipContent side={isRTL ? 'left' : 'right'}>
@@ -610,7 +609,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
                       <span className={cn(isRTL ? 'text-right' : 'text-left', 'truncate text-sm leading-tight font-semibold')}>{t('pasarguard')}</span>
                       {canReadSystem && (
                         <div className="flex min-w-0 flex-wrap items-center gap-0.75 leading-none">
-                          <span className="max-w-full truncate text-[11px] font-medium leading-none tracking-wide opacity-60">{displayVersion}</span>
                           <div className="max-w-full">
                             <TooltipProvider>
                               <VersionBadge currentVersion={canReadSystem ? systemVersion : null} className="leading-none" />
