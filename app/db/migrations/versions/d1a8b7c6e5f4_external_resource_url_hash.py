@@ -52,11 +52,10 @@ def upgrade() -> None:
             existing_type=sa.String(length=64),
             nullable=False,
         )
-    op.create_unique_constraint(
-        "uq_user_external_resource_url_hash",
-        "user_external_resources",
-        ["user_id", "url_hash"],
-    )
+        batch_op.create_unique_constraint(
+            "uq_user_external_resource_url_hash",
+            ["user_id", "url_hash"],
+        )
 
 
 def downgrade() -> None:
