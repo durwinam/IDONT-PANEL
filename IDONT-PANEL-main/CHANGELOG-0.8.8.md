@@ -1,0 +1,11 @@
+# 0.8.8
+- Version bumped to 0.8.8 (app, pyproject, dashboard, installer fallbacks, VERSION files).
+- Fixed stale static test that pinned version 0.6.8; it now reads IDONT_PANEL_VERSION.
+- Finance: summary now returns `daily` series and `best_day`; safer numeric parsing; CSV export neutralises formula injection.
+- MTProto: Owner-only `GET/PUT /api/my-mtproto-proxies/public-defaults/config` — default representative domain/IP and per-Node override, audited; applied automatically when a proxy is created.
+- Installer/updater logic untouched.
+- Finance: dependency-free native XLSX export (`/api/finance/export.xlsx`) + "Export Excel" button (CSV kept).
+- Dashboard: Owner-only MTProto public address card (default + per-Node override) on the MTProto manager page.
+- Performance: global query defaults (no background polling, retry 1, 5s stale); MTProto summary poll 60s, node list poll 15s.
+- Test fix: migration-graph test now understands annotated `revision: str = ...` assignments.
+- 0.8.8 rebrand: removed PasarGuard donation/org links, teal brand theme, subscription template names, NOTICE.md

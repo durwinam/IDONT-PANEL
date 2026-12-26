@@ -1,0 +1,27 @@
+services:
+  pasarguard:
+    container_name: idontpanel
+    image: ${IDONTPANEL_IMAGE:-idont/panel:0.9.8}
+    pull_policy: missing
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: always
+    # Bound Docker stdout/stderr logs: keep only the current 500 MiB log file.
+    # On rollover Docker starts a fresh file and discards the previous one.
+    logging:
+      driver: json-file
+      options:
+        max-size: "500m"
+        max-file: "1"
+    env_file: .env
+    network_mode: host
+    volumes:
+      - /var/lib/idontpanel:/var/lib/pasarguard
+      - ./:/opt/idontpanel
+    healthcheck:
+      test: ["CMD", "/code/healthcheck.sh"]
+      interval: 15s
+      timeout: 5s
+      retries: 12
+      start_period: 60s
