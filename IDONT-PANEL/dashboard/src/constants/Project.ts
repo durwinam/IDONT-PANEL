@@ -1,5 +1,0 @@
-export const REPO_URL = 'https://github.com/durwinam/IDONT-PANEL'
-export const ORGANIZATION_URL = 'https://github.com/durwinam'
-export const DONATION_URL = 'https://t.me/idontProjectGP'
-export const DISCUSSION_GROUP = 'https://t.me/idontProjectGP'
-export const DOCUMENTATION = 'https://durwinam.github.io/idont-docs'
