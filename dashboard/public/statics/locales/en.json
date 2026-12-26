@@ -256,7 +256,10 @@
       "quotaReset": "Traffic usage reset.",
       "resetConfirm": "Reset traffic usage for this proxy?",
       "resetUsage": "Reset usage",
-      "copyLink": "Copy Telegram proxy link"
+      "copyLink": "Copy Telegram proxy link",
+      "autoAll": "The Node, domain and FakeTLS are set automatically.",
+      "emptyAuto": "Node, domain and FakeTLS are set automatically.",
+      "ownDescription": "Node, domain and FakeTLS are set automatically."
     },
     "myMtprotoProxies": "My MT Proxies",
     "tunnel": {
@@ -297,7 +300,24 @@
       },
       "menu": "Proxy Tunnel",
       "pageHelp": "Iran tunnels, connection mode and sponsor channel of your Telegram proxies.",
-      "noProxies": "Create a proxy in \"My Telegram proxies\" first."
+      "noProxies": "Create a proxy in \"My Telegram proxies\" first.",
+      "saved_tunnel": "Saved tunnel",
+      "newLink": "Paste a new link",
+      "autoForward": "Forward detected automatically",
+      "missingForward": "This port is not forwarded on the Iran server. Run this there, then paste the new link:",
+      "manual": "Manual forward settings"
+    },
+    "proxyTabs": {
+      "proxies": "Proxies",
+      "tunnels": "Tunnels",
+      "settings": "Domain and Node"
+    },
+    "proxySettings": {
+      "title": "Proxy domain and Node",
+      "help": "Every new proxy is built on this Node with this address. Tunnel proxies use the Iran address instead.",
+      "domain": "Domain or IP",
+      "node": "Node",
+      "saved": "Proxy settings saved."
     }
   },
   "groups": "Groups",

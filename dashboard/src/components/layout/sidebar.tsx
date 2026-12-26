@@ -304,7 +304,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         ? [{ title: 'admins.mySuboperators', url: '/my-suboperators', icon: UsersIcon }]
         : []),
       ...((isOwner(admin) || (admin as any)?.mtproto_operator_enabled === true)
-        ? [{ title: 'nodes.myMtprotoProxies', url: '/my-mtproto-proxies', icon: Send }, { title: 'nodes.tunnel.menu', url: '/proxy-tunnel', icon: Network }]
+        ? [{ title: 'nodes.myMtprotoProxies', url: '/my-mtproto-proxies', icon: Send }]
         : []),
       ...(isOwner(admin)
         ? [

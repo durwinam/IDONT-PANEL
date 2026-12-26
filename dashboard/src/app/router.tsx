@@ -39,7 +39,6 @@ const NodesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.
 const NodeLogs = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.logs'))
 const NodeWireGuard = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.wireguard'))
 const NodeWarpManagement = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.warp'))
-const NodeMTProtoManagement = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.mtproto'))
 const NodeProManagement = lazyWithChunkRecovery(() => import('../pages/_dashboard.nodes.pro'))
 const Settings = lazyWithChunkRecovery(() => import('../pages/_dashboard.settings'))
 const CleanupSettings = lazyWithChunkRecovery(() => import('../pages/_dashboard.settings.cleanup'))
@@ -56,7 +55,6 @@ const UserTemplates = lazyWithChunkRecovery(() => import('../pages/_dashboard.te
 const ClientTemplates = lazyWithChunkRecovery(() => import('../pages/_dashboard.templates.client'))
 const SubscriptionTemplatesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.templates.subscription'))
 const MySuboperatorsPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.my-suboperators'))
-const ProxyTunnelPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.proxy-tunnel'))
 const MyMtprotoProxiesPage = lazyWithChunkRecovery(() => import('../pages/_dashboard.my-mtproto-proxies'))
 const Users = lazyWithChunkRecovery(() => import('../pages/_dashboard.users'))
 const Login = lazyWithChunkRecovery(() => import('../pages/login'))
@@ -251,14 +249,6 @@ export const router = createHashRouter([
             ),
           },
           {
-            path: '/nodes/mtproto',
-            element: (
-              <Suspense fallback={<LoadingSpinner />}>
-                <NodeMTProtoManagement />
-              </Suspense>
-            ),
-          },
-          {
             path: '/nodes/wireguard',
             element: (
               <Suspense fallback={<LoadingSpinner />}>
@@ -364,11 +354,7 @@ export const router = createHashRouter([
       },
       {
         path: '/proxy-tunnel',
-        element: (
-          <Suspense fallback={<LoadingSpinner />}>
-            <ProxyTunnelPage />
-          </Suspense>
-        ),
+        element: <Navigate to="/my-mtproto-proxies" replace />,
       },
       {
         path: '/my-mtproto-proxies',

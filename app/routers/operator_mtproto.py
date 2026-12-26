@@ -7,7 +7,7 @@ from datetime import UTC, datetime, time as datetime_time
 
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm.attributes import flag_modified
 
 from app.db import AsyncSession, get_db
@@ -17,6 +17,7 @@ from app.node.mtproto import mtproto_request
 from app.node.mtproto_endpoint import effective_port
 from app.subscription.external_resources import invalidate_admin_subscription_links, invalidate_all_subscription_links
 from .authentication import get_current
+from .mtproto_tunnel import parse_forwards, upsert_tunnel
 
 router = APIRouter(tags=["My MTProto Proxies"], prefix="/api/my-mtproto-proxies")
 
@@ -24,7 +25,11 @@ router = APIRouter(tags=["My MTProto Proxies"], prefix="/api/my-mtproto-proxies"
 class OperatorMTProtoCreate(BaseModel):
     name: str = Field(min_length=1, max_length=128)
     port: int = Field(ge=1, le=65535)
-    domain: str = Field(min_length=3, max_length=253)
+    mode: str = Field(default="direct", pattern="^(direct|tunnel)$")
+    tunnel_link: str | None = Field(default=None, max_length=2048)
+    tunnel_id: int | None = None
+    forward_port: int | None = Field(default=None, ge=1, le=65535)
+    forward_name: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,30}$")
     quota: str | None = Field(default=None, max_length=32)
     expires: str | None = Field(default=None, max_length=64)
     quota_reset: str = Field(default="none", pattern="^(none|monthly)$")
@@ -59,7 +64,8 @@ class OperatorMTProtoConnection(BaseModel):
     mode: str = Field(pattern="^(direct|tunnel)$")
     tunnel_id: int | None = None
     forward_port: int | None = Field(default=None, ge=1, le=65535)
-    forward_name: str | None = Field(default=None, pattern=r"^[a-z][a-z0-9_-]{0,30}$")
+    forward_name: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9_-]{0,30}$")
+    tunnel_link: str | None = Field(default=None, max_length=2048)
 
 
 class OperatorMTProtoEnabled(BaseModel):
@@ -112,18 +118,75 @@ def _validate_public_address(value: str) -> str:
     return value.lower()
 
 
-async def _select_node(db: AsyncSession) -> Node:
-    candidates = list((await db.scalars(
-        select(Node).where(Node.status == NodeStatus.connected).order_by(Node.last_seen_at.desc())
-    )).all())
-    random.SystemRandom().shuffle(candidates)
-    for node in candidates:
-        try:
-            await mtproto_request(node, "GET", "/mtproto/inbounds")
-            return node
-        except HTTPException:
-            continue
-    raise HTTPException(status_code=503, detail="No connected Node with a healthy MTProto service is available")
+# Large, TLS 1.3 capable sites that make a believable FakeTLS front.
+_FAKETLS_DOMAINS = (
+    "www.google.com", "www.cloudflare.com", "www.microsoft.com",
+    "www.apple.com", "www.amazon.com", "addons.mozilla.org",
+)
+
+
+async def _proxy_config(db: AsyncSession) -> tuple[str, int | None]:
+    row = await db.scalar(select(Settings))
+    general = (row.general if row else None) or {}
+    node_id = general.get("mtproto_node_id")
+    return (general.get("mtproto_default_public_address") or "", int(node_id) if node_id else None)
+
+
+async def _owner_node(db: AsyncSession, node_id: int | None) -> Node:
+    if node_id is None:
+        raise HTTPException(status_code=409, detail="The Owner has not selected a proxy Node yet")
+    node = await db.get(Node, node_id)
+    if node is None or node.status != NodeStatus.connected:
+        raise HTTPException(status_code=503, detail="The proxy Node selected by the Owner is not connected")
+    return node
+
+
+async def _resolve_tunnel(db, admin, link: str | None, tunnel_id: int | None) -> MTProtoTunnel:
+    if link and link.strip():
+        return await upsert_tunnel(db, link)
+    # Saved tunnels belong to the Owner; representatives must paste their own link.
+    if tunnel_id and admin.is_owner:
+        tunnel = await db.get(MTProtoTunnel, tunnel_id)
+        if tunnel is None:
+            raise HTTPException(status_code=404, detail="Tunnel not found")
+        return tunnel
+    raise HTTPException(status_code=422, detail="Paste the idont-tunnel:// link of the Iran server")
+
+
+async def _resolve_forward(db, tunnel, port: int, name: str | None, proxy_id: int | None = None) -> str:
+    """Pick the forward name for a port: manual name first, else the one published in the link."""
+    if port == tunnel.tunnel_port:
+        raise HTTPException(status_code=422, detail="Forward port must differ from the tunnel port")
+    known = parse_forwards(tunnel.forwards)
+    if not name:
+        if known and port not in known:
+            ports = ", ".join(str(p) for p in known)
+            raise HTTPException(status_code=422, detail=(
+                f"Port {port} is not forwarded on the Iran server (available: {ports}). Run there: "
+                f"idont-tunnel add-forward {port} and paste the new link, or enter the forward name manually."))
+        name = known.get(port) or f"fwd-{port}"
+    query = select(AdminMTProtoProxy.id).where(
+        AdminMTProtoProxy.tunnel_id == tunnel.id,
+        or_(AdminMTProtoProxy.forward_port == port, AdminMTProtoProxy.forward_name == name))
+    if proxy_id is not None:
+        query = query.where(AdminMTProtoProxy.id != proxy_id)
+    if await db.scalar(query):
+        raise HTTPException(status_code=409, detail="This tunnel forward is already used by another proxy")
+    return name
+
+
+def _tunnel_body(tunnel, name: str, local_port: int) -> dict:
+    return {"remote_addr": f"{tunnel.host}:{tunnel.tunnel_port}", "token": tunnel.token, "pubkey": tunnel.pubkey,
+            "service": name, "local_addr": f"127.0.0.1:{local_port}"}
+
+
+async def _node_delete(node: Node, path: str) -> None:
+    """Delete on the Node; something already gone is not an error."""
+    try:
+        await mtproto_request(node, "DELETE", path)
+    except HTTPException as exc:
+        if exc.status_code != 404:
+            raise
 
 
 async def _get_owned_proxy(db: AsyncSession, proxy_id: int, admin: AdminDetails) -> AdminMTProtoProxy:
@@ -186,43 +249,47 @@ async def create_my_mtproto_proxy(
 ):
     await _check_access(admin)
 
-    # Serialize creation per account and enforce the agreed one-proxy-at-a-time
-    # rule in the database transaction (not only in the UI). Deleting the row
-    # releases the slot so the operator can create a replacement.
+    # Lock the account so the one-proxy rule for representatives cannot be raced.
     locked_admin = await db.scalar(select(Admin).where(Admin.id == admin.id).with_for_update())
     if locked_admin is None:
         raise HTTPException(status_code=404, detail="Admin account not found")
-    existing_count = await db.scalar(
+    if not admin.is_owner and await db.scalar(
         select(func.count(AdminMTProtoProxy.id)).where(AdminMTProtoProxy.admin_id == admin.id)
-    )
-    if existing_count:
+    ):
         raise HTTPException(
             status_code=409,
             detail="Only one MTProto proxy can exist for this account at a time. Delete the existing proxy first.",
         )
 
-    node = await _select_node(db)
-    public_host = node.address
-    _srow = await db.scalar(select(Settings))
-    _general = (_srow.general if _srow else None) or {}
-    _override = (_general.get("mtproto_node_public_address") or {}).get(str(node.id)) or _general.get("mtproto_default_public_address")
-    if _override:
-        public_host = _override
-    if public_host.strip().lower() in {"127.0.0.1", "localhost", "::1", "0.0.0.0"}:
-        public_host = request.url.hostname or ""
-    if not public_host:
-        raise HTTPException(status_code=409, detail="Could not resolve a public address for the selected Node")
+    # Validate limits before anything is created on the Node.
+    data_limit, expire_at = _quota_bytes(payload.quota), _expiry(payload.expires)
+    domain, node_id = await _proxy_config(db)
+    node = await _owner_node(db, node_id)
+    if await db.scalar(select(AdminMTProtoProxy.id).where(
+            AdminMTProtoProxy.node_id == node.id, AdminMTProtoProxy.port == payload.port)):
+        raise HTTPException(status_code=409, detail="This port is already used by another proxy")
+
+    tunnel, forward_port, forward_name = None, None, None
+    if payload.mode == "tunnel":
+        tunnel = await _resolve_tunnel(db, admin, payload.tunnel_link, payload.tunnel_id)
+        forward_port = payload.forward_port or payload.port
+        forward_name = await _resolve_forward(db, tunnel, forward_port, payload.forward_name)
+
+    direct_host = domain or node.address
+    if direct_host.strip().lower() in {"127.0.0.1", "localhost", "::1", "0.0.0.0"}:
+        direct_host = request.url.hostname or ""
     try:
-        public_ip = ipaddress.ip_address(public_host)
+        public_ip = ipaddress.ip_address(direct_host)
     except ValueError:
         public_ip = None
-    if public_ip is not None and not public_ip.is_global:
-        raise HTTPException(status_code=409, detail="Selected Node has no public address. Configure its public domain/IP before creating an operator proxy.")
+    if tunnel is None and (not direct_host or (public_ip is not None and not public_ip.is_global)):
+        raise HTTPException(status_code=409, detail="No public address. The Owner must set the proxy domain first.")
+    public_host = tunnel.host if tunnel else direct_host
 
-    inbound = await mtproto_request(node, "POST", "/mtproto/inbounds", {
-        "name": payload.name, "listen_host": "0.0.0.0", "public_host": public_host,
-        "port": payload.port, "domain": payload.domain, "enabled": False,
-    })
+    body = {"name": payload.name, "listen_host": "0.0.0.0", "public_host": public_host,
+            "port": payload.port, "domain": random.SystemRandom().choice(_FAKETLS_DOMAINS)}
+    inbound = await mtproto_request(node, "POST", "/mtproto/inbounds", {**body, "enabled": False})
+    tunnel_started = False
     try:
         created = await mtproto_request(node, "POST", f"/mtproto/inbounds/{inbound['id']}/clients", {
             "name": payload.name, "enabled": True, "quota": payload.quota or None,
@@ -232,33 +299,31 @@ async def create_my_mtproto_proxy(
         clients = final_inbound.get("clients") or []
         if not clients or not clients[0].get("secret"):
             raise HTTPException(status_code=502, detail="Node did not return a valid MTProto client secret")
-        client = clients[0]
-        # The inbound is created disabled so an empty listener is never exposed.
-        # Start it only after the client and secret have been verified on the Node.
-        await mtproto_request(node, "PUT", f"/mtproto/inbounds/{inbound['id']}", {
-            "name": payload.name,
-            "listen_host": "0.0.0.0",
-            "public_host": public_host,
-            "port": payload.port,
-            "domain": payload.domain,
-            "enabled": True,
-        })
+        # Started only after the client and secret are verified.
+        await mtproto_request(node, "PUT", f"/mtproto/inbounds/{inbound['id']}", {**body, "enabled": True})
+        if tunnel:
+            await mtproto_request(node, "PUT", f"/mtproto/tunnels/{inbound['id']}",
+                                  _tunnel_body(tunnel, forward_name, payload.port))
+            tunnel_started = True
         row = AdminMTProtoProxy(
             admin_id=admin.id, node_id=node.id, node_proxy_id=str(inbound["id"]),
-            name=payload.name, public_host=public_host, port=payload.port, secret=client["secret"],
-            enabled=True, data_limit=_quota_bytes(payload.quota), expire_at=_expiry(payload.expires),
+            name=payload.name, public_host=public_host, port=payload.port, secret=clients[0]["secret"],
+            enabled=True, data_limit=data_limit, expire_at=expire_at,
+            tunnel_id=tunnel.id if tunnel else None, forward_port=forward_port, forward_name=forward_name,
+            direct_host=direct_host if tunnel else None, direct_port=payload.port if tunnel else None,
         )
         db.add(row)
         await db.commit()
         await db.refresh(row)
         invalidate_all_subscription_links() if admin.is_owner else invalidate_admin_subscription_links(admin.id)
-        return {"id": row.id, "name": row.name, "public_host": row.public_host, "port": row.port, "secret": row.secret, "enabled": row.enabled, "node_id": row.node_id, "ad_tag": row.ad_tag}
+        return {"id": row.id, "name": row.name, "public_host": row.public_host, "port": effective_port(row), "secret": row.secret, "enabled": row.enabled, "node_id": row.node_id, "ad_tag": row.ad_tag}
     except Exception:
         await db.rollback()
-        try:
-            await mtproto_request(node, "DELETE", f"/mtproto/inbounds/{inbound['id']}")
-        except Exception:
-            pass
+        for path in ([f"/mtproto/tunnels/{inbound['id']}"] if tunnel_started else []) + [f"/mtproto/inbounds/{inbound['id']}"]:
+            try:
+                await mtproto_request(node, "DELETE", path)
+            except Exception:
+                pass
         raise
 
 
@@ -322,6 +387,10 @@ async def update_my_mtproto_proxy_limits(proxy_id: int, payload: OperatorMTProto
     if not clients:
         raise HTTPException(status_code=409, detail="Proxy client is missing on Node")
     client = clients[0]
+    if payload.quota is not None:
+        _quota_bytes(payload.quota)
+    if payload.expires is not None:
+        _expiry(payload.expires)
     await mtproto_request(node, "PUT", f"/mtproto/inbounds/{row.node_proxy_id}/clients/{client['id']}", {
         "name": payload.name or row.name, "secret": client.get("secret"), "enabled": bool(client.get("enabled")),
         "quota": payload.quota if payload.quota is not None else (client.get("quota") or ""),
@@ -394,37 +463,23 @@ async def set_my_mtproto_proxy_connection(
     admin: AdminDetails = Depends(get_current),
 ):
     """Switch a proxy between direct and Iran-tunnel. The Node must accept the change before it is saved."""
-    if not admin.is_owner:
-        raise HTTPException(status_code=403, detail="Only the Owner can change how a proxy connects")
+    await _check_access(admin)
     row = await _get_owned_proxy(db, proxy_id, admin)
     node = await db.get(Node, row.node_id)
     if node is None:
         raise HTTPException(status_code=409, detail="Proxy Node no longer exists")
     path = f"/mtproto/tunnels/{row.node_proxy_id}"
     if payload.mode == "tunnel":
-        if not payload.tunnel_id or not payload.forward_port:
-            raise HTTPException(status_code=422, detail="tunnel_id and forward_port are required")
-        tunnel = await db.get(MTProtoTunnel, payload.tunnel_id)
-        if tunnel is None:
-            raise HTTPException(status_code=404, detail="Tunnel not found")
-        if payload.forward_port == tunnel.tunnel_port:
-            raise HTTPException(status_code=422, detail="Forward port must differ from the tunnel port")
-        taken = await db.scalar(select(AdminMTProtoProxy.id).where(
-            AdminMTProtoProxy.tunnel_id == tunnel.id, AdminMTProtoProxy.forward_port == payload.forward_port,
-            AdminMTProtoProxy.id != row.id))
-        if taken:
-            raise HTTPException(status_code=409, detail="Forward port is already used by another proxy")
-        name = payload.forward_name or f"fwd-{payload.forward_port}"
+        tunnel = await _resolve_tunnel(db, admin, payload.tunnel_link, payload.tunnel_id)
+        forward_port = payload.forward_port or row.port
+        name = await _resolve_forward(db, tunnel, forward_port, payload.forward_name, row.id)
         try:
-            await mtproto_request(node, "PUT", path, {
-                "remote_addr": f"{tunnel.host}:{tunnel.tunnel_port}", "token": tunnel.token, "pubkey": tunnel.pubkey,
-                "service": name, "local_addr": f"127.0.0.1:{row.port}",
-            })
+            await mtproto_request(node, "PUT", path, _tunnel_body(tunnel, name, row.port))
         except Exception as exc:
             raise HTTPException(status_code=502, detail="Node did not accept the tunnel; nothing was changed") from exc
         if not row.tunnel_id:
             row.direct_host, row.direct_port = row.public_host, row.port
-        row.tunnel_id, row.forward_port, row.forward_name, row.public_host = tunnel.id, payload.forward_port, name, tunnel.host
+        row.tunnel_id, row.forward_port, row.forward_name, row.public_host = tunnel.id, forward_port, name, tunnel.host
         action = "mtproto.connection.tunnel"
     else:
         if row.tunnel_id:
@@ -452,6 +507,8 @@ async def set_my_mtproto_proxy_enabled(proxy_id: int, payload: OperatorMTProtoEn
     await _check_access(admin)
     row = await _get_owned_proxy(db, proxy_id, admin)
     node = await db.get(Node, row.node_id)
+    if node is None:
+        raise HTTPException(status_code=409, detail="Proxy Node no longer exists")
     inbound = await mtproto_request(node, "GET", f"/mtproto/inbounds/{row.node_proxy_id}")
     clients = inbound.get("clients") or []
     if not clients: raise HTTPException(status_code=409, detail="Proxy client is missing on Node")
@@ -489,7 +546,7 @@ async def delete_my_mtproto_proxy(proxy_id: int, db: AsyncSession = Depends(get_
                 await mtproto_request(node, "DELETE", f"/mtproto/tunnels/{row.node_proxy_id}")
             except Exception:
                 pass
-        await mtproto_request(node, "DELETE", f"/mtproto/inbounds/{row.node_proxy_id}")
+        await _node_delete(node, f"/mtproto/inbounds/{row.node_proxy_id}")
     admin_id = row.admin_id
     await db.delete(row)
     await db.commit()
@@ -499,39 +556,35 @@ async def delete_my_mtproto_proxy(proxy_id: int, db: AsyncSession = Depends(get_
 @router.get("/public-defaults/config")
 async def get_public_defaults(db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(get_current)):
     if not admin.is_owner:
-        raise HTTPException(status_code=403, detail="Only the Owner can view MTProto public defaults")
-    srow = await db.scalar(select(Settings))
-    general = (srow.general if srow else None) or {}
-    return {
-        "default_public_address": general.get("mtproto_default_public_address") or "",
-        "node_overrides": general.get("mtproto_node_public_address") or {},
-    }
+        raise HTTPException(status_code=403, detail="Only the Owner can view proxy settings")
+    domain, node_id = await _proxy_config(db)
+    nodes = (await db.scalars(select(Node).order_by(Node.id))).all()
+    return {"default_public_address": domain, "node_id": node_id,
+            "nodes": [{"id": n.id, "name": n.name, "connected": n.status == NodeStatus.connected} for n in nodes]}
 
 
 @router.put("/public-defaults/config")
 async def set_public_defaults(payload: dict, request: Request, db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(get_current)):
-    """Owner sets the default domain/IP for representatives and optional per-Node overrides."""
+    """Owner sets the domain and Node used by every new proxy."""
     if not admin.is_owner:
-        raise HTTPException(status_code=403, detail="Only the Owner can change MTProto public defaults")
+        raise HTTPException(status_code=403, detail="Only the Owner can change proxy settings")
     row = await db.scalar(select(Settings).with_for_update())
     if row is None:
         raise HTTPException(status_code=503, detail="Panel settings are not initialized")
+    domain = str(payload.get("default_public_address") or "").strip()
+    domain = _validate_public_address(domain) if domain else ""
+    node_id = str(payload.get("node_id") or "")
+    if not node_id.isdigit() or await db.get(Node, int(node_id)) is None:
+        raise HTTPException(status_code=422, detail="Select a valid Node")
     general = dict(row.general or {})
-    default = str(payload.get("default_public_address") or "").strip()
-    general["mtproto_default_public_address"] = _validate_public_address(default) if default else ""
-    overrides: dict[str, str] = {}
-    for node_id, addr in (payload.get("node_overrides") or {}).items():
-        if not str(node_id).isdigit() or not str(addr or "").strip():
-            continue
-        if await db.get(Node, int(node_id)) is None:
-            raise HTTPException(status_code=404, detail=f"Node {node_id} not found")
-        overrides[str(int(node_id))] = _validate_public_address(str(addr))
-    general["mtproto_node_public_address"] = overrides
+    general["mtproto_default_public_address"] = domain
+    general["mtproto_node_id"] = int(node_id)
+    general.pop("mtproto_node_public_address", None)
     row.general = general
     flag_modified(row, "general")
     db.add(AdminAuditLog(admin_id=admin.id, admin_username=admin.username, action="mtproto.public_defaults.update",
                          resource_type="settings", resource_id="mtproto_public_defaults",
-                         details={"default": general["mtproto_default_public_address"], "nodes": list(overrides)},
+                         details={"default": domain, "node_id": int(node_id)},
                          ip_address=(request.client.host if request.client else "Unknown"), success=True))
     await db.commit()
-    return {"default_public_address": general["mtproto_default_public_address"], "node_overrides": overrides}
+    return {"default_public_address": domain, "node_id": int(node_id)}

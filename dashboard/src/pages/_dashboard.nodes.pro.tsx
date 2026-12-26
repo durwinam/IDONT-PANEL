@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Activity, ArrowUpRight, Cpu, Send, ShieldCheck } from 'lucide-react'
+import { Activity, ArrowUpRight, Cpu, ShieldCheck } from 'lucide-react'
 import { useTranslation } from 'react-i18next'
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
@@ -9,7 +9,6 @@ import { useGetCoresSimple, useGetNodesSimple } from '@/service/api'
 import { useAdmin } from '@/hooks/use-admin'
 import { hasPermission } from '@/utils/rbac'
 import NodeInboundPoliciesDialog from '@/features/nodes/dialogs/node-inbound-policies-dialog'
-import NodeMTProtoDialog from '@/features/nodes/dialogs/node-mtproto-dialog'
 import { InboundUsageChart } from '@/components/charts/inbound-usage-chart'
 import { useNavigate } from 'react-router'
 
@@ -21,10 +20,10 @@ export default function NodeProManagement() {
   const canReadCores = hasPermission(admin, 'cores', 'read')
   const { data, isLoading, isError, refetch } = useGetNodesSimple({ all: true }, { query: { enabled: canManage } })
   const { data: coresResponse } = useGetCoresSimple({ all: true }, { query: { enabled: canManage && canReadCores } })
-  const [selected, setSelected] = useState<{ id: number; name: string; feature: 'inbounds' | 'mtproto' } | null>(null)
+  const [selected, setSelected] = useState<{ id: number; name: string; feature: 'inbounds' } | null>(null)
   const nodes = data?.nodes ?? []
 
-  const open = (node: (typeof nodes)[number], feature: 'inbounds' | 'mtproto') =>
+  const open = (node: (typeof nodes)[number], feature: 'inbounds') =>
     setSelected({ id: node.id, name: node.name, feature })
 
   return (
@@ -36,7 +35,7 @@ export default function NodeProManagement() {
             <CardTitle>{t('nodes.pro.title', { defaultValue: 'Nodes · Advanced Management' })}</CardTitle>
           </div>
           <CardDescription>
-            {t('nodes.pro.description', { defaultValue: 'Manage each Inbound: real-byte cap, billing factor, traffic history, WARP profiles and Telegram MTProto services.' })}
+            {t('nodes.pro.description', { defaultValue: 'Manage each Inbound: real-byte cap, billing factor, traffic history and WARP profiles.' })}
           </CardDescription>
         </CardHeader>
       </Card>
@@ -62,9 +61,8 @@ export default function NodeProManagement() {
                 </div>
                 <CardDescription>Node #{node.id}</CardDescription>
               </CardHeader>
-              <CardContent className={`grid grid-cols-1 gap-2 ${isWireGuard ? 'sm:grid-cols-2' : 'sm:grid-cols-4'}`}>
+              <CardContent className={`grid grid-cols-1 gap-2 ${isWireGuard ? 'sm:grid-cols-1' : 'sm:grid-cols-2'}`}>
                 <Button variant="outline" className="justify-start" onClick={() => navigate('/nodes/cores')}><Cpu className="mr-2 h-4 w-4 text-primary" />{t('nodes.cores.manage', { defaultValue: 'Core configuration' })}<ArrowUpRight className="ml-auto h-4 w-4 opacity-60" /></Button>
-                <Button variant="outline" className="justify-start" onClick={() => open(node, 'mtproto')}><Send className="mr-2 h-4 w-4 text-primary" />{t('pasarguardPro.mtproto', { defaultValue: 'Telegram MTProto' })}</Button>
                 {!isWireGuard && (
                   <>
                     <Button variant="outline" className="justify-start" onClick={() => open(node, 'inbounds')}>
@@ -80,7 +78,6 @@ export default function NodeProManagement() {
       )}
 
       {selected?.feature === 'inbounds' && <NodeInboundPoliciesDialog nodeId={selected.id} nodeName={selected.name} open onOpenChange={open => !open && setSelected(null)} />}
-      {selected?.feature === 'mtproto' && <NodeMTProtoDialog nodeId={selected.id} nodeName={selected.name} open onOpenChange={open => !open && setSelected(null)} />}
     </div>
   )
 }

@@ -14,7 +14,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { fetcher } from '@/service/http'
 
-export type TunnelItem = { id: number; name: string; host: string; tunnel_port: number; proxies: number }
+export type TunnelItem = { id: number; name: string; host: string; tunnel_port: number; proxies: number; forwards: { port: number; name: string }[] }
 export type TunnelProxy = {
   id: number
   name: string
@@ -27,7 +27,7 @@ export type TunnelProxy = {
   ad_tag?: string | null
 }
 
-const errorText = (error: any, fallback: string) => error?.data?.detail || error?.message || fallback
+export const errorText = (error: any, fallback: string) => error?.data?.detail || error?.message || fallback
 const selectClass = 'h-10 w-full rounded-md border border-input bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring'
 
 export const TUNNELS_KEY = ['mtproto-tunnels']
@@ -63,7 +63,8 @@ export function TunnelsCard() {
       <div className="flex items-center gap-2 rounded-lg border bg-muted/40 p-2"><code dir="ltr" className="min-w-0 flex-1 truncate text-xs">{installCmd}</code><CopyButton value={installCmd} /></div>
       {data.length === 0 ? <p className="text-sm text-muted-foreground">{t('nodes.tunnel.empty', { defaultValue: 'No tunnels yet.' })}</p> : <div className="grid gap-2">
         {data.map(item => <div key={item.id} className="flex items-center justify-between gap-3 rounded-lg border p-3">
-          <div className="min-w-0"><p className="truncate font-medium">{item.name}</p><p dir="ltr" className="truncate text-xs text-muted-foreground">{item.host}:{item.tunnel_port}</p></div>
+          <div className="min-w-0"><p className="truncate font-medium">{item.name}</p><p dir="ltr" className="truncate text-xs text-muted-foreground">{item.host}:{item.tunnel_port}</p>
+            {item.forwards.length > 0 ? <div className="mt-1 flex flex-wrap gap-1" dir="ltr">{item.forwards.map(f => <Badge key={f.port} variant="outline">{f.port}</Badge>)}</div> : null}</div>
           <div className="flex items-center gap-2"><Badge variant="secondary">{item.proxies} {t('nodes.tunnel.proxies', { defaultValue: 'proxies' })}</Badge>
             <Button size="icon" variant="ghost" disabled={item.proxies > 0 || deleteMutation.isPending} onClick={() => deleteMutation.mutate(item.id)}><Trash2 className="h-4 w-4" /></Button></div>
         </div>)}
@@ -81,45 +82,74 @@ export function TunnelsCard() {
   </Card>
 }
 
-/** Owner-only: switch one proxy between a direct connection and an Iran tunnel. */
-export function ConnectionDialog({ proxy, onClose, onDone }: { proxy: TunnelProxy | null; onClose: () => void; onDone: () => void }) {
+export type TunnelValue = { link: string; tunnelId: string; forwardPort: string; forwardName: string }
+export const emptyTunnel: TunnelValue = { link: '', tunnelId: '', forwardPort: '', forwardName: '' }
+
+function linkForwards(link: string): { port: number; name: string }[] {
+  try {
+    const raw = link.trim().replace('idont-tunnel://v1/', '').replace(/-/g, '+').replace(/_/g, '/')
+    const data = JSON.parse(atob(raw + '='.repeat((4 - (raw.length % 4)) % 4)))
+    return String(data.forwards || '').split(' ').filter(Boolean).map(item => ({ port: Number(item.split(':')[0]), name: item.split(':')[1] || '' }))
+  } catch {
+    return []
+  }
+}
+
+export const tunnelReady = (value: TunnelValue) => value.link.trim().startsWith('idont-tunnel://') || Boolean(value.tunnelId)
+
+export const tunnelBody = (value: TunnelValue) => ({
+  tunnel_link: value.link.trim() || undefined,
+  tunnel_id: value.link.trim() || !value.tunnelId ? undefined : Number(value.tunnelId),
+  forward_port: Number(value.forwardPort) || undefined,
+  forward_name: value.forwardName.trim() || undefined,
+})
+
+/** Iran tunnel inputs: a pasted link (or, for the Owner, a saved tunnel) with automatic forward detection. */
+export function TunnelFields({ value, onChange, port, isOwner }: { value: TunnelValue; onChange: (value: TunnelValue) => void; port: number; isOwner: boolean }) {
   const { t } = useTranslation()
-  const { data: tunnels = [] } = useQuery({ queryKey: TUNNELS_KEY, queryFn: () => fetcher<TunnelItem[]>('/api/mtproto-tunnels'), enabled: Boolean(proxy) })
+  const { data: tunnels = [] } = useQuery({ queryKey: TUNNELS_KEY, queryFn: () => fetcher<TunnelItem[]>('/api/mtproto-tunnels'), enabled: isOwner })
+  const link = value.link.trim()
+  const forwards = link ? linkForwards(link) : tunnels.find(item => String(item.id) === value.tunnelId)?.forwards || []
+  const wanted = Number(value.forwardPort) || port
+  const match = forwards.find(item => item.port === wanted)
+  return <div className="grid gap-3 rounded-lg border bg-muted/30 p-3">
+    {isOwner && tunnels.length > 0 ? <div className="grid gap-1.5"><Label>{t('nodes.tunnel.saved_tunnel', { defaultValue: 'Saved tunnel' })}</Label>
+      <FancySelect className={selectClass} value={value.tunnelId} onChange={e => onChange({ ...value, tunnelId: e.target.value, link: '' })}><option value="">{t('nodes.tunnel.newLink', { defaultValue: 'Paste a new link' })}</option>{tunnels.map(item => <option key={item.id} value={item.id}>{item.name} — {item.host}</option>)}</FancySelect></div> : null}
+    {!value.tunnelId ? <div className="grid gap-1.5"><Label>{t('nodes.tunnel.link', { defaultValue: 'Tunnel link' })}</Label><Input dir="ltr" value={value.link} onChange={e => onChange({ ...value, link: e.target.value })} placeholder="idont-tunnel://v1/..." /></div> : null}
+    {match ? <p className="text-xs text-primary">{t('nodes.tunnel.autoForward', { defaultValue: 'Forward detected automatically' })}: <span dir="ltr">{match.port} ({match.name})</span></p>
+      : forwards.length > 0 && wanted ? <p className="text-xs text-destructive">{t('nodes.tunnel.missingForward', { defaultValue: 'This port is not forwarded on the Iran server. Run this there, then paste the new link:' })} <code dir="ltr">idont-tunnel add-forward {wanted}</code></p> : null}
+    <details className="text-sm"><summary className="cursor-pointer text-muted-foreground">{t('nodes.tunnel.manual', { defaultValue: 'Manual forward settings' })}</summary>
+      <div className="mt-2 grid grid-cols-2 gap-2">
+        <div className="grid gap-1.5"><Label>{t('nodes.tunnel.forwardPort', { defaultValue: 'Forward port (Iran)' })}</Label><Input dir="ltr" type="number" min="1" max="65535" value={value.forwardPort} onChange={e => onChange({ ...value, forwardPort: e.target.value })} placeholder={port ? String(port) : '443'} /></div>
+        <div className="grid gap-1.5"><Label>{t('nodes.tunnel.forwardName', { defaultValue: 'Forward name (optional)' })}</Label><Input dir="ltr" value={value.forwardName} onChange={e => onChange({ ...value, forwardName: e.target.value })} placeholder={match?.name || `fwd-${wanted || 443}`} /></div>
+      </div></details>
+  </div>
+}
+
+/** Switch one proxy between a direct connection and an Iran tunnel. */
+export function ConnectionDialog({ proxy, isOwner, onClose, onDone }: { proxy: TunnelProxy | null; isOwner: boolean; onClose: () => void; onDone: () => void }) {
+  const { t } = useTranslation()
   const [mode, setMode] = useState<'direct' | 'tunnel'>('direct')
-  const [tunnelId, setTunnelId] = useState('')
-  const [forwardPort, setForwardPort] = useState('')
-  const [forwardName, setForwardName] = useState('')
+  const [tunnel, setTunnel] = useState<TunnelValue>(emptyTunnel)
   useEffect(() => {
     if (!proxy) return
     setMode(proxy.connection === 'tunnel' ? 'tunnel' : 'direct')
-    setForwardName(proxy.forward_name || '')
-    setForwardPort(proxy.connection === 'tunnel' ? String(proxy.port) : '')
+    setTunnel(emptyTunnel)
   }, [proxy])
-  useEffect(() => { if (!tunnelId && tunnels.length) setTunnelId(String(tunnels[0].id)) }, [tunnels, tunnelId])
   const mutation = useMutation({
-    mutationFn: () => fetcher(`/api/my-mtproto-proxies/${proxy!.id}/connection`, {
-      method: 'PUT',
-      body: mode === 'direct' ? { mode } : { mode, tunnel_id: Number(tunnelId), forward_port: Number(forwardPort), forward_name: forwardName.trim() || undefined },
-    }),
+    mutationFn: () => fetcher(`/api/my-mtproto-proxies/${proxy!.id}/connection`, { method: 'PUT', body: mode === 'direct' ? { mode } : { mode, ...tunnelBody(tunnel) } }),
     onSuccess: () => { toast.success(t('nodes.tunnel.saved', { defaultValue: 'Connection updated.' })); onDone(); onClose() },
     onError: (error: any) => toast.error(errorText(error, t('error'))),
   })
   const toggle = (value: 'direct' | 'tunnel') => `rounded-lg border px-3 py-2 text-sm font-medium transition ${mode === value ? 'border-primary bg-primary/10 text-primary' : 'text-muted-foreground'}`
-  const invalid = mode === 'tunnel' && (!tunnelId || !Number(forwardPort))
   return <Dialog open={Boolean(proxy)} onOpenChange={open => !open && onClose()}><DialogContent>
     <DialogHeader><DialogTitle>{t('nodes.tunnel.connection', { defaultValue: 'Connection mode' })}</DialogTitle>
       <DialogDescription>{t('nodes.tunnel.connectionHelp', { defaultValue: 'Direct uses the Node address. Tunnel uses the Iran address and forward port; the Node dials the Iran server.' })}</DialogDescription></DialogHeader>
     <div className="grid gap-3">
       <div className="grid grid-cols-2 gap-2"><button type="button" className={toggle('direct')} onClick={() => setMode('direct')}>{t('nodes.tunnel.direct', { defaultValue: 'Direct' })}</button><button type="button" className={toggle('tunnel')} onClick={() => setMode('tunnel')}>{t('nodes.tunnel.viaTunnel', { defaultValue: 'Via tunnel' })}</button></div>
-      {mode === 'tunnel' ? <>
-        {tunnels.length === 0 ? <p className="text-sm text-muted-foreground">{t('nodes.tunnel.noTunnels', { defaultValue: 'Add a tunnel first.' })}</p> : <div className="grid gap-1.5"><Label>{t('nodes.tunnel.tunnel', { defaultValue: 'Tunnel' })}</Label>
-          <FancySelect className={selectClass} value={tunnelId} onChange={e => setTunnelId(e.target.value)}>{tunnels.map(item => <option key={item.id} value={item.id}>{item.name} — {item.host}</option>)}</FancySelect></div>}
-        <div className="grid gap-1.5"><Label>{t('nodes.tunnel.forwardPort', { defaultValue: 'Forward port (Iran)' })}</Label><Input dir="ltr" type="number" min="1" max="65535" value={forwardPort} onChange={e => setForwardPort(e.target.value)} placeholder="443" /></div>
-        <div className="grid gap-1.5"><Label>{t('nodes.tunnel.forwardName', { defaultValue: 'Forward name (optional)' })}</Label><Input dir="ltr" value={forwardName} onChange={e => setForwardName(e.target.value)} placeholder={forwardPort ? `fwd-${forwardPort}` : 'fwd-443'} />
-          <p className="text-xs text-muted-foreground">{t('nodes.tunnel.forwardNameHelp', { defaultValue: 'Must match the forward created on the Iran server (default: fwd-<port>).' })}</p></div>
-      </> : null}
+      {mode === 'tunnel' ? <TunnelFields value={tunnel} onChange={setTunnel} port={proxy?.node_port || proxy?.port || 0} isOwner={isOwner} /> : null}
     </div>
-    <DialogFooter><Button variant="outline" onClick={onClose}>{t('cancel')}</Button><Button disabled={invalid || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? t('loading') : t('save')}</Button></DialogFooter>
+    <DialogFooter><Button variant="outline" onClick={onClose}>{t('cancel')}</Button><Button disabled={(mode === 'tunnel' && !tunnelReady(tunnel)) || mutation.isPending} onClick={() => mutation.mutate()}>{mutation.isPending ? t('loading') : t('save')}</Button></DialogFooter>
   </DialogContent></Dialog>
 }
 

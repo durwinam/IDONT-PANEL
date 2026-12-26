@@ -3,7 +3,7 @@ import PageTransition from '@/components/layout/page-transition'
 import { useAdmin } from '@/hooks/use-admin'
 import { getDocsUrl } from '@/utils/docs-url'
 import { hasPermission } from '@/utils/rbac'
-import { Cpu, LucideIcon, Share2, Plus, Logs, Network, ShieldCheck, Wifi, Send } from 'lucide-react'
+import { Cpu, LucideIcon, Share2, Plus, Logs, Network, ShieldCheck, Wifi } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { useTranslation } from 'react-i18next'
 import { Outlet, useLocation, useNavigate } from 'react-router'
@@ -19,7 +19,6 @@ interface Tab {
 const tabs: Tab[] = [
   { id: 'nodes.title', label: 'nodes.title', icon: Share2, url: '/nodes' },
   { id: 'core', label: 'core', icon: Cpu, url: '/nodes/cores' },
-  { id: 'nodes.mtproto.title', label: 'nodes.mtproto.title', icon: Send, url: '/nodes/mtproto' },
   { id: 'nodes.warp.title', label: 'nodes.warp.title', icon: Wifi, url: '/nodes/warp' },
   { id: 'nodes.wireguard.title', label: 'nodes.wireguard.title', icon: Network, url: '/nodes/wireguard' },
   { id: 'nodes.logs.title', label: 'nodes.logs.title', icon: Logs, url: '/nodes/logs' },
@@ -39,7 +38,7 @@ const Settings = () => {
   const visibleTabs = tabs.filter(tab => {
     if (tab.url === '/nodes') return canReadNodes
     if (tab.url === '/nodes/cores') return canReadCores
-    if (tab.url === '/nodes/warp' || tab.url === '/nodes/mtproto') return canReadNodes && hasPermission(admin, 'nodes', 'update_core')
+    if (tab.url === '/nodes/warp') return canReadNodes && hasPermission(admin, 'nodes', 'update_core')
     if (tab.url === '/nodes/wireguard') return canReadCores
     if (tab.url === '/nodes/logs') return canReadNodeLogs
     if (tab.url === '/nodes/pro') return canReadNodes && hasPermission(admin, 'nodes', 'update_core')
@@ -93,9 +92,6 @@ const Settings = () => {
             }
           : undefined,
       }
-    }
-    if (location.pathname === '/nodes/mtproto') {
-      return { title: 'nodes.mtproto.title', description: 'nodes.mtproto.description', buttonIcon: undefined, buttonText: undefined, onButtonClick: undefined }
     }
     if (location.pathname === '/nodes/warp') {
       return { title: 'nodes.warp.title', description: 'nodes.warp.description', buttonIcon: undefined, buttonText: undefined, onButtonClick: undefined }

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Button } from '@/components/ui/button'
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog'
-import { Activity, CircleFadingArrowUp, Loader2, Map as MapIcon, MoreVertical, Package, Pencil, Power, PowerOff, RefreshCcw, RotateCcw, SlidersHorizontal, Trash2, WifiSync, Send } from 'lucide-react'
+import { Activity, CircleFadingArrowUp, Loader2, Map as MapIcon, MoreVertical, Package, Pencil, Power, PowerOff, RefreshCcw, RotateCcw, SlidersHorizontal, Trash2, WifiSync } from 'lucide-react'
 import { toast } from 'sonner'
 import { queryClient } from '@/utils/query-client'
 import { CoresSimpleResponse, NodeResponse, useReconnectNode, useRemoveNode, useResetNodeUsage, useSyncNode, useUpdateNode } from '@/service/api'
@@ -15,7 +15,6 @@ import UpdateCoreDialog from '@/features/nodes/dialogs/update-core-modal'
 import UpdateGeofilesDialog from '@/features/nodes/dialogs/update-geofiles-modal'
 import NodeInboundPoliciesDialog from '@/features/nodes/dialogs/node-inbound-policies-dialog'
 import NodeWarpProfilesDialog from '@/features/nodes/dialogs/node-warp-profiles-dialog'
-import NodeMTProtoDialog from '@/features/nodes/dialogs/node-mtproto-dialog'
 import NodeStatusDialog from '@/features/nodes/dialogs/node-status-dialog'
 import { translateHtml } from '@/utils/html-translation'
 
@@ -42,7 +41,6 @@ type NodeActionsMenuState = {
   showUpdateGeofilesDialog: boolean
   showInboundPoliciesDialog: boolean
   showWarpProfilesDialog: boolean
-  showMTProtoDialog: boolean
   showStatus: boolean
 }
 
@@ -63,7 +61,6 @@ const createDefaultNodeActionsMenuState = (): NodeActionsMenuState => ({
   showUpdateGeofilesDialog: false,
   showInboundPoliciesDialog: false,
   showWarpProfilesDialog: false,
-  showMTProtoDialog: false,
   showStatus: false,
 })
 
@@ -80,7 +77,7 @@ const ensureNodeActionsMenuState = (node: NodeResponse): NodeActionsMenuState =>
 }
 
 const hasOpenNodeDialog = (state: NodeActionsMenuState) =>
-  state.isDeleteDialogOpen || state.isResetUsageDialogOpen || state.showOnlineStats || state.showUpdateCoreDialog || state.showUpdateGeofilesDialog || state.showInboundPoliciesDialog || state.showWarpProfilesDialog || state.showMTProtoDialog || state.showStatus
+  state.isDeleteDialogOpen || state.isResetUsageDialogOpen || state.showOnlineStats || state.showUpdateCoreDialog || state.showUpdateGeofilesDialog || state.showInboundPoliciesDialog || state.showWarpProfilesDialog || state.showStatus
 
 const notifyNodeActionsGlobalListeners = () => {
   nodeActionsGlobalStateVersion += 1
@@ -265,7 +262,7 @@ export default function NodeActionsMenu({
     [node, node.id],
   )
 
-  const { isDeleteDialogOpen, isResetUsageDialogOpen, showOnlineStats, showUpdateCoreDialog, showUpdateGeofilesDialog, showInboundPoliciesDialog, showWarpProfilesDialog, showMTProtoDialog, showStatus } = menuState
+  const { isDeleteDialogOpen, isResetUsageDialogOpen, showOnlineStats, showUpdateCoreDialog, showUpdateGeofilesDialog, showInboundPoliciesDialog, showWarpProfilesDialog, showStatus } = menuState
 
   const setDeleteDialogOpen = useCallback((value: boolean) => setMenuState({ isDeleteDialogOpen: value }), [setMenuState])
   const setResetUsageDialogOpen = useCallback((value: boolean) => setMenuState({ isResetUsageDialogOpen: value }), [setMenuState])
@@ -274,7 +271,6 @@ export default function NodeActionsMenu({
   const setShowUpdateGeofilesDialog = useCallback((value: boolean) => setMenuState({ showUpdateGeofilesDialog: value }), [setMenuState])
   const setShowInboundPoliciesDialog = useCallback((value: boolean) => setMenuState({ showInboundPoliciesDialog: value }), [setMenuState])
   const setShowWarpProfilesDialog = useCallback((value: boolean) => setMenuState({ showWarpProfilesDialog: value }), [setMenuState])
-  const setShowMTProtoDialog = useCallback((value: boolean) => setMenuState({ showMTProtoDialog: value }), [setMenuState])
   const setShowStatus = useCallback((value: boolean) => setMenuState({ showStatus: value }), [setMenuState])
 
   useEffect(() => {
@@ -572,18 +568,6 @@ export default function NodeActionsMenu({
                 <DropdownMenuItem
                   onSelect={e => {
                     e.stopPropagation()
-                    setShowMTProtoDialog(true)
-                  }}
-                  disabled={syncing || reconnecting || resettingUsage || updatingNode}
-                >
-                  <Send className="mr-2 h-4 w-4 shrink-0" />
-                  <span className="min-w-0 truncate">{i18n.t('hc.s66')}</span>
-                </DropdownMenuItem>
-              )}
-              {canUpdateCore && (
-                <DropdownMenuItem
-                  onSelect={e => {
-                    e.stopPropagation()
                     handleUpdateNode()
                   }}
                   disabled={syncing || reconnecting || resettingUsage || updatingNode}
@@ -616,7 +600,6 @@ export default function NodeActionsMenu({
           {canUpdateCore && <UpdateGeofilesDialog node={node} isOpen={showUpdateGeofilesDialog} onOpenChange={setShowUpdateGeofilesDialog} />}
           {canUpdateCore && !isWireGuard && <NodeInboundPoliciesDialog nodeId={node.id} nodeName={node.name} open={showInboundPoliciesDialog} onOpenChange={setShowInboundPoliciesDialog} />}
           {canUpdateCore && !isWireGuard && <NodeWarpProfilesDialog nodeId={node.id} nodeName={node.name} open={showWarpProfilesDialog} onOpenChange={setShowWarpProfilesDialog} />}
-          {canUpdateCore && <NodeMTProtoDialog nodeId={node.id} nodeName={node.name} open={showMTProtoDialog} onOpenChange={setShowMTProtoDialog} />}
         </div>
       )}
     </>

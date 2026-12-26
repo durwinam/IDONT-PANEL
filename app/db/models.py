@@ -1336,6 +1336,8 @@ class MTProtoTunnel(Base, CreatedAtUTCMixin):
     tunnel_port: Mapped[int] = mapped_column(nullable=False)
     token: Mapped[str] = mapped_column(EncryptedString(512), nullable=False)
     pubkey: Mapped[str] = mapped_column(String(128), nullable=False)
+    # "port:name port:name" exactly as published in the tunnel link
+    forwards: Mapped[str | None] = mapped_column(String(1024), default=None)
 
 
 class AdminMTProtoProxy(Base, CreatedAtUTCMixin):
