@@ -1313,11 +1313,13 @@ class UserExternalResource(Base, CreatedAtUTCMixin):
     __table_args__ = (
         Index("ix_user_external_resources_user_id", "user_id"),
         Index("ix_user_external_resources_admin_id", "admin_id"),
-        UniqueConstraint("user_id", "url", name="uq_user_external_resource_url"),
+        UniqueConstraint("user_id", "url_hash", name="uq_user_external_resource_url_hash"),
     )
     user_id: Mapped[int] = fk_id_column("users.id", ondelete="CASCADE")
     admin_id: Mapped[int] = fk_id_column("admins.id", ondelete="CASCADE")
     url: Mapped[str] = mapped_column(EncryptedString(8192), nullable=False)
+    # SHA-256 digest supports uniqueness without indexing the encrypted 8KB URL.
+    url_hash: Mapped[str] = mapped_column(String(64), nullable=False)
     resource_type: Mapped[str] = mapped_column(String(32), default="share_link", server_default="share_link")
     name: Mapped[str] = mapped_column(String(128), default="", server_default="")
     prefix: Mapped[str] = mapped_column(String(64), default="", server_default="")
