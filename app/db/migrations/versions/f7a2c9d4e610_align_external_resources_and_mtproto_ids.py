@@ -14,19 +14,9 @@ depends_on = None
 
 
 def upgrade() -> None:
-    # Current model stores encrypted URL values and enforces uniqueness on
-    # (user_id, url). Remove the obsolete digest column/constraint introduced
-    # by d1a8b7c6e5f4 so Alembic's schema check matches the model again.
-    with op.batch_alter_table("user_external_resources", recreate="auto") as batch:
-        batch.drop_constraint(
-            "uq_user_external_resource_url_hash",
-            type_="unique",
-        )
-        batch.drop_column("url_hash")
-        batch.create_unique_constraint(
-            "uq_user_external_resource_url",
-            ["user_id", "url"],
-        )
+    # Keep external-resource uniqueness on the SHA-256 digest introduced
+    # by d1a8b7c6e5f4. Indexing the encrypted 8192-char URL itself exceeds
+    # MySQL's 3072-byte composite-index limit.
 
     # The current User model requires a non-null JSON list. Normalize legacy
     # NULL rows before restoring NOT NULL, compatible with SQLite/MySQL/Postgres.
