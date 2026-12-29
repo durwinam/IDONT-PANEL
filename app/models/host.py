@@ -925,6 +925,7 @@ class BaseHost(BaseModel):
     use_sni_as_host: bool = Field(default=False)
     vless_route: str | None = Field(default=None, pattern=r"^$|^[0-9a-fA-F]{4}$")
     priority: int
+    multiplier: float = Field(default=1.0, gt=0, le=1000, allow_inf_nan=False)
     status: set[UserStatus] | None = Field(default_factory=set)
     ech: ECHSettings | None = Field(default=None)
     pinned_peer_cert_sha256: str | None = Field(default=None)
