@@ -1,3 +1,5 @@
+import hashlib
+
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy import select
 
@@ -35,7 +37,9 @@ async def list_resources(username: str, db: AsyncSession = Depends(get_db), admi
 @router.post("", response_model=ExternalResourceResponse, status_code=status.HTTP_201_CREATED)
 async def create_resource(username: str, payload: ExternalResourceCreate, db: AsyncSession = Depends(get_db), admin: AdminDetails = Depends(require_permission("users", "update"))):
     user = await _owned_user(db, username, admin)
-    row = UserExternalResource(user_id=user.id, admin_id=user.admin_id, **payload.model_dump())
+    data = payload.model_dump()
+    data["url_hash"] = hashlib.sha256(data["url"].encode("utf-8")).hexdigest()
+    row = UserExternalResource(user_id=user.id, admin_id=user.admin_id, **data)
     db.add(row)
     try:
         await db.commit()
@@ -59,8 +63,9 @@ async def update_resource(username: str, resource_id: int, payload: ExternalReso
         raise HTTPException(status_code=404, detail="External resource not found")
     changes = payload.model_dump(exclude_unset=True)
     if "url" in changes and changes["url"] != row.url:
-        # Revalidate against the resource's immutable type.
+        # Revalidate against the resource's immutable type and refresh its digest.
         ExternalResourceCreate(resource_type=row.resource_type, name=row.name, url=changes["url"])
+        changes["url_hash"] = hashlib.sha256(changes["url"].encode("utf-8")).hexdigest()
     for key, value in changes.items():
         setattr(row, key, value)
     await db.commit()
